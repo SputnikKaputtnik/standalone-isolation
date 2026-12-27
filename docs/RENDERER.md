@@ -82,6 +82,10 @@ straight across 12.5 cm behind the grip as the level loads, and the cut is close
 hands usually have it. A spacesuit's gloves (`FP_GLOVE_STRAP`) end by themselves; their wide cuffs are closed with black 7.5 cm behind the grip.
 While a scene has her the game's own hands are drawn on her arms, as it moves them (`scene_hands`); not in the pod.
 
+Her wrist watch (`WATCH`, two dials whose windows the game leaves empty) tells the time (`render/watch.h`): red digits that glow, hours and minutes, 24 hours. The upper
+has the time where the player is, by the headset's clock and zone, the lower Germany's. Each window is a piece of our own, 0.2 mm over the dial's glass and bent with it,
+so the dial stays the game's; both show one picture, 256 x 160, put together once a minute from digits that were drawn as the level loaded.
+
 ## Clothes and gear (family 20, CA_CHARACTER)
 
 As family 17, and over it, each by its feature: dirt that dims (18; texture 0, scale parameter 10) with a noise at its edge (21; texture 1, scale 12); a map of where little light
