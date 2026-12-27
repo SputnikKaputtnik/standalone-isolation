@@ -1,11 +1,11 @@
 #version 450
-// What is on the glass of a helmet that is worn: dirt round its edge where no glove has wiped it, a little all over, and drops, each a small
+// What is on the glass of a helmet that is worn: dirt where no glove has wiped it, and drops, each a small
 // lens that has what is behind it the other way up. OVER: onto a finished picture, so what hides it is asked here; else into the particles' small one.
 #extension GL_GOOGLE_include_directive : require
 precision highp float;
 #include "visor.glsl"
 layout(location = 0) in vec3 v_light;
-layout(location = 1) in vec3 v_uv;
+layout(location = 1) in vec4 v_uv;
 layout(location = 2) in float v_depth;
 layout(location = 3) flat in int v_view;
 layout(location = 0) out vec4 o_color;
@@ -31,12 +31,15 @@ void main() {
     if (v_depth * gl_FragCoord.w < textureLod(u_color, vec3(drawn.xy + at, float(v_view)), 0.0).a) discard;
 #endif
     if (black) { o_color = vec4(0.0, 0.0, 0.0, 1.0); return; }
-    const float edge = texture(t_dirt, v_uv.xy).r, bits = texture(t_small, v_uv.xy * look.w).r, drop = texture(t_drop, v_uv.xy * around.z).r * clamp(v_uv.z * 2.0, 0.0, 1.0);
-    const float much = clamp(edge * (0.35 + 0.5 * bits) + 0.12 * v_uv.z * bits * bits, 0.0, 1.0);
+    const vec4 small = texture(t_small, v_uv.xy * look.w);
+    const float drop = texture(t_drop, v_uv.xy * around.z).r * clamp(v_uv.z * 2.0, 0.0, 1.0);
+    // As the original's own shader: the one picture is where it lies, the other what it is like, squared, as light.
+    const float much = clamp(texture(t_dirt, v_uv.xy).r * small.a * v_uv.w, 0.0, 1.0);
+    const vec3 lit = v_light * clamp(small.rgb * small.rgb * v_uv.w, 0.0, 1.0) * look.x;
 #ifdef OVER
-    const vec3 color = toned(v_light * (0.25 + 0.75 * bits) * look.x);
+    const vec3 color = toned(lit);
 #else // (kept as light)
-    const vec3 color = as_light(v_light * (0.25 + 0.75 * bits) * look.x);
+    const vec3 color = as_light(lit);
 #endif
     vec4 seen = vec4(color * much, much);
     if (drop > 0.02) {

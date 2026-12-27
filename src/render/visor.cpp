@@ -15,8 +15,7 @@
 namespace iso {
 namespace {
 constexpr int kFamily = 64;
-constexpr float kDirt = 0.8f; // how much of the light its dirt sends on: by eye, against the original
-struct Corner { float at[3], uv[2], much; };
+struct Corner { float at[3], uv[2], drops, dirt = 0; }; // (how much there is of either)
 // How far a ray goes until it meets a triangle; 0: never.
 float meets(const gr::Vec3& way, const gr::Vec3& a, const gr::Vec3& b, const gr::Vec3& c) { // (from the origin)
     const gr::Vec3 u = b - a, v = c - a, p = gr::cross(way, v);
@@ -95,7 +94,9 @@ void LevelRenderer::find_helmets(gr::Uploader& up, const Level& level) {
             std::vector<Corner> corners(mesh.positions.size());
             for (size_t c = 0; c < corners.size(); c++) {
                 std::copy_n(mesh.positions[c].data(), 3, corners[c].at), std::copy_n(mesh.uvs[c].data(), 2, corners[c].uv);
-                corners[c].much = mesh.colors.empty() ? 1 : mesh.colors[c][0];
+                corners[c].drops = mesh.colors.empty() ? 1 : mesh.colors[c][0];
+                const float blue = mesh.colors.empty() ? 1 : mesh.colors[c][2];
+                corners[c].dirt = blue * blue;
             }
             v.corners = up.buffer(SDL_GPU_BUFFERUSAGE_VERTEX, corners.data(), Uint32(corners.size() * sizeof(Corner)));
             v.indices = up.buffer(SDL_GPU_BUFFERUSAGE_INDEX, mesh.indices.data(), Uint32(mesh.indices.size() * 2)), v.count = Uint32(mesh.indices.size());
@@ -180,7 +181,7 @@ void LevelRenderer::gather_visors() {
         std::copy_n(worn != elsewhere.end() ? worn->rows : p.rows, 12, n.rows);
         std::copy_n(grid_, 4, n.grid), std::copy_n(grid_size_, 4, n.cells);
         round_of(n.around, uint64_t(1) << 63 | uint64_t(v.place), {n.rows[3], n.rows[7], n.rows[11]}, true);
-        n.around[2] = v.drops, n.look[2] = kDirt, n.look[3] = v.black ? -1 : v.often;
+        n.around[2] = v.drops, n.look[3] = v.black ? -1 : v.often;
         shown_visors_.push_back({&v, n});
     }
 }
@@ -196,7 +197,7 @@ void LevelRenderer::make_visor_pipeline(int over, SDL_GPUTextureFormat color, SD
                                         : gpu_.create_shader({shaders::visor_frag_over_spv, sizeof shaders::visor_frag_over_spv, "", "", "", ""}, false, 6, 2, 0);
         if (!vs || !fs) fail("a shader");
         const SDL_GPUVertexBufferDescription buffer{0, sizeof(Corner), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
-        const SDL_GPUVertexAttribute has[2] = {{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0}, {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(Corner, uv)}};
+        const SDL_GPUVertexAttribute has[2] = {{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0}, {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(Corner, uv)}};
         SDL_GPUColorTargetDescription targets[2] = {};
         targets[0].format = color;
         auto& b = targets[0].blend_state;

@@ -452,9 +452,11 @@ panel). "The heavy room, pass by pass" has what each takes.
 
 ## The visor
 
-`render/visor.cpp`: the glass of a helmet that is worn (family 64, CA_SPACESUIT_VISOR), drawn after the particles into the same small picture. Dirt round the edge where
-no glove has wiped it (texture 5), a little all over (6, by the vertices' red), lit by lamps and by the light that goes round; drops (1 and 2), each a lens that shows the frame
-behind it the other way up. Not drawn: what the glass mirrors (0 the room, 3 the face). The helmet itself is ordinary surfaces, but for the lamps.
+`render/visor.cpp`: the glass of a helmet that is worn (family 64, CA_SPACESUIT_VISOR), drawn after the particles into the same small picture. Dirt where
+no glove has wiped it, by the original's own rule: how much hides what is behind is picture 5's red x 6's alpha x the vertices' blue squared, and its colour is 6's squared, times
+that blue, in the light of the lamps and what goes round. The original's camera takes the whole picture down under a lamp near by; ours does not, so strong light counts for less on the
+glass (`visor.vert`). Drops (1 and 2, by the vertices' red), each a lens that shows the frame
+behind it the other way up. Not drawn: what the glass mirrors (0 and the frame the room; 3 the inside of the helmet, the pale bars that go with the head in the original). The helmet itself is ordinary surfaces, but for the lamps.
 
 A helmet on the player's head has no shadow, so lamps would shine through it. A suit's (names with SPACESUIT; five placements made in one place) has them by its window instead
 (`level.frag`, `let_in`, in pipelines of its own, `inside_`): an ellipse that leans, flat, though the opening is curved. Its numbers are fitted to 5500 rays through the helmet's own triangles. With a sharp edge it
