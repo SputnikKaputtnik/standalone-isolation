@@ -3,6 +3,7 @@
 // What MU-TH-UR knows, and how she answers: a question finds the sentences of her cards (cards.txt) that fit it, and her language model (mother/model.h) makes an answer of
 // them. What she must not say, does not know, or the model has invented, is settled here.
 
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <filesystem>
@@ -31,10 +32,15 @@ public:
     const Fact* straight(const std::string& question) const; // the one that the cards have for just this question; null: none
     // Answers a question, in small letters. `asks` has the model say something about the facts.
     std::string answer(const std::string& question, const Asks& asks);
-    void forget() { topic_ = -1, count_ = 0, secret_.clear(); } // someone else sits there
+    void forget() { topic_ = -1, count_ = 0, secret_.clear(), last_ = {-1, -1}; } // someone else sits there
     static std::string now(); // the time as she says it
 
 private:
+    struct Person { bool she; std::vector<std::string> names; }; // (the first of the names is the one she is asked with)
+    std::vector<int> people(const std::string& text) const; // who is in it, in their order there
+    std::string named(const std::string& question, size_t name = 0) const; // "how old is she": "how old is verlaine"
+    std::vector<Person> people_;
+    std::array<int, 2> last_{-1, -1}; // the man and the woman who were spoken of last
     std::vector<std::vector<std::string>> topics_;
     std::vector<Fact> facts_;
     std::map<std::string, double> rare_;

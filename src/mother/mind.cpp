@@ -101,7 +101,7 @@ bool either(const std::vector<std::string>& w, std::initializer_list<const char*
 } // namespace
 
 bool Cards::read(std::istream& in) {
-    topics_.clear(), facts_.clear(), rare_.clear(), asked_.clear(), begins_.clear();
+    topics_.clear(), facts_.clear(), rare_.clear(), asked_.clear(), begins_.clear(), people_.clear();
     std::vector<std::string> open; // the questions for the next fact
     for (std::string line; std::getline(in, line);) {
         const auto trimmed = [](std::string s) { const size_t a = s.find_first_not_of(" \t\r\n"); return a == s.npos ? std::string() : s.substr(a, s.find_last_not_of(" \t\r\n") + 1 - a); };
@@ -111,6 +111,14 @@ bool Cards::read(std::istream& in) {
             const size_t bar = line.find('|');
             std::istringstream rest(bar == line.npos ? "" : line.substr(bar + 1));
             for (std::string k; std::getline(rest, k, ',');) if (k = lower(trimmed(k)); !k.empty()) keys.push_back(k);
+        } else if (line.starts_with("@ he ") || line.starts_with("@ she ")) {
+            const bool she = line[2] == 's';
+            std::istringstream rest(line.substr(she ? 6 : 5));
+            for (std::string one; std::getline(rest, one, '/');) {
+                std::istringstream names(one);
+                Person& p = people_.emplace_back(Person{she, {}});
+                for (std::string k; std::getline(names, k, ',');) p.names.push_back(lower(trimmed(k)));
+            }
         } else if (line.starts_with("? ")) {
             std::istringstream rest(line.substr(2));
             for (std::string k; std::getline(rest, k, '/');) open.push_back(lower(trimmed(k)));
@@ -131,6 +139,36 @@ bool Cards::read(std::istream& in) {
     const auto together = std::count_if(facts_.begin(), facts_.end(), [](const Fact& f) { return !f.apart; });
     for (const auto& [w, c] : count) rare_[w] = std::log(1 + double(together) / c);
     return !facts_.empty();
+}
+
+std::vector<int> Cards::people(const std::string& text) const {
+    std::string s = " ";
+    for (std::string w : words(text)) { if (w.ends_with("'s")) w.resize(w.size() - 2); s += w + " "; }
+    std::vector<std::pair<std::string, int>> names;
+    for (size_t i = 0; i < people_.size(); i++) for (const std::string& n : people_[i].names) names.emplace_back(n, int(i)), names.emplace_back(n + "s", int(i)); // ("connors job")
+    std::sort(names.begin(), names.end(), [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); }); // (Ellen Ripley is not Ripley)
+    std::map<size_t, int> at;
+    for (const auto& [n, i] : names) for (size_t p = 0; (p = s.find(" " + n + " ", p)) != s.npos;) at.emplace(p, i), std::fill_n(s.begin() + std::ptrdiff_t(p) + 1, n.size(), '.');
+    std::vector<int> all;
+    for (const auto& [p, i] : at) if (std::find(all.begin(), all.end(), i) == all.end()) all.push_back(i);
+    return all;
+}
+
+std::string Cards::named(const std::string& question, size_t name) const {
+    std::array<int, 2> who = last_;
+    const std::vector<int> in = people(question);
+    for (size_t i = in.size(); i-- > 0;) who[people_[size_t(in[i])].she] = in[i];
+    std::vector<std::string> w = words(question);
+    for (size_t i = 0; i < w.size(); i++) {
+        const bool is = w[i].ends_with("'s");
+        const std::string x = w[i].substr(0, w[i].size() - (is ? 2 : 0));
+        const bool he = x == "he" || x == "him" || x == "his", she = x == "she" || x == "her" || x == "hers";
+        if ((!he && !she) || who[she] < 0) continue;
+        const std::vector<std::string>& names = people_[size_t(who[she])].names;
+        const bool of = x == "his" || x == "hers" || (x == "her" && i + 1 < w.size() && !kSmall.contains(w[i + 1]));
+        w[i] = names[std::min(name, names.size() - 1)] + (of ? "'s" : "") + (is ? " is" : "");
+    }
+    return joined(w);
 }
 
 const Cards::Fact* Cards::straight(const std::string& question) const {
@@ -206,8 +244,8 @@ std::string Cards::now() {
     return at;
 }
 
-std::string Cards::answer(const std::string& question, const Asks& asks) {
-    const std::vector<std::string> w = words(question);
+std::string Cards::answer(const std::string& typed, const Asks& asks) {
+    const std::vector<std::string> w = words(typed);
     const std::string q = joined(w);
     count_++;
     if (q.empty()) return "State your inquiry.";
@@ -221,10 +259,18 @@ std::string Cards::answer(const std::string& question, const Asks& asks) {
         const std::string t = std::exchange(secret_, {});
         return t.empty() ? "Specify the subject of the inquiry." : "No further enhancement. " + t;
     }
-    const Fact* const only = straight(question);
+    const std::string question = named(typed);
+    const Fact* only = straight(question);
+    for (size_t i = 1; !only && i < 4 && question != q; i++) only = straight(named(typed, i));
     std::vector<const Fact*> f = only ? std::vector{only} : find(question);
     if (f.empty()) return kNothing[size_t(count_) % std::size(kNothing)];
     topic_ = f[0]->topic;
+    const std::vector<int> asked = people(question), told = f[0]->secret ? std::vector<int>{} : people(f[0]->text);
+    for (const bool she : {false, true}) { // whom she is asked about; else the only one whom she names
+        const auto is = [&](int i) { return people_[size_t(i)].she == she; };
+        if (const auto a = std::find_if(asked.begin(), asked.end(), is); a != asked.end()) last_[she] = *a;
+        else if (std::count_if(told.begin(), told.end(), is) == 1) last_[she] = *std::find_if(told.begin(), told.end(), is);
+    }
     if (f[0]->secret) return std::exchange(secret_, f[0]->text) == f[0]->text ? "Access denied. " + f[0]->text : "Unable to clarify.";
     if (only) return only->text;
     std::erase_if(f, [](const Fact* x) { return x->secret; });

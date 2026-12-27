@@ -5,7 +5,11 @@
 #   ? question / question   over a sentence: just these are answered with it at once, without the language model. Small words and their order do not
 #              matter, "the ship" is the Torrens too, "aboard" is on board. "open *": every question that begins with open.
 #   = a sentence that only its ? line leads to (made up, or put together from others)
+#   @ he / @ she  the people, each with their names: whoever was spoken of last is meant by "he" and "she". The first name is put in its place.
 # It is December 11, 2137, and the Torrens nears Sevastopol. What comes after that, she does not know.
+
+@ he samuels, christopher / connor, william / dallas, arthur / kane, thomas / ash / parker, dennis / brett, samuel / marlow, henry / waits / peter weyland / hideo yutani
+@ she verlaine, diane / taylor, nina / ellen ripley, ellen, my mother, her mother / amanda ripley, amanda, ripley / lambert, joan / foster, catherine
 
 == TORRENS | torrens, ship, vessel, msv-7760, starship, boat, craft
 S The name of this ship is USCSS Torrens.
@@ -219,6 +223,7 @@ S Samuels offered Amanda Ripley a place on this mission.
 S Samuels was the first person awake on this ship.
 E Samuels is currently in the medical bay.
 E! The medical file of Samuels is restricted by Weyland-Yutani.
+? is verlaine human / is verlaine an android / is verlaine a synthetic / is connor human / is connor an android / is connor a synthetic / is taylor human / is taylor an android / is taylor a synthetic
 ? is samuels human / is samuels a synthetic / is samuels an android / is samuels a robot / is samuels real / what is samuels / is there an android aboard / is there a synthetic aboard / who is the android / who is the synthetic
 E! The synthetic android register is restricted by Weyland-Yutani.
 ? how old is samuels / when was samuels born / where was samuels born / when is samuels birthday
@@ -287,7 +292,7 @@ E The last known location of Ellen Ripley is the Nostromo.
 = Ellen Ripley is listed as missing. There is no record of her death.
 ? what happened to my mother / what happened to ellen ripley / what happened to my mom / what happened to ellen / how did my mother disappear
 = Ellen Ripley went missing with the Nostromo in 2122. The cause is unknown.
-? who is my mother / who is my mom
+? who is ellen ripley / who was ellen ripley / who is my mother / who is my mom
 = Your mother is Ellen Ripley, warrant officer of the Nostromo.
 ? when was my mother born / where was my mother born / when was ellen ripley born / where was ellen ripley born / how old is my mother / how old was my mother / how old is ellen ripley / how old was ellen ripley / when is my mothers birthday
 W Ellen Ripley was born on January 7, 2092 in Olympia on Luna, and was 30 when she went missing.
@@ -334,28 +339,34 @@ S The Weyland-Yutani file on the Nostromo incident is number DS9398476.
 ? who were the crew members of the nostromo / who were the members of the nostromo crew / what was the nostromo crew / what was the crew of the nostromo / name all crew members of the nostromo / who are the crew members of the nostromo
 S The crew of the Nostromo was Dallas, Kane, Ripley, Ash, Lambert, Parker and Brett.
 ? who was the captain of the nostromo / who commanded the nostromo / who is dallas / who was dallas / tell me about dallas / what do you know about dallas
+? what was dallass job / what did dallas do
 S Dallas was the captain of the Nostromo.
 ? when was dallas born / where was dallas born / how old was dallas / how old is dallas / what is the full name of dallas / what is the first name of dallas
 W Arthur Dallas was born on February 27, 2075, and was 47 when the Nostromo went missing.
 ? who is kane / who was kane / tell me about kane / what do you know about kane
+? what was kanes job / what did kane do
 S Kane was the executive officer of the Nostromo.
 ? what killed kane / who killed kane / how did kane die / what happened to kane / is kane dead / is kane alive / where is kane
 = Kane has been missing with the Nostromo since 2122. No cause of death is on record.
 ? when was kane born / where was kane born / how old was kane / how old is kane / what is the full name of kane / what is the first name of kane
 W Thomas Kane was born on April 20, 2083 in Borehamwood, and was 39 when the Nostromo went missing.
 ? who was the navigator of the nostromo / who is lambert / who was lambert / tell me about lambert / what do you know about lambert
+? what was lamberts job / what did lambert do
 S Lambert was the navigator of the Nostromo.
 ? when was lambert born / where was lambert born / how old was lambert / how old is lambert / what is the full name of lambert / what is the first name of lambert
 W Joan Lambert was born on November 7, 2093, and was 28 when the Nostromo went missing.
 ? who was the engineer of the nostromo / who is parker / who was parker / tell me about parker / what do you know about parker
+? what was parkers job / what did parker do
 S Parker was the chief engineer of the Nostromo.
 ? when was parker born / where was parker born / how old was parker / how old is parker / what is the full name of parker / what is the first name of parker
 W Dennis Parker was born on February 4, 2080, and was 42 when the Nostromo went missing.
 ? who is brett / who was brett / tell me about brett / what do you know about brett
+? what was bretts job / what did brett do
 S Brett was the engineering technician of the Nostromo.
 ? when was brett born / where was brett born / how old was brett / how old is brett / what is the full name of brett / what is the first name of brett
 W Samuel Brett was born on July 13, 2069, and was 52 when the Nostromo went missing.
 ? who is ash / who was ash / tell me about ash / what do you know about ash / who was the science officer / who was the science officer of the nostromo
+? what was ashs job / what did ash do
 S Ash was the science officer of the Nostromo and joined the crew shortly before departure.
 ? who is jones / who was jones / was there a cat on the nostromo / did the nostromo have a cat / what was the name of the cat
 F The crew of the Nostromo kept a cat named Jones.

@@ -137,6 +137,20 @@ TEST(mother_answers_from_her_cards) {
     CHECK(!r.says("VERLAINE") && !r.m.talk().busy());
 }
 
+TEST(mother_knows_who_he_and_she_are) {
+    std::istringstream in("@ he kane, thomas / connor\n@ she verlaine, diane / ellen ripley, ellen, my mother\n== CREW | crew, verlaine, connor\n? who is the captain\nS The captain is Diane Verlaine.\n"
+                          "? how old is verlaine\nS Verlaine is 48 years old.\n? how old is connor\nS Connor is 34 years old.\n? how did kane die\nS Kane is missing.\n? is my mother alive\nS Ellen Ripley is missing.\n");
+    Cards cards;
+    CHECK(cards.read(in));
+    const auto says = [&](const char* question, const char* answer) { return cards.answer(question, [](const auto&, const auto&) { return std::nullopt; }) == answer; };
+    CHECK(says("who is the captain", "The captain is Diane Verlaine.") && says("how old is she", "Verlaine is 48 years old.")); // (whom she named herself)
+    CHECK(says("how old is connor", "Connor is 34 years old.") && says("how old is she", "Verlaine is 48 years old.") && says("how old is he", "Connor is 34 years old.")); // (each for himself)
+    CHECK(says("how did kane die", "Kane is missing.") && says("and how did he die", "Kane is missing."));
+    CHECK(says("is ellen alive", "Ellen Ripley is missing.") && says("is she alive", "Ellen Ripley is missing.")); // (by any of her names)
+    cards.forget();
+    CHECK(!says("how did he die", "Connor is 34 years old."));
+}
+
 TEST(mother_finds_every_question_of_her_own_cards) {
     std::ifstream in(std::filesystem::path(__FILE__).parent_path() / "../src/mother/cards.txt", std::ios::binary);
     if (!in) SKIP("the sources are not here");
