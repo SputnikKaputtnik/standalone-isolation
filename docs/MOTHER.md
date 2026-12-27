@@ -41,13 +41,26 @@ She thinks for 1.8 s before she says anything. The original does not hurry eithe
 
 ### With a language model
 
-If there is one, step 2 is its: it gets up to three sentences and makes the answer of them ("how much fuel is left": "58 percent."). It adds no knowledge, and an answer with
-words that are not in the sentences is dropped for the sentence itself. Of 727 questions it changed 28 answers, so nobody misses much without it.
+If there is one, step 2 is its: it is shown the ten sentences that fit best and names the right one, or none of them, and whether that is a yes or a no. What she says is always a sentence of the cards,
+at most with "Affirmative." or "Negative." before it, so it can make nothing up. The ten are found by their words, by the questions of the cards (`?`, and `~`: more of them, only for this), and by
+what the words mean to the model (`Cards::near`).
 
-It is SmolLM2-360M-Instruct with 8 bits a weight, run by `src/mother/model.*`: two threads of the lowest priority, no library. It is not in the players' zip. To add it:
+What it is good for are questions in the player's own words. 70 of them, written before the result was known, asked in this program on a PC, the answers judged by hand:
 
-    python3 tools/mother/pack_model.py <the model's folder, from Hugging Face> <out>
+| | right, of 60 | declined, of 10 without an answer |
+|---|---|---|
+| without a model | 34 | 3 |
+| SmolLM2-360M as it comes, making the answer of three sentences | 36 | 3 |
+| the same, trained to pick | 54 | 10 |
 
-and put `model.bin` and `words.bin` into the zip's folder `app/mother` before the setup is started. The app is 407 MB larger, and so is what it has in memory, but only while someone is seated.
+It is SmolLM2-360M-Instruct, trained by `tools/mother/train_model.py`, with 8 bits a weight, run by `src/mother/model.*`: two threads of the lowest priority, no library. It is not in the players' zip.
+To add it, put [`model.bin` and `words.bin`](https://github.com/SputnikKaputtnik/standalone-isolation/releases/tag/mother-model-1) into the zip's folder `app/mother` before the setup is started. The app
+is 407 MB larger, and so is what it has in memory, but only while someone is seated. To make them yourself (ten minutes on a graphics card with 12 GB):
 
-Measured on a Quest 3 with the game running: read in 0.5 to 0.9 s, an answer in 1.8 to 2.5 s, and about 50 frames of each such answer came late. Answers without the model cost nothing that shows.
+    python3 tools/mother/train_model.py <the folder of SmolLM2-360M-Instruct, from Hugging Face> <trained>
+    python3 tools/mother/pack_model.py <trained> <out>
+
+New sentences can be added without training it again, but how well it picks those has not been measured. The model as it comes will not do here: it was never taught to answer with a letter.
+
+Not measured on the headset yet. It reads 203 numbers for a question on average, 258 at most; at the speed of the model before it, with the game running, that is 2 to 3 s. That one was read in 0.5 to 0.9 s, and
+about 50 frames of each of its answers of 1.8 to 2.5 s came late. Answers without the model cost nothing that shows.

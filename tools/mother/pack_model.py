@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MU-TH-UR's language model as src/mother/model.cpp reads it:   python3 pack_model.py <the model's folder> <out folder>
 
-The model is HuggingFaceTB/SmolLM2-360M-Instruct (Apache License 2.0), as Hugging Face has it: config.json, model.safetensors, vocab.json, merges.txt and
+The model is HuggingFaceTB/SmolLM2-360M-Instruct (Apache License 2.0) after train_model.py: config.json, model.safetensors, vocab.json, merges.txt and
 tokenizer_config.json. Its weights get 8 bits each: 32 in a row share a scale. Needs numpy. Out come model.bin (407 MB) and words.bin (1 MB)."""
 import json, os, struct, sys
 import numpy as np
