@@ -117,6 +117,7 @@ E The interface room is reserved for the captain, but its door is unlocked.
 ? where is the medical bay / where is the medbay
 = The medical bay is on the main corridor. Samuels is there now.
 ? where do i sleep / where is my bed / where can i sleep / where is my bunk
+? how many cryo pods are there / how many hypersleep pods are there / where are the cryo pods
 = Bunks are in the bunk room. The hypersleep pods are in the hypersleep chamber.
 
 == MISSION | mission, job, task, assignment, objective, goal, why are we here, contract, orders, retrieve, travel, trip
@@ -149,16 +150,24 @@ S The current date is December 11, 2137.
 E Ship time follows the clock of the home port Saint Clair.
 
 == CREW | crew, people, aboard, board, passengers, passenger, manifest, who is here, everyone, persons, staff, team, how many
-S The crew of the Torrens is Captain Diane Verlaine and Navigator William Connor.
-? who are the passengers
+S The crew of the Torrens is Captain Diane Verlaine and Navigator William Connor, and its passengers are Samuels, Taylor and Ripley.
+? who are the passengers / passengers / list the passengers / passenger list / name the passengers / who are the passengers of the torrens / torrens passengers
 S The passengers are Christopher Samuels, Amanda Ripley and Nina Taylor.
 ? how many people are aboard / how many persons are aboard / how many are aboard / how many people are there / how many are we
 S There are five persons aboard the Torrens.
-S All three passengers are employees of Weyland-Yutani.
+S The three passengers are employees of Weyland-Yutani.
 E All persons aboard are awake and out of hypersleep.
 ? who is aboard / who else is aboard / who is here / who is with me / who is on the ship / list all persons / name all persons
 ? who is the crew / who are the crew / who is in the crew / who belongs to the crew / how many crew members are there / how big is the crew / tell me about the crew / what about the crew
-? crew / crew list / crew manifest / list crew / list the crew / list all crew members / name the crew / name the crew members / name all crew members / show the crew / show me the crew / who are the crew members
+? who all is on the crew / who else is in the crew / which people are in the crew / who is all aboard / who makes up the crew / people aboard / who are the people here / people here / crew and passengers of the torrens / torrens crew and passengers
+? crew / crew list / crew manifest / name the crew / name the crew members / show the crew / who are the crew members / list all crew members / names of the crew members / who are my crewmates / who are the crew mates
+? crew of the torrens / list the crew of the torrens / name the crew of the torrens / crew members of the torrens / list the crew members of the torrens / crew manifest of the torrens / show the crew of the torrens
+? who is part of the crew / display the crew / display the crew list / show the crew list / show the crew manifest / print the crew list / full crew list / complete crew list / current crew / entire crew / identify the crew
+? crew and passengers / list crew and passengers / who are the crew and passengers / everyone aboard / list everyone aboard / name everyone aboard / name everybody aboard / who is everyone / who are the others / who are we
+? who are the people aboard / name the people aboard / list the people aboard / who are the people of the torrens / who is travelling with me / who works on the ship / who works here
+? who is the crew of the torrens / who is the torrens crew / who are the crew members of the torrens / list all crew / list crew members / list the crew members / crew members / who are all the crew members
+? what are the names of the crew / who is in my crew / crewmates / who is the crew on this ship / who is the crew of this ship / who is the crew of the ship / who is on board of the torrens / who is on board the torrens
+? who is on the crew list / who else is here / what crew is on board / what is the crew list / current crew list / all crew members / who are all the people on board / tell me about the crew members
 = The crew is Captain Verlaine and Navigator Connor. The passengers are Samuels, Taylor and Ripley.
 ? crew status / what is the status of the crew / how is the crew / is the crew ok / is the crew awake / is everyone awake
 = All five persons aboard are awake. Taylor reports nausea after hypersleep.
@@ -321,7 +330,8 @@ S The Weyland-Yutani file on the Nostromo incident is number DS9398476.
 = The position of the Nostromo has been unknown since 2122.
 
 == NOSTROMO CREW | nostromo crew, dallas, kane, lambert, parker, brett, ash, science officer, jones, cat
-? nostromo crew / list the crew of the nostromo / name the crew of the nostromo / name the crew members of the nostromo / tell me about the crew of the nostromo / who was on the nostromo / who was aboard the nostromo / who was the crew of the nostromo / who were the crew of the nostromo
+? nostromo crew / list the crew of the nostromo / name the crew of the nostromo / name the crew members of the nostromo / crew members of the nostromo / list all crew members of the nostromo / crew manifest of the nostromo / who was part of the nostromo crew / names of the nostromo crew members / who died on the nostromo / who worked on the nostromo / who served on the nostromo / who flew the nostromo / tell me about the crew of the nostromo / who was on the nostromo / who was aboard the nostromo / who was the crew of the nostromo / who were the crew of the nostromo
+? who were the crew members of the nostromo / who were the members of the nostromo crew / what was the nostromo crew / what was the crew of the nostromo / name all crew members of the nostromo / who are the crew members of the nostromo
 S The crew of the Nostromo was Dallas, Kane, Ripley, Ash, Lambert, Parker and Brett.
 ? who was the captain of the nostromo / who commanded the nostromo / who is dallas / who was dallas / tell me about dallas / what do you know about dallas
 S Dallas was the captain of the Nostromo.
