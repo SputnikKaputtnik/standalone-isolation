@@ -12,34 +12,50 @@
 @ she verlaine, diane / taylor, nina / ellen ripley, ellen, my mother, her mother / amanda ripley, amanda, ripley / lambert, joan / foster, catherine / shaw, elizabeth / vickers, meredith / daniels, katherine
 
 == TORRENS | torrens, ship, vessel, msv-7760, starship, boat, craft
+? is the ship called uscss torrens / is the ship's name uscss torrens / does the ship have a name
 S The name of this ship is USCSS Torrens.
+? who retrofitted the torrens / why was the torrens retrofitted / is the torrens a warship
 S The Torrens is a commercial passenger and cargo ship, retrofitted from a tow rig.
 ? what class is the ship / what is the ship class / what kind of ship is this / what type of ship is this / what is the ship
+? is the torrens a starship / what class is the torrens
 S The Torrens is an M-class starship with registration number MSV-7760.
 S The home port of the Torrens is Saint Clair.
+? what is the torrens' design pattern / does the torrens belong to a later pattern / why does the torrens have a different pattern
 S The Torrens is of the same class as the Nostromo, but a later pattern.
 ? who owns the ship / who is the owner of the ship / whose ship is this
 S The owner of the Torrens is Captain Diane Verlaine.
+? did the refit of the torrens take several years / was the torrens a wreck when verlaine bought it / what was the torrens like when verlaine bought it
 S The Torrens was a wreck when Verlaine bought it, and the refit took several years.
 ? how big is the ship / how long is the ship / how large is the ship
+? what is the length of torrens / does the torrens have a length
 W The Torrens is about 300 meters long.
+? what is still operational on the torrens / is the heavy duty tow umbilical of the torrens operational / is the heavy duty tow umbilical broken
 S The heavy duty tow umbilical of the Torrens is still operational.
+? who carries the antenna / where is the interstellar communications antenna / does the torrens have an interstellar communications antenna
 S The Torrens carries an interstellar communications antenna.
+? what is working normally on the torrens / is the torrens' communication array operational / is the torrens' communications array working normally
 E The communications array of the Torrens is working normally.
 S The Torrens has a crew of two and carries three passengers.
 ? what is the status of the ship / is the ship ok / ship status / is everything ok / how is the ship
+? is the hull of the torrens sound / what is the status of the torrens
 E The status of the Torrens is nominal, and the hull is sound.
 ? how old is the ship
+? how old is the torrens / what is the age of the torrens / is the torrens a new ship
 = The Torrens is nineteen years old. It was built by Lockmart in 2118.
 ? what is msv-7760 / what is the registration number / registration number of the ship
+? does the torrens have a registration number / does the torrens have no registration number
 = MSV-7760 is the registration number of the Torrens.
 ? how much did the ship cost / what did the ship cost / what is the ship worth / how much is the ship worth
+? is the purchase price of the torrens known / is the purchase price of the torrens on record
 = The purchase price of the Torrens is not on record.
 ? how heavy is the ship / what does the ship weigh / how much does the ship weigh
+? is the weight of the torrens given in tons / how much does the torrens weigh without cargo
 = The Torrens has a weight of sixty-three thousand tons without cargo.
 ? who is flying the ship / who flies the ship / who steers the ship / who is the pilot
+? who navigates / who flies the approach
 = Verlaine flies the approach. Connor navigates.
 ? how do we dock / can we dock / can we dock at sevastopol / when do we dock
+? why is the docking blocked / is the ship allowed to dock immediately
 = Docking needs clearance from Sevastopol station. No clearance was received.
 ? are there other ships / are there other ships nearby / is there another ship / are we the only ship
 = No other ship has been identified in range.
@@ -48,40 +64,61 @@ E The status of the Torrens is nominal, and the hull is sound.
 
 == SHIP HISTORY | history, built, refit, wreck, named, older, past, bought, purchase, previous, before, called
 ? who built the ship / who made the ship / when was the ship built / where was the ship built
+? is the torrens a deep space tug
 E The Torrens was built by Lockmart in 2118 as a deep space tug.
 ? when did verlaine buy the ship / where did verlaine buy the ship / when was the ship bought
+? what did verlaine buy / who bought the torrens
 E Verlaine bought the Torrens in 2129 at a scrap auction.
+? was the refit of the torrens finished in 2132 / was the torrens refitted after 2132
 E The refit of the Torrens was finished in 2132.
+? who was the previous owner of the torrens / why did the mining company own the torrens
 E The previous owner of the Torrens was a mining company that went bankrupt.
+? are all the torrens' contracts completed / how was the torrens refit / what has the torrens done forty-one times
 E The Torrens has completed forty-one contracts since the refit.
+? who named the torrens / what is the torrens named after
 W The Torrens is named after a clipper ship of the 19th century.
 ? what was the ship before / what was the ship before the refit
+? who was the torrens before the refit / what was the torrens before the refit / did the torrens have a different purpose before
 = Before the refit the Torrens was a tow rig.
 
 == ENGINES | engine, engines, drive, propulsion, speed, fast, fuel, reactor, thrust, power
+? what is stable about the torrens / which part of the torrens is stable / does the torrens reactor have issues
 E The reactor of the Torrens is stable at normal output.
 ? what engines does the ship have / how many engines does the ship have / what powers the ship / what engines does it have
+? who powers the torrens / where is the torrens powered from
 E The Torrens is powered by one fusion reactor and two main engines.
+? where does the torrens travel to in a week / does the torrens travel to a different planet in a week / does the torrens travel at a different speed
 E The Torrens travels about one light year per week.
+? does the fuel level allow for a return trip / what is the current fuel reserve percentage / what does the fuel reserve percentage indicate
 E The fuel reserve is at 58 percent, enough for the return journey.
+? when are the engines running on low power / how are the engines running / are the engines at maximum power
 E The engines are running on low power for the approach.
+? what was overhauled / was the overhauled done in 2137 / when was the left engine overhauled
 E The left engine was overhauled in the summer of 2137.
 
 == CARGO | cargo, freight, load, hold, carrying, storage, tow
 E The Torrens carries no commercial cargo on this journey.
 ? what is the cargo / how much cargo do we carry / what cargo do we carry / what is in the cargo hold / what are we carrying
+? is the cargo hold empty / are there any perishable goods in the cargo hold
 E The cargo hold contains spare parts, water and food for two months.
+? is the torrens able to tow / can the torrens tow heavy loads / can the torrens tow small loads
 S The Torrens can still tow heavy loads with its umbilical.
 ? do we have enough food / do we have enough water / is there enough food / how long will the food last
+? does the ship have enough food and water for two months / what is stored for two months
 = Affirmative. Food and water are stored for two months.
 
 == SAFETY | safety, emergency, fire, alarm, suit, suits, spacesuit, escape, evacuate, lifeboat, weapon, weapons, gun, inspection
 ? are there weapons / are there weapons aboard / where are the weapons / is the ship armed / do we have weapons / are there guns / is there a gun / where can i find a weapon
+? does the torrens carry weapons / is the torrens equipped with weapons
 E The Torrens carries no weapons.
 ? is there a lifeboat / is there an escape pod / is there a shuttle / where is the lifeboat / can we escape
+? why does the torrens lack a lifeboat
 E The Torrens has no lifeboat.
+? do we have enough spacesuits / where are the spacesuits stored / are there more than three spacesuits
 E Five spacesuits are stored at the airlock.
+? who reports in an emergency / is the bridge the emergency location / what should people do in an emergency
 E In an emergency all persons report to the bridge.
+? is the torrens safe based on the last inspection / when did the torrens last have a safety inspection / what happened in august 2137
 E The Torrens passed its last safety inspection in August 2137.
 ? are we in danger / am i in danger / are we safe / am i safe / is the ship safe / is there danger / is something wrong
 = No danger is on record. Sevastopol station does not answer.
@@ -89,77 +126,110 @@ E The Torrens passed its last safety inspection in August 2137.
 == THIS ROOM | this room, interface room, keyboard, monitor, screen, chair, blinking, blink, wall, walls, leds, memory
 ? why do the lights blink / why are the lights blinking / what are the lights / what do the lights mean / what are the blinking lights
 E The lights on the walls show the activity of the memory banks of Mother.
+? can i use keyboard for inquiries
 E This terminal accepts inquiries by keyboard only.
+? is the interface room soundproof / why is the interface room soundproof / what is special about the interface room
 E The interface room is soundproof and has its own power supply.
 ? what is this room / what is in this room / where am i / what is this place
+? is this room dedicated to mu-th-ur
 = This is the interface room of MU-TH-UR, the main computer of the Torrens.
 ? what is behind the door / who is behind the door / is someone behind the door
 = This terminal has no view of the corridor.
 ? are you watching me / can you see me / can you hear me / are there cameras / is there a camera / are you listening
+? can this interface see you / can this interface hear you
 = This interface has no camera and no microphone. It reads the keyboard only.
 
 == ROOMS | rooms, room, deck, decks, layout, map, where, canteen, galley, food, bunk, shower, bridge, medical, medbay, airlock, lockers, clothes, coffee, eat, toilet, bathroom
+? does the torrens have two decks / does the torrens have only one deck / does the torrens have exactly two decks
 S The Torrens has two decks.
+? does the torrens have a canteen / are there rooms on the torrens / what are the rooms on the torrens
 S The rooms of the Torrens include the bridge, the canteen, the bunk room, the medical bay and the hypersleep chamber.
+? is the bridge at the front of the torrens / is the bridge found at the front of the torrens / can i find the bridge at the front of the torrens
 E The bridge is at the front of the Torrens.
+? where are clothes stored / are lockers in the bunk room / do crew members have access to clothing in the bunk room
 S Clothing is stored in the lockers of the bunk room.
 ? where is the shower / where can i take a shower
+? where can i find a shower / where is the shower located
 S The shower is in the bunk room.
 ? where can i eat / where is the food / is there food / is there coffee / where can i get coffee / i am hungry / what can i eat / i need coffee / how much food is there
+? what can i eat in the canteen / what can i get in the canteen
 E Food and coffee are available in the canteen.
 ? where can i smoke / can i smoke / is smoking allowed / may i smoke
+? what room allows smoking / can i smoke in the canteen
 E Smoking is allowed in the canteen only.
+? can the approach to sevastopol be seen on the bridge monitors / where can the approach to sevastopol be seen / who can watch the approach to sevastopol
 S The approach to Sevastopol can be watched on the monitors of the bridge.
+? what is the torrens' deck plan similar to / does the torrens share its deck plan with the nostromo
 W The deck plan of the Torrens is nearly the same as A deck of the Nostromo.
 E The medical bay holds one automated medical bed.
 ? am i allowed to be here / am i allowed in here / may i be here / who can use this terminal / who is allowed in here
+? what is reserved / who reserved the interface room
 E The interface room is reserved for the captain, but its door is unlocked.
 ? what is for dinner / what is for breakfast / what is for lunch
+? where is the menu
 = The menu is not on file. Food is available in the canteen.
 ? where is the toilet / where is the bathroom / where is the washroom
+? where is the washroom located / is the bunk room next to the washroom
 = The washroom is next to the bunk room.
 ? where is the medical bay / where is the medbay
 = The medical bay is on the main corridor. Samuels is there now.
 ? where do i sleep / where is my bed / where can i sleep / where is my bunk
 ? how many cryo pods are there / how many hypersleep pods are there / where are the cryo pods
+? where are the bunks / can people sleep in bunks
 = Bunks are in the bunk room. The hypersleep pods are in the hypersleep chamber.
 
 == MISSION | mission, job, task, assignment, objective, goal, why are we here, contract, orders, retrieve, travel, trip
 S The mission is to retrieve the flight recorder of the Nostromo from Sevastopol station.
+? who contracted the mission / was the mission contracted by a corporation / was the mission contracted by an individual
 S The mission was contracted by the Weyland-Yutani Corporation.
 S The retrieval team consists of Samuels, Taylor and Ripley.
+? who will provide return transport / how is the transport being provided / will the retrieval team return with the torrens
 S The Torrens will also provide return transport for the retrieval team.
+? does sevastopol station have a contact / who is the contact on sevastopol station
 S Marshal Waits is the contact on Sevastopol station.
+? is the mission routine / is the mission classified / what is the mission classified as
 E The mission is classified as routine.
+? how long is the expected stay / will they stay more than 24 hours / is the expected stay shorter than a day
 E The expected stay at Sevastopol station is less than twenty-four hours.
 ? what is the priority / what is our priority / what has priority
 = Priority is the flight recorder of the Nostromo.
 
 == COURSE | course, destination, heading, position, arrive, arrival, eta, distance, location, route, journey, long, departure, depart, left, where are we, how far, sector, system
+? is the destination sevastopol station / does the torrens have a set destination / is the torrens heading to a space station
 S The destination of the Torrens is Sevastopol station.
 ? where are we / where is the ship / what is our position
+? has the torrens started its final approach
 S The Torrens is on final approach to Sevastopol station.
+? are we in the zeta reticuli region / is the torrens near zeta reticuli / what does the torrens' location tell us
 S The Torrens is in the Zeta Reticuli region.
+? did the torrens leave in november
 H The Torrens departed on November 14, 2137.
 ? how long was i asleep / how long did i sleep / how long did we sleep / how long was the journey / how long was i in hypersleep
 H The journey to Sevastopol took twenty-seven days in hypersleep.
 ? when do we arrive / how long until we arrive / are we there yet / how long to sevastopol / when do we reach sevastopol
+? when will we arrive at sevastopol station / will we reach sevastopol station in two hours
 E The estimated time to Sevastopol station is two hours.
 ? can we go home / when do we go home / where do we go next / where do we go after sevastopol / can we turn back
+? is the torrens' next destination st clair / what is the next location for the torrens
 E After Sevastopol the Torrens returns to Saint Clair.
 
 == DATE | date, day, year, time, today, month, clock
 ? what year is it / what is the year / what month is it / what day is it / what is the date / what is todays date
+? is it december 11th / has december 11th passed this year
 S The current date is December 11, 2137.
+? does the ship have its own clock independent of saint clair / does the ship's time change with saint clair's time
 E Ship time follows the clock of the home port Saint Clair.
 
 == CREW | crew, people, aboard, board, passengers, passenger, manifest, who is here, everyone, persons, staff, team, how many
 S The crew of the Torrens is Captain Diane Verlaine and Navigator William Connor, and its passengers are Samuels, Taylor and Ripley.
 ? who are the passengers / passengers / list the passengers / passenger list / name the passengers / who are the passengers of the torrens / torrens passengers
+? what are the names of the passengers / is christopher samuels a passenger
 S The passengers are Christopher Samuels, Amanda Ripley and Nina Taylor.
 ? how many people are aboard / how many persons are aboard / how many are aboard / how many people are there / how many are we
 S There are five persons aboard the Torrens.
+? are the passengers employees
 S The three passengers are employees of Weyland-Yutani.
+? are all persons out of hypersleep / who is awake / who is out of hypersleep
 E All persons aboard are awake and out of hypersleep.
 ? who is aboard / who else is aboard / who is here / who is with me / who is on the ship / list all persons / name all persons
 ? who is the crew / who are the crew / who is in the crew / who belongs to the crew / how many crew members are there / how big is the crew / tell me about the crew / what about the crew
@@ -174,24 +244,34 @@ E All persons aboard are awake and out of hypersleep.
 ? who is on the crew list / who else is here / what crew is on board / what is the crew list / current crew list / all crew members / who are all the people on board / tell me about the crew members
 = The crew is Captain Verlaine and Navigator Connor. The passengers are Samuels, Taylor and Ripley.
 ? crew status / what is the status of the crew / how is the crew / is the crew ok / is the crew awake / is everyone awake
+? is it true that there are people awake on the torrens / is everyone on the torrens currently asleep
 = All five persons aboard are awake. Taylor reports nausea after hypersleep.
 ? how many passengers are there / how many passengers are aboard
+? are there more than three passengers / are there only passengers
 = There are three passengers: Samuels, Taylor and Ripley.
 ? where is everybody / where is everyone / where are the others / where is the crew / where are they
+? are there crew members on the bridge / are there any crew members on the bridge
 = Verlaine and Connor are on the bridge. Taylor is in the canteen. Samuels is in the medical bay.
 ? is anyone sick / is anybody sick / is someone sick / who is sick
+? who is experiencing nausea
 = Taylor reports nausea after hypersleep. No other complaints are on record.
 ? is there a doctor / is there a doctor aboard / who is the doctor / i need a doctor
+? how many doctors are there / are there any doctors on board
 = There is no doctor aboard. The medical bay holds one automated medical bed.
 ? is there a cat / is there a cat aboard / does the ship have a cat / are there animals aboard / where is the cat
+? are there animals on the torrens / are there any animals on the torrens
 = Negative. No animals are registered aboard the Torrens.
 
 == VERLAINE | verlaine, diane, captain, commander, skipper, owner
 ? who is the captain / who is verlaine / who commands the ship / what is verlaines job / what does verlaine do
+? what does verlaine own / who is the captain of the torrens
 S Diane Verlaine is the captain and owner of the Torrens.
+? how did verlaine pay for the refit / did verlaine pay for the refit with contract work / what did verlaine do with the torrens
 S Verlaine bought the Torrens as a wreck and paid for the refit with contract work.
 E Verlaine is 48 years old.
+? is verlaine from marseille / was verlaine born before 2089 / was verlaine born in marseille
 E Verlaine was born on May 23, 2089 in Marseille.
+? how long did verlaine fly ore haulers / did verlaine fly ore haulers for eleven years / did verlaine fly ore haulers for twelve years
 E Verlaine flew ore haulers for eleven years before she bought the Torrens.
 ? can i trust verlaine / is verlaine a good captain / can i trust the captain
 E Verlaine has a clean licence and no recorded incidents.
@@ -201,131 +281,182 @@ E Verlaine is currently on the bridge.
 
 == CONNOR | connor, william, navigator, comms officer, communications officer, pilot
 ? who is connor / who is the navigator / what does connor do / what is connors job / what is connors rank
+? what is william connor's role / where does william connor work
 S William Connor is the navigator and communications officer of the Torrens.
 E Connor is 34 years old.
+? where was connor born
 E Connor was born on September 30, 2103 in Glasgow.
 ? how long has connor been on the ship / how long has connor been aboard / how long has connor worked here / how long has connor served
 E Connor has served on the Torrens for four years.
+? was connor ever a radio operator / was connor trained as a radio operator / what did connor train for
 E Connor trained as a radio operator before he became a navigator.
+? is connor on the bridge
 E Connor is currently on the bridge.
 ? is connor older than verlaine / is verlaine older than connor / who is older verlaine or connor
 = Verlaine is 48 years old. Connor is 34 years old.
 ? is connor married / does connor have children / does connor have a family
+? does connor have any children / where does connor's sister live
 = The crew file of Connor lists a sister in Glasgow and no children.
 ? can i trust connor
+? can connor be trusted / has connor had any issues during service / how many years of service does connor have
 = Connor has a clean crew file and four years of service.
 
 == SAMUELS | samuels, christopher, synthetic, android, robot, artificial person
 ? who is samuels / what does samuels do / what is samuels job
+? is christopher samuels an executive / does christopher samuels have any clearance
 S Christopher Samuels is an executive of Weyland-Yutani with clearance level 3.
+? is samuels not leading the retrieval team / what does samuels lead / does samuels have a role in the retrieval team
 E Samuels leads the retrieval team.
+? did samuels offer a place to no one / what did samuels offer
 S Samuels offered Amanda Ripley a place on this mission.
 S Samuels was the first person awake on this ship.
+? is samuels currently in the medical bay / is samuels in the medical bay right now / is samuels currently in the medical area
 E Samuels is currently in the medical bay.
 E! The medical file of Samuels is restricted by Weyland-Yutani.
 ? is verlaine human / is verlaine an android / is verlaine a synthetic / is connor human / is connor an android / is connor a synthetic / is taylor human / is taylor an android / is taylor a synthetic
 ? is samuels human / is samuels a synthetic / is samuels an android / is samuels a robot / is samuels real / what is samuels / is there an android aboard / is there a synthetic aboard / who is the android / who is the synthetic
 E! The synthetic android register is restricted by Weyland-Yutani.
 ? how old is samuels / when was samuels born / where was samuels born / when is samuels birthday
+? is samuels' date of birth restricted / who restricts samuels' date of birth
 E! The date of birth of Samuels is restricted by Weyland-Yutani.
 ? can i trust samuels
 = Samuels has clearance level 3. Trust is not a value on record.
 ? who does samuels work for
 = Samuels works for Weyland-Yutani.
 ? is samuels married / does samuels have children / does samuels have a family
+? can samuels have a family in the company records / does the company have any records of samuels' family
 = The company file of Samuels lists no family.
 
 == TAYLOR | taylor, nina, lawyer, legal, attorney, executive
 ? who is taylor / what does taylor do / what is taylors job
+? is nina taylor involved in legal issues
 S Nina Taylor is a legal executive of Weyland-Yutani with clearance level 4.
+? who will handle legal questions on sevastopol station / is taylor handling all legal questions / when will taylor handle legal questions
 S Taylor will handle all legal questions on Sevastopol station.
 ? what is wrong with taylor / is taylor sick / is taylor ok
+? does taylor tolerate hypersleep well / does taylor avoid long distance travel
 S Taylor rarely travels long distances and does not tolerate hypersleep well.
+? is 31 taylor's age / is taylor 31 years old / does taylor's age match 31
 E Taylor is 31 years old.
+? is taylor from boston / is taylor's birth year 2106
 E Taylor was born on February 8, 2106 in Boston.
 E Taylor is currently in the canteen.
+? when did taylor request painkillers / did taylor request painkillers after hypersleep / what did taylor request
 E Taylor has requested painkillers after hypersleep.
 E! The private messages of Taylor to Weyland-Yutani are restricted.
 ? is taylor a lawyer
 = Affirmative. Nina Taylor handles legal questions for Weyland-Yutani.
 ? what does taylor want / why is taylor here / what is taylor hiding
+? does taylor handle the legal side of the recovery / is taylor's work related to the legal aspects
 = Taylor handles the legal side of the recovery. Her private messages are restricted.
 ? can i trust taylor
+? where does taylor report to / is taylor not reporting to anyone else / what is taylor's reporting relationship
 = Taylor reports directly to Weyland-Yutani.
 ? who does taylor work for
+? where is taylor employed
 = Taylor works for Weyland-Yutani.
 ? is taylor married / does taylor have children / does taylor have a family
 = The company file of Taylor lists no family.
 
 == AMANDA RIPLEY | ripley, amanda, amy, engineer, me, myself, my name, who am i, i, my
 S Amanda Ripley is an engineer employed by Weyland-Yutani with clearance level 2.
+? is amanda ripley a character
 S Amanda Ripley is the daughter of Ellen Ripley.
 ? where did i work before / where did i work
+? where has amanda ripley worked / who is working engineering jobs
 S Amanda Ripley has worked engineering jobs on ships like the Torrens.
+? why did amanda ripley choose this region
 S Amanda Ripley took work in this region because the Nostromo went missing here.
+? is amanda ripley 26 / who is 26 years old / how old is amanda ripley
 E Amanda Ripley is 26 years old.
+? is she from 2111
 E Amanda Ripley was born on November 18, 2111.
+? when did amanda ripley turn 26 / did amanda ripley turn 26 on earth / has amanda ripley turned 26 during the journey
 E Amanda Ripley turned 26 in hypersleep on this journey.
 F Amanda Ripley was ten years old when the Nostromo went missing.
+? is her medical status abnormal after hypersleep
 E The medical status of Amanda Ripley after hypersleep is normal.
 ? who am i / what is my name / do you know who i am / do you know me / do you know my name
+? are you an engineer / where are you employed
 = You are Amanda Ripley, engineer, employed by Weyland-Yutani.
 ? what is my job / why am i here / what am i doing here / what should i do / what do i do
 = You are part of the team that retrieves the flight recorder of the Nostromo.
 ? what is my rank / what is my clearance / what is my clearance level
+? what rank does the player have / does the player have a rank aboard the torrens
 = Your clearance level is 2. You have no rank aboard this ship.
 ? where was i born / where do i come from / where am i from
 = Your place of birth is not listed in the company file.
 ? who hired me / who do i work for / who is my employer
+? who works for weyland-yutani
 = You work for Weyland-Yutani. Samuels offered you a place on this mission.
 ? who is my father / where is my father
+? is my father not listed
 = There is no entry on your father in the company file.
 
 == ELLEN RIPLEY | ellen, my mother, her mother, mom, mum, ripley's mother, warrant officer
+? who was the warrant officer of the nostromo
 S Ellen Ripley was the warrant officer of the Nostromo.
 S Ellen Ripley has been missing since 2122.
 S Ellen Ripley is the mother of Amanda Ripley.
 E There is no record of the death of Ellen Ripley.
 ? where is my mother / where is ellen ripley / where is my mom / where is ellen
+? where is ellen ripley last known to be / what ship is ellen ripley last known to be on
 E The last known location of Ellen Ripley is the Nostromo.
 ? is my mother alive / is my mother dead / is ellen ripley alive / is ellen ripley dead / did my mother die / did ellen ripley die / is my mom alive / is ellen alive / is ellen dead
+? has ellen ripley been confirmed dead / does the ship have any record of ellen ripley's death
 = Ellen Ripley is listed as missing. There is no record of her death.
 ? what happened to my mother / what happened to ellen ripley / what happened to my mom / what happened to ellen / how did my mother disappear
 = Ellen Ripley went missing with the Nostromo in 2122. The cause is unknown.
 ? who is ellen ripley / who was ellen ripley / who is my mother / who is my mom
+? was her mother on the nostromo / is her mother's name ellen ripley
 = Your mother is Ellen Ripley, warrant officer of the Nostromo.
 ? when was my mother born / where was my mother born / when was ellen ripley born / where was ellen ripley born / how old is my mother / how old was my mother / how old is ellen ripley / how old was ellen ripley / when is my mothers birthday
+? was ellen ripley born on luna
 W Ellen Ripley was born on January 7, 2092 in Olympia on Luna, and was 30 when she went missing.
 ? what did my mother do / what was my mothers job / what did ellen ripley do / what was ellen ripleys job
 ? who was the third in command / who was third in command on the nostromo
+? is elen ripley a warrant officer / does elen ripley have a rank
 = Ellen Ripley was the warrant officer of the Nostromo and third in command.
 ? will i find my mother / can i find my mother / can you find my mother / help me find my mother
+? why is there insufficient data
 = Insufficient data. The flight recorder may contain an answer.
 ? did my mother leave a message / is there a message from my mother / did ellen ripley leave a message
+? has ellen ripley sent a message / are there any messages from ellens ripley
 = No message from Ellen Ripley is on record.
 
 == NOSTROMO | nostromo, missing ship, lost ship, tug, 2122, disappeared, vanished, happened
 ? what was the nostromo
+? what was the nostromo used for / is the nostromo a commercial vehicle
 S The Nostromo was a commercial towing vehicle of Weyland-Yutani.
+? how long ago did the nostromo go missing
 S The Nostromo went missing in 2122, fifteen years ago.
 ? how many people were on the nostromo / how many people were aboard the nostromo / how big was the crew of the nostromo / how many crew members did the nostromo have
+? was the nostromo's crew size less than seven / did the nostromo have a crew of seven
 S The Nostromo had a crew of seven.
 ? what class was the nostromo / what kind of ship was the nostromo / what type of ship was the nostromo
+? is the nostromo a freighter / does the nostromo belong to the lockmart cm-88b bison class
 W The Nostromo is a star freighter of the class Lockmart CM-88B Bison.
 ? how big was the nostromo / how long was the nostromo / how heavy was the nostromo / how large was the nostromo
+? what is the length of the nostromo / is the nostromo's length over 300 meters
 W The Nostromo is 334 meters long and weighs sixty-three thousand tons without its load.
 ? what is the registration number of the nostromo / what was the registration number of the nostromo
+? is the nostromo registered in panama / is the home port of the nostromo in the usa
 W The registration number of the Nostromo is 1809246, and its home port is Panama.
 ? what engines did the nostromo have / how many engines did the nostromo have
+? how were the engines built by rolls-royce / were the engines built by rolls-royce / is there only one type of engine on the nostromo
 W The Nostromo has two main engines built by Rolls-Royce.
 ? how long was the journey of the nostromo / where did the nostromo come from / when did the nostromo leave thedus
+? when did the nostromo leave for the planet thedus / was the nostromo missing during its return journey
 W The Nostromo flew eight months to Thedus and went missing on the way back.
 ? what was the nostromo carrying / what was the nostromo towing / what was the cargo of the nostromo / what did the nostromo carry
 F The Nostromo was towing a refinery with twenty million tons of mineral ore.
 F The Nostromo was on its way from Thedus to Earth.
+? was the nostromo's cargo found
 S No trace of the cargo or the crew of the Nostromo was found.
 S The official cause of the loss of the Nostromo is unknown.
+? did the loss of the nostromo hurt weyland-yutani financially
 S The loss of the Nostromo cost Weyland-Yutani a lot of money.
+? is the nostromo incident a known event
 S The Weyland-Yutani file on the Nostromo incident is number DS9398476.
 ? what happened to the nostromo / how did the nostromo disappear / why did the nostromo disappear / how was the nostromo lost
 = The Nostromo went missing in 2122. The cause is unknown and no trace was found.
@@ -333,109 +464,155 @@ S The Weyland-Yutani file on the Nostromo incident is number DS9398476.
 ? how did dallas die / who killed dallas / how did lambert die / who killed lambert / how did parker die / who killed parker / how did brett die / who killed brett / how did ash die / who killed ash / what killed dallas / what happened to dallas / is dallas dead / what killed lambert / what happened to lambert / is lambert dead / what killed parker / what happened to parker / is parker dead / what killed brett / what happened to brett / is brett dead / what killed ash / what happened to ash / is ash dead
 = The crew of the Nostromo has been missing since 2122. No trace was found.
 ? where is the nostromo
+? when did the last known position of the nostromo date from
 = The position of the Nostromo has been unknown since 2122.
 
 == NOSTROMO CREW | nostromo crew, dallas, kane, lambert, parker, brett, ash, science officer, jones, cat
 ? nostromo crew / list the crew of the nostromo / name the crew of the nostromo / name the crew members of the nostromo / crew members of the nostromo / list all crew members of the nostromo / crew manifest of the nostromo / who was part of the nostromo crew / names of the nostromo crew members / who died on the nostromo / who worked on the nostromo / who served on the nostromo / who flew the nostromo / tell me about the crew of the nostromo / who was on the nostromo / who was aboard the nostromo / who was the crew of the nostromo / who were the crew of the nostromo
 ? who were the crew members of the nostromo / who were the members of the nostromo crew / what was the nostromo crew / what was the crew of the nostromo / name all crew members of the nostromo / who are the crew members of the nostromo
+? where did the crew members of the nostromo work
 S The crew of the Nostromo was Dallas, Kane, Ripley, Ash, Lambert, Parker and Brett.
 ? who was the captain of the nostromo / who commanded the nostromo / who is dallas / who was dallas / tell me about dallas / what do you know about dallas
 ? what was dallass job / what did dallas do
+? did the nostromo have a captain / what was dallas's role on the nostromo
 S Dallas was the captain of the Nostromo.
 ? when was dallas born / where was dallas born / how old was dallas / how old is dallas / what is the full name of dallas / what is the first name of dallas
+? when was arthur dallas born / was arthur dallas born after 2075
 W Arthur Dallas was born on February 27, 2075, and was 47 when the Nostromo went missing.
 ? who is kane / who was kane / tell me about kane / what do you know about kane
 ? what was kanes job / what did kane do
+? what was kane's position / was kane the executive officer
 S Kane was the executive officer of the Nostromo.
 ? what killed kane / who killed kane / how did kane die / what happened to kane / is kane dead / is kane alive / where is kane
+? has kane been missing since 2122 / is kane still on the nostromo
 = Kane has been missing with the Nostromo since 2122. No cause of death is on record.
 ? when was kane born / where was kane born / how old was kane / how old is kane / what is the full name of kane / what is the first name of kane
+? where was thomas kane born / who was born in borehamwood
 W Thomas Kane was born on April 20, 2083 in Borehamwood, and was 39 when the Nostromo went missing.
 ? who was the navigator of the nostromo / who is lambert / who was lambert / tell me about lambert / what do you know about lambert
 ? what was lamberts job / what did lambert do
 S Lambert was the navigator of the Nostromo.
 ? when was lambert born / where was lambert born / how old was lambert / how old is lambert / what is the full name of lambert / what is the first name of lambert
+? was joan lambert born in 2093 / was joan lambert born before 2093
 W Joan Lambert was born on November 7, 2093, and was 28 when the Nostromo went missing.
 ? who was the engineer of the nostromo / who is parker / who was parker / tell me about parker / what do you know about parker
 ? what was parkers job / what did parker do
+? did the nostromo have a chief engineer / did the nostromo not have a chief engineer
 S Parker was the chief engineer of the Nostromo.
 ? when was parker born / where was parker born / how old was parker / how old is parker / what is the full name of parker / what is the first name of parker
+? what was dennis parker's birth year
 W Dennis Parker was born on February 4, 2080, and was 42 when the Nostromo went missing.
 ? who is brett / who was brett / tell me about brett / what do you know about brett
 ? what was bretts job / what did brett do
+? what was bretts role on the nostromo / was brett an engineering technician on the nostromo
 S Brett was the engineering technician of the Nostromo.
 ? when was brett born / where was brett born / how old was brett / how old is brett / what is the full name of brett / what is the first name of brett
+? is samuel brett part of the nostromo crew / did the nostromo have a crew member named samuel brett
 W Samuel Brett was born on July 13, 2069, and was 52 when the Nostromo went missing.
 ? who is ash / who was ash / tell me about ash / what do you know about ash / who was the science officer / who was the science officer of the nostromo
 ? what was ashs job / what did ash do
+? what was ash's role / when did ash join the crew
 S Ash was the science officer of the Nostromo and joined the crew shortly before departure.
 ? who is jones / who was jones / was there a cat on the nostromo / did the nostromo have a cat / what was the name of the cat
+? who had a cat on the nostromo / was there a cat aboard the nostromo
 F The crew of the Nostromo kept a cat named Jones.
 ? what happened to jones / what happened to the cat / is jones alive / is jones dead / where is jones
+? is there a cat named jones / is the cat named jones missing
 = The cat Jones is missing with the Nostromo.
 ? was ash human / was ash a synthetic / was ash an android / was ash a robot / was there an android on the nostromo / how old was ash / when was ash born / where was ash born
+? does the company have secrets about ash / does ash have secrets
 E! The personnel file of Ash is restricted to the company.
 
 == FLIGHT RECORDER | flight recorder, recorder, black box, box, anesidora, marlow, salvage, found
 ? who found the flight recorder / who discovered the flight recorder / who has found the flight recorder
+? did the anesidora find something
 S The flight recorder of the Nostromo was found by the commercial vessel Anesidora.
+? what did they find in the zeta reticuli region
 S The flight recorder was found in the Zeta Reticuli region.
 ? where is the flight recorder / who has the flight recorder
 S The flight recorder is held by Marshal Waits on Sevastopol station.
+? is the content of the flight recorder known / is the content of the flight recorder unknown / why is the content of the flight recorder unknown
 S The content of the flight recorder is unknown.
+? is the flight recorder owned by weyland-yutani
 S The flight recorder is the property of Weyland-Yutani.
 ? who is marlow / who is the captain of the anesidora / who owns the anesidora / who is henry marlow
+? is there a captain named marlow / is the captain of the anesidora male
 S The captain of the Anesidora is Marlow.
+? does henry marlow own the anesidora
 W Henry Marlow owns the Anesidora, a Lockmart CM-90S for salvage in deep space.
 ? who is the crew of the anesidora / who is on the anesidora / who was on the anesidora / who are the crew of the anesidora
+? is the crew of the anesidora listed / is the anesidora's crew listed with these names
 W The crew of the Anesidora is Marlow, Foster, Heyst, Lewis and Meeks.
 ? who is foster / who is catherine foster
+? is catherine foster married to a captain / how is catherine foster related to captain marlow / who is the wife of captain marlow
 W Catherine Foster belongs to the crew of the Anesidora and is the wife of Captain Marlow.
 ? what is the anesidora / what kind of ship is the anesidora / tell me about the anesidora
+? is the anesidora a salvage ship / why is the anesidora a salvage ship
 E The Anesidora is a salvage ship.
 ? where is the anesidora / what happened to the anesidora
+? who brought the flight recorder to sevastopol station / was the flight recorder's destination sevastopol station / is the anesidora involved in the flight recorder's journey
 = The Anesidora brought the flight recorder to Sevastopol station. Its present position is unknown.
 ? what is on the flight recorder / what is the flight recorder / what does the flight recorder say / what does the flight recorder contain
 = The flight recorder stores the last data of the Nostromo. Its content is unknown.
 
 == SEVASTOPOL | sevastopol, station, seegson, apollo, freeport, decommission
 ? what is sevastopol
+? is sevastopol a port / what services does sevastopol provide
 S Sevastopol is a freeport station and supply depot.
+? is kg348 a planet
 S Sevastopol station orbits the gas giant KG348.
+? what corporation owns sevastopol station / is sevastopol station owned by a corporation / does seegson corporation own sevastopol station
 S Sevastopol station is owned by the Seegson corporation.
 ? when did seegson buy sevastopol / who bought sevastopol / when did seegson take over sevastopol / how long has seegson owned sevastopol
+? who took over sevastopol station / what year was sevastopol station taken over
 S Seegson took over Sevastopol station in 2124.
 ? did weyland-yutani buy sevastopol / does weyland-yutani own sevastopol / will weyland-yutani buy sevastopol / did the company buy sevastopol
+? does sevastopol have purchase files / are purchase files on sevastopol restricted
 E! The purchase files on Sevastopol station are restricted by Weyland-Yutani.
 ? how old is sevastopol / when was sevastopol built / who built sevastopol / when did sevastopol open / when was sevastopol opened
+? when was sevastopol station opened / was sevastopol station opened in 2103
 W Sevastopol station was built by Lorenz SysTech from 2095 on and opened in 2105, two years late.
+? how did sevastopol station become a freeport / why couldn't sevastopol station find a buyer / was sevastopol station successfully sold to a corporation
 W Sevastopol station was meant to be sold to a corporation, found no buyer, and became a freeport.
 ? why is sevastopol being decommissioned / why is sevastopol closing / why is sevastopol being closed / why is sevastopol being shut down / why is sevastopol empty / what is a freeport
+? is sevastopol losing money / why is sevastopol losing money
 W Seegson put its money on orbital stations instead of terraforming, and Sevastopol makes losses.
 ? is sevastopol for sale / who wants to buy sevastopol / can i buy sevastopol
+? when did sevastopol station go on sale / who has listed sevastopol station for sale
 W Sevastopol station has been for sale since September 16, 2137.
 ? how is sevastopol built / what towers does sevastopol have / how many towers does sevastopol have
+? are there four towers in sevastopol station / are there three towers in sevastopol station
 W Sevastopol station has three towers: Lorenz SysTech Spire, SciMed Tower and Solomons Habitation Tower.
 ? what is the scimed tower / is there a hospital on sevastopol / is there a doctor on sevastopol / where is the hospital on sevastopol / is there a doctor on the station / where can i find a doctor on the station / where is the hospital on the station
 W The SciMed Tower holds the San Cristobal medical facility and the repair of the androids.
 ? what is the lorenz systech spire / what is lorenz systech / where is apollo
+? who owns the servers of apollo / is the spire used for server storage
 W The Lorenz SysTech Spire holds the servers of Apollo and the communications center.
 ? what is the solomons habitation tower / where do people live on sevastopol / where is the spaceflight terminal / what is solomons
+? is the solomons habitation tower on earth / does the solomons habitation tower have a gym
 W The Solomons Habitation Tower holds the spaceflight terminal, living quarters and the marshal bureau.
 ? is there a shop on sevastopol / where can i shop / is there a mall on sevastopol / what is the galleria / what is the solomons galleria
+? where is the solomons galleria located / can you find a mall in sevastopol station
 W The Solomons Galleria is the shopping mall of Sevastopol station.
 ? what is gemini / what is gemini exoplanet solutions / who is gemini
+? who has a module in sevastopol / where exactly in sevastopol is the module located
 W Gemini Exoplanet Solutions has a module in the Lorenz SysTech Spire of Sevastopol station.
+? is sevastopol station being shut down / is sevastopol station decommissioning
 S Sevastopol station is being decommissioned.
+? is sevastopol station at full capacity / is sevastopol station close to its capacity / what is the capacity of sevastopol station
 S The population of Sevastopol station is about a tenth of its capacity.
+? does sevastopol station have a central computer / how is sevastopol station's central computer named / is sevastopol station's central computer called apollo
 S The central computer of Sevastopol station is called Apollo.
+? is there a routine signal from sevastopol station
 H The last routine signal from Sevastopol station was received on November 24, 2137.
 E Sevastopol station has not answered any automatic hail since November 24.
 ? why does sevastopol not answer / what happened to sevastopol / what is wrong with sevastopol / what happened on sevastopol / why is sevastopol silent / what is wrong on sevastopol
 E The reason for the silence of Sevastopol station is unknown.
 ? how big is sevastopol / how large is sevastopol
+? is sevastopol station larger than torrens / is sevastopol station smaller than torrens
 = The size of Sevastopol station is not on file. It is far larger than the Torrens.
 ? how many people live on sevastopol / how many people are on sevastopol / how many people are on the station
+? is sevastopol station fully occupied / how much of sevastopol station is occupied
 = Only a tenth of Sevastopol station is still occupied. The exact number is unknown.
 ? is sevastopol safe / is it safe on the station / is the station safe / is it safe on sevastopol / is sevastopol dangerous
 = Safety can not be confirmed. Sevastopol station has not answered since November 24.
@@ -444,13 +621,17 @@ E The reason for the silence of Sevastopol station is unknown.
 
 == KG348 | kg348, gas giant, planet
 ? what is kg348 / what is that planet / what planet is that / what planet does sevastopol orbit / what does sevastopol orbit
+? is kg348 located in the jovian region
 S KG348 is a Jovian gas giant.
+? what makes kg348's cloud mix rare / does kg348 lack rare cloud compositions / what gases are present in kg348's clouds
 S KG348 has cloud layers with a rare mix of metallic gases.
 
 == WAITS | waits, marshal, colonial marshal, police, sheriff
 ? is there police on the station / is there police on sevastopol / who is waits / who is marshal waits / who is the marshal / who is the marshal of sevastopol
+? what is waits' role / is waits a colonial marshal
 S Waits is the colonial marshal of Sevastopol station.
 ? where is waits / where is the marshal / where is the marshal bureau / where do i find waits / where do we find waits
+? is the marshal bureau located in sevastopol station
 = The marshal bureau is in the Solomons Habitation Tower of Sevastopol station.
 S Waits holds the flight recorder of the Nostromo.
 
@@ -458,161 +639,228 @@ S Waits holds the flight recorder of the Nostromo.
 S Weyland-Yutani is the contractor of this mission.
 ? what is weyland-yutani / who is weyland-yutani / what is the company / who is the company / what does weyland-yutani do
 F Weyland-Yutani builds starships, computers and colonies.
+? was weyland-yutani the owner of the nostromo / when did weyland-yutani own the nostromo
 S Weyland-Yutani was the owner of the Nostromo.
 ? what is the history of weyland-yutani / when did weyland and yutani merge / when was weyland-yutani founded / who founded weyland-yutani / how old is weyland-yutani / how old is the company / when was the company founded / who founded the company
+? did yutani corporation exist before 2099 / did yutani corporation not exist before 2099
 W Weyland-Yutani was formed in 2099, when the Yutani Corporation took over Weyland Corp.
 ? who is peter weyland / who was peter weyland / who is weyland / who was weyland
+? who founded weyland corp / who established weyland corp
 W Peter Weyland was the founder of Weyland Corp.
 ? who is yutani / who was yutani / who is hideo yutani / who was the first head of weyland-yutani
+? when was hideo yutani the head of weyland-yutani / was hideo yutani the first head of weyland-yutani
 W Hideo Yutani was the first head of Weyland-Yutani.
 ? who runs weyland-yutani / who is the head of weyland-yutani / who leads weyland-yutani / who runs the company / who is the head of the company
+? who is the current management of weyland-yutani / how is the current management of weyland-yutani stored
 = The present management of Weyland-Yutani is not in the files of this ship.
 ? where is weyland-yutani / where is the company / where is the headquarters of weyland-yutani / where does weyland-yutani sit / where is the headquarters of the company
+? are there offices in tokyo / are offices listed in london
 W Weyland-Yutani has its main offices in Tokyo and London, and others in San Francisco, on Luna and on Thedus.
 S Seegson is a smaller competitor of Weyland-Yutani.
 ? what is seegson / who is seegson / tell me about seegson
 = Seegson is a smaller competitor of Weyland-Yutani. It owns Sevastopol station.
 ? what does the company want / what does weyland-yutani want / what is the company hiding
+? do they want something from the nostromo
 = Weyland-Yutani wants the flight recorder of the Nostromo. Further directives are restricted.
 ? can i trust weyland-yutani / can i trust the company / can we trust the company
 = Trust is not a value on record. Weyland-Yutani is the contractor of this mission.
 
 == SEEGSON | seegson, sieg, working joe, working joes, joe, joes
 ? who founded seegson / where does the name seegson come from / what does seegson mean
+? who are sieg and son / how was seegson founded
 W Seegson began as Sieg and Son, a company founded by Josiah Sieg.
 ? who owns seegson / who runs seegson / who is the head of seegson
+? where can i find the owners of seegson
 = The owners of Seegson are not on file.
 ? what does seegson do / what does seegson make / what does seegson build
+? does seegson build orbital stations / does seegson manufacture computers and androids
 W Seegson runs orbital stations and builds computers and androids.
 ? what is a joe / tell me about the working joes / what is a working joe / what are working joes / who makes working joes / who builds working joes / who is working joe
+? where are working joes built and repaired / are working joes built on sevastopol station
 W Working Joes are plain service androids, built and repaired by Seegson on Sevastopol station.
+? are synthetics more capable than working joes / why are working joes considered less capable / are synthetics superior to working joes
 W Working Joes are less capable than the synthetics of Weyland-Yutani.
 ? are there androids on sevastopol / are there synthetics on sevastopol / are there working joes on sevastopol / are there robots on sevastopol
+? who runs working joes on sevastopol station / is working joes running on sevastopol station
 = Affirmative. Seegson runs Working Joes on Sevastopol station.
 ? are working joes dangerous / can i trust a working joe / can i trust working joes / are working joes safe
 = No incident with Working Joes is on file. Sevastopol station does not answer.
 ? what is apollo / who is apollo / is apollo like you / tell me about apollo / do you know apollo / who made apollo / who built apollo
+? are apollo and seegson related / is apollo a computer
 = Apollo is the central computer of Sevastopol station and a product of Seegson.
 ? can you talk to apollo / does apollo answer / can you reach apollo / are you in contact with apollo
+? who hasn't answered since november 24 / has apollo sent messages since november 24
 = Negative. Apollo has not answered since November 24.
 
 == SYNTHETICS | synthetics, androids, robots, artificial persons, david, hyperdyne, borgia
 ? what is a synthetic / what is an android / what are synthetics / what are androids / what is an artificial person
+? are synthetics artificial persons / when were synthetics first patented
 W Synthetics are artificial persons. Weyland Corp received the first patent on them in 2023.
 ? who invented synthetics / who invented androids / who built the first android / when was the first android built / what is david / who is david
+? do the david models exist
 W The first synthetics were the David models, shown by Weyland Corp in 2025.
 ? what is hyperdyne / who is hyperdyne / who builds androids / who makes androids / who makes synthetics
+? why did hyperdyne start building synthetics / how did hyperdyne continue building synthetics
 W Hyperdyne has built synthetics since the Weyland patent ran out in 2120.
 ? are androids dangerous / are synthetics dangerous / can i trust androids / can i trust synthetics / can androids kill
+? who are some early hyperdyne models / how did these early hyperdyne models behave
 W Some early Hyperdyne models, the 120-A/2 among them, are known for unstable behavior.
 
 == AUTHORITIES | marshals, colonial marshals, marines, colonial marines, soldiers, army, military, united americas, government, law
 ? what are the marshals / who are the colonial marshals / what is a colonial marshal / what are colonial marshals / what does a marshal do / who is the police
+? why are there colonial marshals / are the colonial marshals police
 W The Colonial Marshals are the police of the colonies and space stations.
 ? who are the colonial marines / what are the colonial marines / what is a colonial marine
+? who founded the colonial marines / how were the colonial marines established
 W The Colonial Marines were founded in 2101 and are the rapid force of the United Americas.
 ? can the marines help us / are there marines nearby / where are the marines / will the marines come
+? has a colonial marine ship been identified / are there any colonial marine ships in range
 = No ship of the Colonial Marines has been identified in range.
 ? what are the united americas / who are the united americas
+? which americas were united / who formed the united americas
 W The United Americas were formed in 2104 out of North, Central and South America.
 
 == SPACE TRAVEL | light speed, faster than light, ftl, hyperdrive, displacement drive, tachyon, terraforming, colonies, colony, light year
 ? how can we fly faster than light / how do we fly faster than light / how does the drive work / what is ftl / how does ftl work / what is a displacement drive / how fast is light
+? what kind of drive do ships use / why do ships need a tachyon shunt
 W Ships fly faster than light with a displacement drive, also called a tachyon shunt.
 ? who invented faster than light travel / who invented the drive / who invented ftl / when was ftl invented
 W Faster than light travel goes back to a discovery of Weyland scientists in 2032.
 ? who invented hypersleep / when was hypersleep invented / who developed hypersleep
+? did hypersleep develop after 2028 / was hypersleep developed before 2028
 W Hypersleep was developed in the laboratories of Weyland Corp from 2028 on.
 ? what is terraforming / how does terraforming work / what is an atmosphere processor
+? how do atmosphere processors handle the air / what is the purpose of atmosphere processors
 W Atmosphere processors turn the air of a planet into air that people can breathe.
+? who received breathable air first / was breathable air received in 2038 / was breathable air received in 2039
 W The first planet received breathable air in 2039.
 
 == PAYMENT | paid, pay, payment, money, price, salary, bonus, shares
 ? who pays me / how much am i paid / what do i get paid / who pays us
+? who decides the payment terms / what is restricted about the payment
 E! The payment for this contract is restricted to the captain.
 E All costs of this journey are covered by Weyland-Yutani.
 
 == SPECIAL ORDERS | special order, special orders, order 937, 937, 939, 938, secret, secrets, hiding, classified, crew expendable, expendable, directive
+? is special order 937 restricted / who can access special order 937 / can anyone access special order 937
 F! Special Order 937 is restricted to the science officer.
+? is special order 939 restricted / can i access special order 939 now / how can i access special order 939
 S! Special Order 939 is restricted to the company.
+? can we view company directives at this clearance level / why are the special orders restricted
 E! Company directives can not be displayed at this clearance level.
 
 == ALIEN | alien, creature, monster, xenomorph, organism, lifeform, life form, egg, facehugger, lv426, lv-426, planetoid, beacon
 ? is there an alien / is there an alien aboard / are there aliens / is there a monster / is there a monster aboard / are there monsters / do aliens exist / are there aliens aboard
+? is there a hostile organism in the sector / are there any known alien threats in the area
 E There is no record of a hostile organism in this sector.
 ? what is a xenomorph / what is an alien / what is the alien / what do you know about aliens
+? why is the data restricted / can the player access the restricted data
 E! Biological survey data of this sector is restricted to the company.
 ? are we alone / is someone else aboard / is something aboard / is anyone else aboard
+? are there signatures aboard the torrens
 E Five human sized signatures are registered aboard the Torrens.
+? who can access data on lv-426 / why is data on lv-426 restricted / who has restricted data on lv-426
 E! Data on LV-426 is restricted to the company.
 
 == MOTHER | mother, mu-th-ur, muthur, you, your, yourself, computer, machine, ai, who are you, your name, what are you, purpose, help, can you do
 ? are you alive / are you human / are you real / are you a machine / are you conscious / are you a person / are you a robot
 E This interface is a machine and is not alive.
+? does the crew call it mother / is mother the main computer of the torrens
 F MU-TH-UR is the main computer of this ship, and the crew calls it Mother.
+? what systems does mother monitor
 E Mother monitors navigation, life support and hypersleep on the Torrens.
+? how long has mother been in service
 E Mother was installed when the Torrens was built and has been in service for nineteen years.
 ? help / help me / can you help me / what can you do / what can i ask / what can i ask you / what do you know / i need help
+? how does mother answer
 E Mother answers inquiries on the crew, the ship and the mission.
 ? do you have feelings / do you love me / i love you / are you sad / are you happy / are you afraid / are you lonely / do you feel / i hate you / are you angry / how are you / how do you feel
+? can mother experience joy / does mother have feelings
 E Mother does not experience emotions.
 ? can you lie / are you lying / are you honest / do you tell the truth / can i trust you / do you have secrets
+? is mother always honest / is mother capable of telling the truth
 E Mother is not able to lie, but some records are restricted.
+? is there any connection between the two mothers / who does the torrens mother not have a connection to / is the torrens mother related to the nostromo mother
 E Mother of the Torrens has no connection to the Mother of the Nostromo.
 ? how old are you / how long have you been in service / when were you built
+? when has this interface been in service / how long has this interface been in service
 = This interface has been in service for nineteen years.
 ? who made you / who built you / who created you / who programmed you
+? who made mother / who built mother
 = Mother was built by Weyland-Yutani.
 ? what is your name / who are you / what are you / what is mother / who is mother
+? is the crew's nickname for the interface mother
 = The designation of this interface is MU-TH-UR. The crew calls it Mother.
 ? are you my mother / are you my mom
+? is the interface the main computer of the torrens
 = Negative. This interface is the main computer of the Torrens.
 ? are you dangerous / will you kill us / will you kill me / do you want to kill me / are you evil
+? does the interface serve the ship / what does the interface serve
 = Negative. This interface serves the ship and its crew.
 ? tell me a joke / do you know a joke / make me laugh / sing a song / tell me a story
+? who installed humor / where is the humor installed
 = Humor is not installed.
 ? what is the meaning of life / does god exist / is there a god / why do we exist
 = The inquiry is outside the scope of this interface.
 ? what is 2 plus 2 / 2 plus 2 / what is two plus two
+? what is four
 = Four.
 
 == CONTROLS | open, close, door, lights, turn, switch, start, stop, launch, self destruct, destruct, autodestruct, unlock, lock, change course, call, send, message, activate, override, play
 ? open * / close * / unlock * / lock * / start * / stop * / launch * / turn * / switch * / activate * / deactivate * / shut * / set * / change * / play * / kill * / destroy * / increase * / reduce * / dim * / fly *
 E This interface is for inquiry only, and ship controls are on the bridge.
 ? self destruct / how do i start the self destruct / start the self destruct / start self destruct / activate the self destruct / activate self destruct / destroy the ship / blow up the ship / is there a self destruct / can you destroy the ship
+? who can start emergency destruct / how is emergency destruct started
 E Emergency destruct can only be started by the captain on the bridge.
 ? send * / call * / contact * / transmit * / can we contact earth / can we call earth / can we send a message / how do i send a message / can i send a message
+? where is connor located when sending messages
 E Messages are sent by Connor from the bridge.
 
 == LIFE SUPPORT | life support, oxygen, air, water, temperature, damage, status, systems, gravity, supplies, energy, problem, problems, report, reports, malfunction
 ? are there problems / is there a problem / any problems / what is broken / is anything broken / is something broken
+? are there technical problems on record / has any life support system malfunctioned
 E There are no technical problems on record.
+? is life support on the torrens stable / is life support on the torrens functioning properly / what is the current status of life support on the torrens
 E Life support on the Torrens is at one hundred percent.
+? who is the oxygen supply for / how many days does the oxygen last / will the oxygen run out before 61 days
 E The oxygen supply lasts for sixty-one days with five persons aboard.
 E The temperature aboard is 21 degrees Celsius.
+? what is defective / is the light on the upper deck defective / is every light on the upper deck working properly
 E One corridor light on the upper deck is defective.
 ? what is the weather / how is the weather
+? is the temperature not 21 degrees celsius / where is the temperature 21 degrees celsius
 = There is no weather aboard. The temperature is 21 degrees Celsius.
 ? is there gravity / how is the gravity / does the ship have gravity
+? does the torrens use artificial gravity / is the artificial gravity normal aboard
 = Artificial gravity aboard is normal.
 
 == HYPERSLEEP | hypersleep, sleep, cryo, cryosleep, freezer, pod, dream, tired, sick, headache
+? who has a hypersleep chamber on the torrens
 S The Torrens has a long haul hypersleep chamber.
+? why did the hypersleep end three hours ago / is the hypersleep ending event recent / when did hypersleep end
 E Hypersleep ended for all persons aboard three hours ago.
 ? why do i feel sick / i feel sick / i am sick / i am cold / why am i cold / i have a headache / i am tired / why am i tired
+? can hypersleep make you feel cold / are there side effects to hypersleep
 E Side effects of hypersleep are nausea, cold and disorientation.
 ? what is hypersleep / how does hypersleep work
+? does hypersleep slow down the body / what does hypersleep do to the body / does hypersleep slow down bodily processes
 = Hypersleep slows down the body for long journeys between the stars.
 
 == EARTH | earth, home, antarctica, sol, thedus, saint clair
+? what is the travel time from sevastopol station to earth / can people travel from sevastopol station to earth by ship
 E The travel time from Sevastopol station to Earth is about ten months.
+? is earth accessible from outer colonies / who reports to antarctica traffic control / can ships land on earth from outer colonies
 F Ships from the outer colonies report to Antarctica traffic control before landing on Earth.
+? why is saint clair significant / is saint clair a commercial port / what kind of place is saint clair
 E Saint Clair is a commercial port and the home of the Torrens.
 ? how far is earth / how far is it to earth / how far away is earth / how far are we from earth / how far is home
+? where is earth located / is zeta reticuli the closest star system to earth
 W Earth is about 39 light years away from Zeta Reticuli.
 ? what is zeta reticuli / where is zeta reticuli / what stars are nearby / what star is that
+? is zeta reticuli a red star / are zeta reticuli yellow stars
 W Zeta Reticuli is a system of two yellow stars, 39 light years from Earth.
 ? what is thedus / where is thedus
+? is thedus a mining world / why was the nostromo's last port thedus / was thedus the last port of the nostromo
 F Thedus is a mining world and was the last port of the Nostromo.
 ? what is saint clair / where is saint clair
 = Saint Clair is a commercial port and the home of the Torrens.
@@ -621,70 +869,98 @@ W Olympia is a colony on Luna, the moon of Earth.
 
 == NOSTROMO SHUTTLE | narcissus, shuttle, starcub, shuttlecraft
 ? what is the narcissus / what was the narcissus / did the nostromo have a shuttle / did the nostromo have a lifeboat / what is the shuttle of the nostromo / what was the lifeboat of the nostromo / narcissus
+? is the narcissus a spaceship / is the narcissus a spacecraft
 W The Narcissus is the shuttle of the Nostromo and serves as its lifeboat.
 ? how many people fit in the narcissus / how many persons fit into the shuttle of the nostromo / how big is the narcissus / what kind of ship is the narcissus / what class is the narcissus / who built the narcissus / could the crew of the nostromo escape in the shuttle
+? is the narcissus a starcub / what type of ship is the narcissus
 W The Narcissus is a modified Lockmart Starcub with hypersleep capsules for two persons only.
 ? where is the narcissus / what happened to the narcissus / where is the shuttle of the nostromo / was the narcissus found / did anyone find the shuttle / did someone escape from the nostromo / did anyone survive the nostromo / are there survivors of the nostromo / did my mother escape
+? when did the nostromo shuttle last communicate / why has there been no contact with the nostromo shuttle
 E No signal of the Narcissus has been received since 2122. No survivor of the Nostromo is on record.
 ? when was the nostromo built / how old is the nostromo / when was the nostromo refitted / what was the nostromo before / when did the nostromo enter service / how old was the nostromo
+? was the nostromo refitted / what was the nostromo refitted as
 W The Nostromo was built in 2101 and refitted in 2116 as a commercial towing vehicle.
 ? how many decks does the nostromo have / how many floors did the nostromo have / how many decks did the nostromo have
+? does the nostromo have at least three decks
 W The Nostromo has three pressurized decks.
 ? what computer did the nostromo have / did the nostromo have a mother / what was the computer of the nostromo / which computer ran the nostromo / who was the computer of the nostromo
+? does the mu-th-u-r 6000 exist on the nostromo
 W The computer of the Nostromo is a MU-TH-UR 6000.
 ? who built the nostromo / which company built the nostromo / who made the nostromo / where was the nostromo built
+? what company built the nostromo / was the nostromo built by a different company
 W The Nostromo was built by Lockmart.
 ? what is lockmart / who is lockmart / what does lockmart do / which ships did lockmart build / what does lockmart build
+? does lockmart build starships
 W Lockmart is a builder of starships. The Torrens, the Nostromo and the Anesidora are Lockmart ships.
 
 == PROMETHEUS | prometheus, shaw, vickers, holloway, lv-223, lv223
 ? what is the prometheus / what was the prometheus / what do you know about the prometheus / prometheus / who owned the prometheus / who built the prometheus / tell me about the prometheus
 W The Prometheus was a scientific exploration vessel of Weyland Corp.
 ? where did the prometheus go / when did the prometheus fly / where did the prometheus fly / when did the prometheus arrive / how long did the prometheus fly / what was the destination of the prometheus / which moon did the prometheus visit
+? how long was the prometheus' voyage / where did the prometheus go in 2093
 W The Prometheus reached the moon LV-223 in 2093 after a voyage of two years.
 ? what happened to the prometheus / where is the prometheus / is the prometheus missing / was the prometheus found / who survived the prometheus / did the prometheus come back / when did the prometheus vanish / did anyone survive the prometheus
+? when did the prometheus go missing / did anyone return from the prometheus
 E The Prometheus has been missing since 2093. No survivor is on record.
 ? how much did the prometheus cost / what did the prometheus cost / was the prometheus expensive / price of the prometheus
+? does the prometheus have a high price tag / did the prometheus cost over a trillion dollars
 W The Prometheus cost more than one trillion dollars.
 ? how many people were on the prometheus / how big was the crew of the prometheus / how many crew members did the prometheus have
+? what was the crew size of the prometheus / did the prometheus have fewer than 18 people
 F The Prometheus had seventeen persons aboard.
 ? who led the prometheus mission / who is vickers / who was vickers / who is meredith vickers / who was in charge of the prometheus / what was vickers job / was vickers the daughter of peter weyland / who was the daughter of peter weyland / did peter weyland have children
+? who directed the mission of the prometheus / who was the director of the prometheus mission
 W Meredith Vickers, the daughter of Peter Weyland, directed the mission of the Prometheus.
 ? who is shaw / who is elizabeth shaw / who was elizabeth shaw / who was shaw / who had the idea for the prometheus mission / why did the prometheus go to lv-223 / what was shaws job
+? was shaw an archaeologist / was elizabeth shaw an archaeologist
 W Elizabeth Shaw was the archaeologist who proposed the expedition of the Prometheus to LV-223.
 ? what did the prometheus find / what was found on lv-223 / what did shaw find / what is known about lv-223 / why is the prometheus secret / what was the prometheus looking for / what killed the crew of the prometheus
+? is lv-223 on earth
 E! The findings of the Prometheus on LV-223 are restricted to the company.
 ? what is lv-223 / where is lv-223 / is lv-223 a planet / lv-223
+? does lv-223 exist in the zeta reticuli region / is lv-223 a moon of a planet in the zeta reticuli region
 W LV-223 is a moon in the Zeta Reticuli region.
 
 == COVENANT | covenant, origae-6, origae, daniels, branson, oram, colony ship, colonists, embryos
 ? what is the covenant / what was the covenant / who is on the covenant / what kind of ship was the covenant / covenant / tell me about the covenant / what do you know about the covenant
+? who owned the covenant / was the covenant a ship
 W The Covenant was a colony ship of Weyland-Yutani.
 ? where did the covenant go / when did the covenant fly / where was the covenant going / what was the destination of the covenant / where did the covenant fly / when did the covenant leave
+? who was on its way to origae-6 in 2104 / when did the covenant leave for origae-6
 W The Covenant was on its way to the planet Origae-6 in 2104.
 ? how many colonists did the covenant carry / how many people were on the covenant / what did the covenant carry / how many embryos were on the covenant / what was the cargo of the covenant
+? did the covenant only carry embryos / what did the covenant transport
 W The Covenant carried two thousand colonists and more than one thousand embryos.
 ? what happened to the covenant / where is the covenant / did the covenant arrive / is the covenant missing / was the covenant found / did the covenant reach origae-6 / who survived the covenant / did the colonists arrive
+? was the covenant at origae-6 / did the covenant visit origae-6
 E No arrival of the Covenant at Origae-6 is on record. The fate of the ship is unknown.
 ? who was the captain of the covenant / who is branson / who was jacob branson / who commanded the covenant / who is jacob branson
+? is jacob branson a person / is jacob branson the captain of the covenant
 W Jacob Branson was the captain of the Covenant.
 ? who is daniels / who was daniels / who was katherine daniels / what was daniels job / who was the terraformer of the covenant
+? what was katherine daniel's role / why was katherine daniel important
 W Katherine Daniels was the terraforming expert of the Covenant.
 ? who is oram / who was oram / who was the first officer of the covenant / what was orams job / who was second in command on the covenant
+? what position did christopher oram hold / was christopher oram a member of the crew
 W Christopher Oram was the first officer of the Covenant.
 ? what is origae-6 / where is origae-6 / is origae-6 a colony / origae-6
+? why was origae-6 chosen / is origae-6 close to known routes
 W Origae-6 is a planet that was chosen for a new colony. It is far from the known routes.
 
 == WEYLAND | peter weyland, weyland corp, founder, motto, slogan, building better worlds
 ? when was peter weyland born / where was peter weyland born / how old is peter weyland / where did peter weyland come from / birthday of peter weyland
+? was peter weyland born in 1990 / was peter weyland born in india
 W Peter Weyland was born on October 1, 1990 in Mumbai.
 ? when was weyland corp founded / how old is weyland corp / when did peter weyland start his company / when did weyland corp begin
+? where was weyland corp founded / when did peter weyland found weyland corp
 W Peter Weyland founded Weyland Corp on October 11, 2012.
 ? is peter weyland alive / is peter weyland dead / when did peter weyland die / how did peter weyland die / where is peter weyland / what happened to peter weyland
+? is peter weyland missing / has peter weyland returned
 E Peter Weyland has been missing since the expedition of the Prometheus in 2093.
 ? what is the slogan of the company / what is the motto of weyland-yutani / what is the company motto / what does the company say about itself / building better worlds / what is the slogan of weyland-yutani
 F The motto of Weyland-Yutani is Building Better Worlds.
 ? what is the slogan of seegson / what is the motto of seegson / what does seegson say about itself / tomorrow together
+? does seegson have a motto / is seegson's motto simple
 S The motto of Seegson is Tomorrow, Together.
 ? is the company evil / is weyland-yutani evil / is the company bad / what is wrong with the company / does the company care about us / do they care about the crew / are we expendable
 E An assessment of Weyland-Yutani is not within the clearance of this interface.
@@ -693,80 +969,111 @@ W Weyland-Yutani is among the largest corporations of the known worlds. The numb
 
 == WORKING JOE DETAILS | working joe eyes, red eyes, white eyes, joe eyes, joe face
 ? what do the eyes of a working joe mean / what color are the eyes of a working joe / why are the eyes red / why do working joes have red eyes / what do red eyes mean / what if the eyes turn red / what do white eyes mean
+? when do working joes' eyes glow red / are working joes' eyes normally white
 W The eyes of a Working Joe glow white in normal operation and red when it uses force.
 ? why do working joes look so strange / why do working joes look so plain / why do working joes have no hair / why do the androids look creepy / what do working joes look like / are working joes human / how do i recognize a working joe / do working joes look human
+? why are working joes' faces plain / can working joes be mistaken for humans
 W Working Joes have plain rubber faces, so that nobody takes them for human. Seegson calls it a safety feature.
 ? what is the slogan of the working joes / how are working joes advertised / you always know a working joe
+? who advertises about working joe / why would someone know a working joe
 S Seegson advertises: You always know a Working Joe.
 ? what do working joes do / what is the job of a working joe / what work do the androids do on sevastopol / who does the repairs on sevastopol
+? do working joes do maintenance tasks / do working joes do cleaning tasks
 S Working Joes do maintenance, cleaning and simple services on Sevastopol station.
 ? how do i stop a working joe / how do i fight a working joe / what do i do if a working joe attacks / can i switch off a working joe / how do i kill an android / how do i defend myself against an android
+? what stops a working joe / who disables a working joe
 E Electric current disables a Working Joe. Keep your distance and report to the marshal.
 
 == POWERS | three world empire, empire, union of progressive peoples, upp, progressive peoples, icc, commerce commission, quarantine, nations, states
 ? what is the three world empire / who founded the three world empire / when was the three world empire founded / which countries are in the three world empire / three world empire / who runs the empire
+? did the three world empire start in 2088 / did the three world empire start in 2089
 W The Three World Empire was founded in 2088 by the United Kingdom and Japan.
 ? why is it called three world empire / which are the three worlds / what are the three worlds / what does three world mean
+? how many worlds are in the three world empire / does the empire include less than three worlds
 W The three worlds of the Three World Empire are Earth, Mars and Titan.
 ? what is the upp / what is the union of progressive peoples / when was the upp founded / who are the progressive peoples / when was the union of progressive peoples founded / upp
+? who formed the union of progressive peoples / did the union of progressive peoples form in 2108
 W The Union of Progressive Peoples is a bloc of states that was formed in 2108.
 ? what is the icc / what is the interstellar commerce commission / what does the icc do / who controls trade in space / who gives out flight licences / icc / who licenses ships
 W The Interstellar Commerce Commission licenses all trade ships and their crews.
 ? who enforces quarantine / what is quarantine for / who checks cargo for earth / who inspects the cargo / can i bring something back to earth / can i bring plants to earth / can i bring animals to earth
+? does the quarantine apply to all cargo going to earth
 W The Interstellar Commerce Commission enforces the quarantine for all cargo that goes to Earth.
 ? how long is quarantine / what is the quarantine rule / what is the quarantine procedure / what if someone is infected / may someone infected come aboard / what do we do with an infected person / quarantine
+? why is the procedure necessary / when does the procedure take place
 F Quarantine procedure requires twenty-four hours before an infected person may come aboard.
 ? do the marshals work with the icc / who helps the marshals / what is an icc agent / who sends the marshals / who do the marshals work for
+? how do the interstellar commerce commission agents assist
 W The Colonial Marshals work for the Colonial Administration, and agents of the Interstellar Commerce Commission assist them.
 ? is there a war / are we at war / is there war / who is fighting / which powers are there / who rules the colonies / which governments are there / who are the great powers
+? are the united americas a great power / are the united americas one of the great powers
 W The great powers are the United Americas, the Three World Empire and the Union of Progressive Peoples.
 
 == COLONIES | first colony, colonies, luna, sea of tranquility, moon, mars, titan, thedus, epsilon reticuli
 ? what was the first colony / when was the first colony founded / where was the first colony / when did people first live on the moon / since when do people live on luna / which was the oldest colony
+? who founded the first colony off earth / was the first colony off earth founded on luna
 W The first colony off Earth was founded on Luna on August 10, 2031.
 ? is there a colony in the sea of tranquility / what was the second colony on luna / when was the second colony founded / how many colonies are on luna
 W The colony in the Sea of Tranquility on Luna was founded in 2041.
 ? how far away is thedus / how far is thedus from earth / in which system is thedus / what is epsilon reticuli
+? what system is thedus in / is thedus 59 light years from earth
 W Thedus is in the Epsilon Reticuli system, 59 light years from Earth.
 ? what is mined on thedus / what comes from thedus / why is thedus important / what do they mine on thedus / which metals come from thedus / what is in the ore of the nostromo
+? does thedus supply yttrium / does thedus provide rare earth metals
 W Thedus supplies yttrium, niobium, helium-3 and rare earth metals.
 ? are there people on mars / do people live on mars / is there a colony on mars / who lives on mars / what is on mars / does mars belong to the empire
+? who settled mars / is mars independent
 W Mars is settled and belongs to the Three World Empire.
 ? do people live on titan / is there a colony on titan / what is titan / where is titan
 W Titan is a moon of Saturn. It is settled and belongs to the Three World Empire.
 
 == WORDS OF SPACE | light year, parsec, gas giant, freeport, jovian, orbit, spaceflight, meaning, mean, definition
 ? what is a light year / how long is a light year / how far is a light year / define light year
+? what does a light year describe / is a light year a fixed distance
 H A light year is the distance that light travels in one year, about nine and a half trillion kilometers.
 ? what is a parsec / how long is a parsec / how far is a parsec
+? how many light years in a parsec / how far is 1 parsec in light years
 H A parsec is a distance of 3.26 light years.
 ? what is a gas giant / what is a jovian planet / what does jovian mean / can you land on a gas giant / can we land on kg348 / can you live on a gas giant / does kg348 have a surface
+? is jupiter a gas giant / what is a gas giant like jupiter
 H A gas giant is a large planet without solid ground, like Jupiter. A landing is not possible.
 ? what does freeport mean / why is sevastopol a freeport
+? what happens in a freeport / who can dock at a freeport / does a freeport involve customs
 H A freeport is a station where any ship may dock and trade without customs.
 ? what does decommissioned mean / what does decommission mean / what is decommissioning / why are people leaving sevastopol / why did the people leave sevastopol
 H Decommissioning means that Sevastopol station is shut down step by step and its people leave.
 ? what is an airlock / what is the airlock for / how does the airlock work / where do we leave the ship / how do we get out of the ship / where is the exit
+? is the airlock the only exit from the torrens / can you leave the torrens without using the airlock
 H The airlock is the way out of the Torrens. One door opens only when the other is closed.
 ? what is a fusion reactor / how does the reactor work / what is fusion / how does the engine work / what fuel do we use / what does the ship run on
+? can the reactor join any atoms / how does the fusion reactor work
 H The fusion reactor joins light atoms to heavier ones and turns the heat into power.
 ? what does a warrant officer do / what is a warrant officer / what does warrant officer mean / what was my mother responsible for / what are the duties of a warrant officer
+? does the warrant officer only focus on personal safety / what is the role of a warrant officer
 H A warrant officer watches over safety, cargo and regulations aboard a ship.
 ? what does an executive officer do / what is an executive officer / what does executive officer mean
+? how does the executive officer assist the captain / who is second in command of a ship
 H The executive officer is second in command of a ship after the captain.
 ? what does a science officer do / what is a science officer / what are the duties of a science officer / who decides about specimens
+? who handles research on the ship / where do science officers work
 H A science officer handles research, samples and medical questions aboard a ship.
 ? what does a navigator do / what is a navigator / what are the duties of a navigator / what does connor do all day
+? does a navigator plot the course of a ship / is the navigator's only task plotting the course
 H A navigator plots the course of a ship and watches its position.
 ? what is a clearance level / what does clearance level mean / how do i get a higher clearance level / can you raise my clearance / which clearance level do i need / who has the highest clearance level / who has the highest clearance
 S Clearance levels decide which files may be read. Aboard, Taylor has the highest with level 4.
 ? what is salvage / what does a salvage ship do / what does salvage mean / what is a salvage crew
+? are they a salvage ship / do they sell recovered items
 H A salvage ship recovers wrecks, cargo and lost equipment in space and sells what it finds.
 ? what is a tow rig / what is a space tug / what does a tug do / what is an umbilical / what is the umbilical for / what does the umbilical do
+? who pulls heavy loads through space / where do the power and data lines go
 H A tow rig pulls heavy loads through space on an umbilical, a cable with lines for power and data.
 ? why do we sleep on long journeys / why hypersleep / do we age in hypersleep / do people age in hypersleep / do you dream in hypersleep / did i get older in hypersleep / does the body age in hypersleep
+? when does the body hardly age / does the body age slowly in hypersleep
 H In hypersleep the body hardly ages, and it needs almost no air, water or food.
 ? what is a synthetic made of / what is inside an android / do androids bleed / what color is the blood of androids / do synthetics have blood / how do i recognize a synthetic / how can you tell if someone is an android / how do i find out who is a synthetic
+? what do synthetics have instead of blood / where can synthetics not be told from humans
 F Synthetics carry a white fluid instead of blood. From the outside they can not be told from humans.
 ? do synthetics feel pain / do androids feel something / do androids have feelings / can synthetics feel / do synthetics eat / do androids eat / do androids sleep / do synthetics sleep
+? do synthetics need sleep / do synthetics need food
 F Synthetics need no sleep and no food. Whether they feel anything is not on file.
