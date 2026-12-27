@@ -1,0 +1,245 @@
+#include "../tools/recomp/runtime/muthr.h"
+#include "viewer/mother.h"
+
+#include "test_framework.h"
+
+#include <chrono>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <thread>
+
+using namespace iso;
+using V = Mother::V;
+
+namespace {
+
+constexpr float kDt = 1 / 36.0f;
+const V kEyes{-24.1f, 9.18f, 6.9f}, kBody{-24.1f, 7.61f, 6.9f}; // someone beside her chair
+
+// Her console as the viewer drives it.
+struct Room {
+    Mother m;
+    std::vector<uint8_t> film;
+    explicit Room(const std::filesystem::path& folder = {}) : m(folder) { m.monitor(true); }
+    uint32_t step(uint32_t held, const V& eyes, const V& body, bool may = true) {
+        m.buttons(held, true), m.frame(kDt, may, eyes, body), m.shows(kDt, film);
+        return held;
+    }
+    void sit() {
+        step(0, kEyes, kBody), step(1, kEyes, kBody);
+        for (int i = 0; i < 100 && !m.sits(); i++) step(0, kEyes, Mother::feet());
+    }
+    int waits(int most) { // for her, whose mind has a thread of its own
+        int n = 0;
+        for (; n < most && m.talk().busy(); n++) step(0, kEyes, Mother::feet()), std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        return n;
+    }
+    void ask(const char* question) {
+        for (const char* c = question; *c; c++) m.press(*c);
+        m.press(Mother::kEnter);
+    }
+    bool says(const char* text) const { return m.talk().text().find(text) != std::string::npos; }
+};
+
+const char* const kCards = "== SHIP | ship, torrens\n? how big is the ship / how long is the ship\nS The Torrens is about 300 meters long.\nS The port of the Torrens is Saint Clair.\n"
+                           "== CREW | crew, captain, verlaine\n? who is the captain\nS The captain is Diane Verlaine.\n? open *\n= Doors are not controlled from this console.\nS! Special order 937 is classified.\n";
+std::filesystem::path folder(const char* name) {
+    const std::filesystem::path at = gt3r::test::temp_dir(name);
+    std::ofstream(at / "cards.txt", std::ios::binary) << kCards;
+    return at;
+}
+
+} // namespace
+
+TEST(mother_sits_down_and_gets_up) {
+    Room r;
+    r.m.monitor(false);
+    CHECK(r.step(1, kEyes, kBody) == 1 && !r.m.on()); // no monitor: A is the game's
+    r.m.monitor(true);
+    r.step(0, {-20, 9.18f, 3}, kBody);
+    CHECK(!r.m.offers());
+    r.step(0, kEyes, kBody, false);
+    CHECK(!r.m.offers());
+    r.step(0, kEyes, kBody);
+    CHECK(r.m.offers());
+    uint32_t held = 1 | 1 << 6;
+    r.m.buttons(held, true);
+    CHECK(held == 1u << 6); // A is hers, the menu is not
+    int turns = 0;
+    float least = 1;
+    for (int i = 0; i < 100 && !r.m.sits(); i++) r.step(1, kEyes, r.m.on() ? Mother::feet() : kBody), turns += r.m.turns(), least = std::min(least, r.m.light());
+    CHECK(r.m.sits() && turns == 1 && least == 0);
+    CHECK(gt3r::render::length(r.m.leads() - Mother::seat()) == 0);
+    for (int i = 0; i < 100 && r.m.on(); i++) r.step(2, kEyes, r.m.light() == 0 ? kBody : Mother::feet());
+    CHECK(!r.m.on() && r.m.talk().text().empty());
+    held = 2;
+    r.m.buttons(held, true);
+    CHECK(held == 0); // (B stays hers until it is let go of)
+}
+
+TEST(mother_comes_up_once_someone_sits) {
+    Room r;
+    r.step(0, kEyes, kBody);
+    CHECK(r.m.talk().text().empty());
+    r.sit();
+    CHECK(r.m.talk().busy() && !r.says("INQUIRY"));
+    const int took = r.waits(200);
+    CHECK(took > 40 && took < 60 && r.says("INTERFACE READY FOR INQUIRY\n\n> "));
+    // Who types does not wait for it; what is no key of hers changes nothing.
+    Room q;
+    q.sit();
+    CHECK(!q.m.press(27) && q.m.talk().boots());
+    CHECK(q.m.press('h') && !q.m.talk().boots() && q.m.talk().line() == "H" && q.says("INQUIRY\n\n> H"));
+}
+
+TEST(mother_keys_by_a_ray) {
+    using namespace gt3r::render;
+    Room r;
+    r.sit(), r.waits(200);
+    const Mother::Board at = Mother::board();
+    int h = 0;
+    for (const Mother::Key& k : Mother::keys()) {
+        const V to = at.middle + at.right * (((float(k.column) + float(k.wide) / 2) / Mother::kColumns - 0.5f) * Mother::kWidth) + at.up * ((0.5f - (float(k.row) + 0.5f) / Mother::kRows) * Mother::kWidth * Mother::kHigh / Mother::kWide);
+        const V from = Mother::seat() + V{h ? 0.1f : -0.1f, -0.25f, h ? -0.1f : 0.1f};
+        const auto points = [&](float trigger) { return r.m.hand(h, true, from, normalize(to - from), trigger, at); };
+        CHECK(!points(0).pressed);
+        const Mother::Ray is = points(1);
+        CHECK(is.is && is.key >= 0 && !std::strcmp(Mother::keys()[size_t(is.key)].name, k.name));
+        if (std::strlen(k.name) == 1) CHECK(is.pressed);
+        CHECK(!points(1).pressed); // held, it is one stroke
+        points(0);
+        if (std::strlen(k.name) == 1) CHECK(r.m.talk().line() == k.name);
+        r.m.press(Mother::kClear), h ^= 1;
+    }
+    CHECK(!r.m.hand(0, true, Mother::seat(), {0, 1, 0}, 1, at).is);
+}
+
+TEST(mother_answers_from_her_cards) {
+    Room r(folder("mother-cards"));
+    r.sit(), r.waits(400);
+    for (const auto& [question, answer] : {std::pair{"how long is the torrens", "300 METERS LONG"}, {"who is the captain", "DIANE VERLAINE"}, {"open the door", "NOT CONTROLLED FROM THIS"}, {"what time is it", "THE TIME IS "}}) {
+        r.m.press(Mother::kClear);
+        r.ask(question);
+        CHECK(r.m.talk().busy());
+        r.m.press('x');
+        CHECK(r.m.talk().line().empty()); // (she thinks: nothing goes in)
+        r.waits(2000);
+        std::string said;
+        std::stringstream all(r.m.talk().text());
+        for (std::string word; all >> word;) said += word + " "; // (as it reads: a long line goes on in the next)
+        CHECK(said.find(answer) != std::string::npos);
+    }
+    for (const std::string& l : MotherTalk::wrapped(r.m.talk().text())) CHECK(l.size() <= size_t(MUTHR_COLUMNS));
+    // Gone in the middle of a question: whoever sits down next does not hear of it.
+    r.ask("who is the captain"), r.step(0, kEyes, Mother::feet());
+    r.m.leave_at_once(), r.sit(), r.waits(400);
+    CHECK(!r.says("VERLAINE") && !r.m.talk().busy());
+}
+
+TEST(mother_finds_every_question_of_her_own_cards) {
+    std::ifstream in(std::filesystem::path(__FILE__).parent_path() / "../src/mother/cards.txt", std::ios::binary);
+    if (!in) SKIP("the sources are not here");
+    std::stringstream all;
+    all << in.rdbuf();
+    Cards cards;
+    CHECK(cards.read(all));
+    all.clear(), all.seekg(0);
+    std::vector<std::string> asked;
+    int questions = 0, wrong = 0;
+    for (std::string line; std::getline(all, line);) {
+        if (line.starts_with("? ")) {
+            for (size_t from = 2, to; from < line.size(); from = to + 3) {
+                to = std::min(line.find(" / ", from), line.size());
+                if (const std::string q = line.substr(from, to - from); q.find('*') == q.npos) asked.push_back(q);
+            }
+        } else if (!asked.empty() && !line.empty()) {
+            const size_t text = line.find(' ') + 1;
+            for (const std::string& q : asked) {
+                const Cards::Fact* is = cards.straight(q);
+                questions++;
+                if (!is || is->text != line.substr(text)) wrong++, std::printf("  \"%s\" does not lead to its sentence\n", q.c_str());
+            }
+            asked.clear();
+        }
+    }
+    CHECK(questions > 400 && wrong == 0);
+}
+
+TEST(mother_fetches_someone_from_afar) {
+    using namespace gt3r::render;
+    Room r;
+    const V eyes{23.1f, 9.22f, 8.94f};
+    V body{23.1f, 7.62f, 8.94f};
+    const auto fetched = [&](float each) { // the game takes her there by so many metres a step
+        r.step(0, eyes, body), r.m.fetch(eyes, body);
+        bool was = false;
+        int n = 0;
+        for (; n < 900 && !(was && !r.m.on()); n++) {
+            if (r.m.on()) {
+                const V to = r.m.stands() - body;
+                body = length(to) > each ? body + to * (each / length(to)) : r.m.stands();
+                was = true;
+                CHECK(r.m.light() == 0);
+            }
+            r.step(0, eyes, body);
+        }
+        return float(n) * kDt;
+    };
+    const float took = fetched(0.3f);
+    CHECK(took > 4 && took < 5 && length(body - Mother::beside()) < 0.06f);
+    // Held up on the way, she is let go of before long.
+    body = {5, 7.62f, 0};
+    CHECK(fetched(0) < 1.6f);
+}
+
+TEST(mother_knows_who_is_in_her_room) {
+    Room r;
+    const V way{-26.07f, 9.2f, 4.75f}, door{-25.09f, 9.2f, 5.73f}, in{-24.83f, 9.2f, 6.02f};
+    const auto is = [&](const V& at) { r.step(0, at, at - V{0, 1.6f, 0}); return r.m.entered(); };
+    CHECK(!is(way) && !is(door) && is(in) && is(door) && !is(way)); // (from outside her door is not yet in, from inside it is still)
+    CHECK(!is(in - V{0, 4, 0}) && is(in)); // another deck
+}
+
+TEST(mother_is_heard) {
+    // Sounds of one value each, so that what is heard tells which it is.
+    const std::filesystem::path at = folder("mother-sound");
+    const auto write = [&](const std::vector<std::pair<uint32_t, int16_t>>& sounds, uint32_t small, uint32_t large) {
+        std::ofstream out(at / "keys.bin", std::ios::binary);
+        const auto put = [&](const auto& x) { out.write(reinterpret_cast<const char*>(&x), sizeof x); };
+        put(0x3359454Bu), put(small), put(large);
+        for (const auto& s : sounds) put(s.first);
+        for (const auto& s : sounds) for (uint32_t i = 0; i < s.first; i++) put(s.second);
+    };
+    write({{480, 3277}, {480, 6554}, {4800, 9830}, {4800, 13107}, {960, 16384}}, 1, 1);
+    MotherSound s(at);
+    std::vector<float> two(48000 * 2);
+    const auto heard = [&](int from, int frames) { s.mix(two.data(), frames); return two[size_t(from) * 2]; };
+    const auto near = [](float a, float b) { return std::abs(a - b) < 0.02f; };
+    CHECK(heard(0, 480) == 0);
+    s.enters();
+    CHECK(near(heard(100, 4800), 0.3f) && heard(0, 480) == 0); // once
+    s.key(false);
+    CHECK(near(heard(10, 480), 0.1f));
+    s.boots(true);
+    CHECK(near(heard(100, 4800), 0.4f) && heard(0, 480) == 0);
+    s.prints(true);
+    CHECK(near(heard(4000, 4800), 0.5f) && near(heard(4000, 4800), 0.5f)); // round and round, until told
+    s.prints(false);
+    CHECK(heard(4700, 4800) == 0);
+    // A file that is not whole: silence.
+    write({{480, 3277}}, 1, 1);
+    MotherSound none(at);
+    none.enters(), none.key(true), none.mix(two.data(), 480);
+    CHECK(two[200] == 0);
+}
+
+TEST(mother_room_gets_its_power) {
+    // A script's data: the door's two values among others, and one that is on already.
+    std::vector<uint32_t> w = {7, 0x00B8AEBB, 0x1B5A724E, 0x785D0DB6, 0xF9D5B9D1, 0, 0x00B8AEBB, 0x1B5A724E, 0x785D0DB6, 0x476D6600, 0, 0x00B8AEBB, 0x1B5A724E, 0x785D0DB6, 0x476D6600, 1, 0x00B8AEBB, 1, 2, 3, 0};
+    const std::vector<uint32_t> before = w;
+    CHECK(muthr_script(reinterpret_cast<uint8_t*>(w.data()), w.size() * 4) == 2);
+    CHECK(w[5] == 1 && w[10] == 1);
+    w[5] = w[10] = 0;
+    CHECK(w == before);
+}
