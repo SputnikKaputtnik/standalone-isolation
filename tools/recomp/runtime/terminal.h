@@ -12,6 +12,7 @@ int is_terminal(uint64_t record);
 int is_open_vent(uint64_t record); // one to climb into, neither locked nor without power
 int is_locker(uint64_t record); // one for a space suit
 void vent_falls(uint64_t player); // first of all in a step: whatever it is, she falls again unless vent_step says otherwise
+int she_floats(uint64_t player); // for this step she does not fall, and nothing stops her; 0: she did not stand on her own feet
 float vent_step(const LiveHead* h, uint64_t player, float by[2]); // before she is moved: at an open vent she crouches, and stands up again after it; how far up her feet are to go (metres); `by`: her step over the floor, which it may bend a little
 int by_touch(uint64_t record); // of what can be used (docs/SCENE.md): a button that only a finger on it works
 void terminal_step(const LiveHead* hand, const float eye[3]); // once a frame of the game, eye: where she looks from (NULL: not out of her own eyes)

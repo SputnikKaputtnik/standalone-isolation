@@ -10,12 +10,16 @@
 #include "sounds.h"
 #include "steps.h"
 #include "terminal.h"
+#include "ladder.h"
+#include "patient.h"
+#include "frame_times.h"
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -47,7 +51,7 @@ OUT int SDL_GameControllerGetAttached(void* c) { return c != NULL; }
 OUT int SDL_JoystickInstanceID(void* j) { return j ? 0 : -1; }
 OUT const char* SDL_GameControllerName(void* c) { return c ? "Xbox 360 Controller" : NULL; }
 OUT void* SDL_HapticOpenFromJoystick(void* j) { (void)j; return NULL; }
-OUT int16_t SDL_GameControllerGetAxis(void* c, int axis) { return c && axis >= 2 && axis < 6 ? __atomic_load_n(&pad_axes[axis], __ATOMIC_RELAXED) : 0; } // (she walks by the headset's steps)
+OUT int16_t SDL_GameControllerGetAxis(void* c, int axis) { return c && axis >= 0 && axis < 6 ? __atomic_load_n(&pad_axes[axis], __ATOMIC_RELAXED) : 0; }
 OUT uint8_t SDL_GameControllerGetButton(void* c, int button) { return c && button >= 0 && button < 15 ? __atomic_load_n(&pad_buttons, __ATOMIC_RELAXED) >> button & 1 : 0; }
 OUT Guid SDL_JoystickGetGUID(void* j) { return j ? (Guid){0x0000028e0000045eull, 1} : (Guid){0, 0}; }
 OUT void SDL_JoystickGetGUIDString(Guid g, char* to, int size) { snprintf(to, (size_t)size, "%016lx%016lx", (unsigned long)g.a, (unsigned long)g.b); }
@@ -69,7 +73,7 @@ static void pad_comes(void) { // (as the game does when it hears that one has co
     static int frames;
     if (!opened && frames++ > 60) guest_call(0xB7CEB0, 0, 0, 0);
 }
-static void frame_begins(void) { if (told_of > 0) told_of--, printf("draw: ---- a frame\n"); pad_comes(), own_wait(), jump_frame(), sounds_frame(), pc_probe(); }
+static void frame_begins(void) { if (told_of > 0) told_of--, printf("draw: ---- a frame\n"); pad_comes(), times_end(0), own_wait(), times_begin(), jump_frame(), sounds_frame(), pc_probe(); }
 static void frame_ends(void) {
     LiveFrame f;
     LiveLists l;
@@ -134,33 +138,67 @@ static int draws_told(void) { // (and whether it is to be done: draws:N is, for 
     if (target) of(0x8CA9, 0x8CE0, 0x8CD0, &kind), of(0x8CA9, 0x8CE0, 0x8CD1, &name);
     if (kind == 0x1702 && name) level((unsigned)name, 0, 0x1000, &w), level((unsigned)name, 0, 0x1001, &h);
     char pictures[160] = "";
+    int wheel = 0, wide = 0, high = 0;
     for (unsigned i = 0; i < 4; i++) {
         int is = 0, pw = 0, ph = 0;
         at(0x8069, i, &is);
         if (is) level((unsigned)is, 0, 0x1000, &pw), level((unsigned)is, 0, 0x1001, &ph), snprintf(pictures + strlen(pictures), sizeof pictures - strlen(pictures), " %d:%dx%d", is, pw, ph);
+        if (is && pw > 1200 && ph > 500 && !(pw == 1280 && ph == 720)) wheel = is, wide = pw, high = ph;
     }
-    printf("draw: into %d:%dx%d view %d %d %d %d program %d of%s\n", name, w, h, view[0], view[1], view[2], view[3], program, pictures);
+    { // (a small one of the interface's: a prompt, the health, a hint. To a file by its number, as it is drawn on)
+        static unsigned char small[1024 * 256 * 4];
+        int is = 0, pw = 0, ph = 0, pack = 0;
+        char to[512];
+        at(0x8069, 0, &is);
+        if (is) level((unsigned)is, 0, 0x1000, &pw), level((unsigned)is, 0, 0x1001, &ph);
+        if (is && pw >= 200 && pw <= 1024 && ph >= 32 && ph <= 128 && getenv("ISO_PROBE")) {
+            void (*const image)(unsigned, int, unsigned, unsigned, int, void*) = (void (*)(unsigned, int, unsigned, unsigned, int, void*))dlsym(RTLD_DEFAULT, "glGetTextureImage");
+            void (*const bind)(unsigned, unsigned) = (void (*)(unsigned, unsigned))dlsym(RTLD_DEFAULT, "glBindBuffer");
+            get(0x88ED, &pack), bind(0x88EB, 0), image((unsigned)is, 0, 0x1908, 0x1401, sizeof small, small), bind(0x88EB, (unsigned)pack);
+            snprintf(to, sizeof to, "%s.small.%d.%dx%d", getenv("ISO_PROBE"), is, pw, ph);
+            FILE* const f = fopen(to, "wb");
+            if (f) fwrite(small, 4, (size_t)(pw * ph), f), fclose(f);
+        }
+    }
+    int blends[5] = {0};
+    for (int i = 0; i < 5; i++) get((unsigned[]){0x0BE2, 0x80C9, 0x80C8, 0x80CB, 0x80CA}[i], blends + i);
+    printf("draw: into %d:%dx%d view %d %d %d %d program %d blend %d %#x %#x %#x %#x of%s\n", name, w, h, view[0], view[1], view[2], view[3], program, blends[0], blends[1], blends[2], blends[3], blends[4], pictures);
     static int kept;
-    if (w > 1200 && h > 500 && !(w == 1280 && h == 720)) { // the radial menu's: it goes to a file, as it is before this draw
+    if (wheel) { // the radial menu's, finished, as it is drawn onto the picture: it goes to a file
         static unsigned char all[1400 * 700 * 4];
         void (*const image)(unsigned, int, unsigned, unsigned, int, void*) = (void (*)(unsigned, int, unsigned, unsigned, int, void*))dlsym(RTLD_DEFAULT, "glGetTextureImage");
         const char* const path = getenv("ISO_PROBE");
         char to[512];
-        if (image && path && w <= 1400 && h <= 700 && kept++ < 400) {
+        if (image && path && wide <= 1400 && high <= 700 && kept++ < 400) {
             int pack = 0;
             void (*const bind)(unsigned, unsigned) = (void (*)(unsigned, unsigned))dlsym(RTLD_DEFAULT, "glBindBuffer");
             unsigned (*const wrong)(void) = (unsigned (*)(void))dlsym(RTLD_DEFAULT, "glGetError");
             get(0x88ED, &pack), bind(0x88EB, 0), wrong();
-            image((unsigned)name, 0, 0x1908, 0x1401, sizeof all, all);
+            image((unsigned)wheel, 0, 0x1908, 0x1401, sizeof all, all);
             const unsigned is = wrong();
             bind(0x88EB, (unsigned)pack);
             if (pack || is) printf("draw: a buffer %d was there, %x\n", pack, is);
-            snprintf(to, sizeof to, "%s.%dx%d.rgba", path, w, h);
+            snprintf(to, sizeof to, "%s.%dx%d.rgba", path, wide, high);
             FILE* const f = fopen(to, "wb");
-            if (f) fwrite(all, 4, (size_t)(w * h), f), fclose(f);
+            if (f) fwrite(all, 4, (size_t)(wide * high), f), fclose(f);
         }
     }
-    return w && !(w == 1280 && h == 720);
+    // Onto the finished picture the wheel alone is drawn; as the next one would be, that goes to a file, too.
+    static int final, had;
+    if (w == 1280 && h == 720 && had && name == final) {
+        static unsigned char whole[1280 * 720 * 4];
+        void (*const image)(unsigned, int, unsigned, unsigned, int, void*) = (void (*)(unsigned, int, unsigned, unsigned, int, void*))dlsym(RTLD_DEFAULT, "glGetTextureImage");
+        void (*const bind)(unsigned, unsigned) = (void (*)(unsigned, unsigned))dlsym(RTLD_DEFAULT, "glBindBuffer");
+        const char* const path = getenv("ISO_PROBE");
+        int pack = 0;
+        char to[512];
+        had = 0, get(0x88ED, &pack), bind(0x88EB, 0), image((unsigned)name, 0, 0x1908, 0x1401, sizeof whole, whole), bind(0x88EB, (unsigned)pack);
+        snprintf(to, sizeof to, "%s.final.rgba", path ? path : "");
+        FILE* const f = fopen(to, "wb");
+        if (f) fwrite(whole, 1, sizeof whole, f), fclose(f);
+    }
+    if (wheel) final = name, had = 1;
+    return w && (!(w == 1280 && h == 720) || wheel);
 }
 typedef void (*Draws)(long, long, long, long, long, long, long, long);
 static Draws reals[16];
@@ -192,10 +230,16 @@ void pc_own_begin(void) {
     const int s = socket(AF_UNIX, SOCK_STREAM, 0);
     if (s < 0 || connect(s, (struct sockaddr*)&at, sizeof at)) { SAY("no viewer at %s\n", path); return; }
     viewer = s;
+    { // (its stub's slot; quest_run.c finds it this sem_trywait by name)
+        enum { TRYWAIT = 0x4e7f60 };
+        uint64_t* const slot = (uint64_t*)(uintptr_t)(TRYWAIT + 6 + (int64_t)*(const int32_t*)(TRYWAIT + 2));
+        mprotect((void*)((uintptr_t)slot & ~4095ull), 4096, PROT_READ | PROT_WRITE);
+        *slot = (uint64_t)(uintptr_t)patient_trywait;
+    }
     if (!steps_begin(guest_around, guest_instead, guest_call) || !guest_around(0xb99a30, frame_begins, NULL) || !guest_around(0xc28c30, own_view_step, NULL)
         || !guest_around(0xb99a60, own_view_look, NULL) || !guest_around(0xbf98f0, own_view_look, NULL) || !guest_around(0xc269f0, own_uses, own_uses_after)
-        || !guest_around(0xd000c0, terminal_roll, terminal_rolled) || !guest_instead(0xcd5270, NULL) || !guest_instead(0xcd5660, NULL) || !guest_around(0xb99fa0, NULL, frame_ends) || !guest_around(0x1917e90, film_step, NULL)) { SAY("a step is missing\n"); abort(); } // (as quest_run.c)
-    terminal_begin(guest_call_with), carried_begin(guest_call_with, guest_floats), jump_begin(guest_call_with, saves_aside), sounds_begin(guest_call_with);
+        || !guest_around(0xd000c0, terminal_roll, terminal_rolled) || !guest_around(0xd06d70, wheel_says, wheel_said) || !guest_instead(0xcd5270, NULL) || !guest_instead(0xcd5660, NULL) || !guest_around(0xb99fa0, NULL, frame_ends) || !guest_around(0x1917e90, film_step, NULL)) { SAY("a step is missing\n"); abort(); } // (as quest_run.c)
+    terminal_begin(guest_call_with), ladder_begin(guest_call_with), carried_begin(guest_call_with, guest_floats), wheel_begin(guest_first), jump_begin(guest_call_with, saves_aside), sounds_begin(guest_call_with);
     pthread_t t;
     pthread_create(&t, NULL, listens, NULL);
     SAY("the viewer is there\n");

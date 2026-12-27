@@ -307,16 +307,24 @@ int guest_tid(void) { const int t = gettid(); return t == main_thread ? getpid()
 
 // ---- the system's instructions ----
 // The game waits for its other threads by turning on the spot. A short wait stays that; one over 0.1 ms sleeps between looks.
+static __thread uint64_t paused_for; // ticks
+double guest_paused(void) {
+    uint64_t second;
+    __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(second));
+    return (double)paused_for * 1e3 / (double)second;
+}
 void guest_pause(void) {
     static __thread uint64_t from, last;
     uint64_t t, second;
     __asm__ volatile("yield; mrs %0, cntvct_el0; mrs %1, cntfrq_el0" : "=r"(t), "=r"(second));
     if (t - last > second / 50000) from = t; // (20 us since the last: another wait)
+    else paused_for += t - last;
     last = t;
     if (t - from < second / 10000) return;
     const struct timespec nap = {0, 50000};
     nanosleep(&nap, NULL);
     __asm__ volatile("mrs %0, cntvct_el0" : "=r"(last));
+    paused_for += last - t;
 }
 void guest_cpuid(CPU* c) {
     const uint32_t leaf = (uint32_t)c->rax;

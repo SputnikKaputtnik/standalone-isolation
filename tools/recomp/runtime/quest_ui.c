@@ -576,11 +576,32 @@ static const AtHand* at_hand(void) {
     return NULL;
 }
 
+// Round its wheel the game lays a dark, lines and a frame over its whole picture. Before a hand the wheel is seen by itself: while it is up nothing goes onto the
+// finished picture but the one that is drawn into first with all of the wheel in it, nearly as large. (If there is none such for a few frames, all does, as ever.)
+static int wheelless;
+static int64_t wheel_at; // when it was last up (ms); and it takes 0.35 s to fade
+static int64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
+__attribute__((visibility("default"))) void player_wheel(int up) { if (up) __atomic_store_n(&wheel_at, now_ms(), __ATOMIC_RELAXED); }
+static int beside_wheel(void) {
+    static int was;
+    const int64_t at = __atomic_load_n(&wheel_at, __ATOMIC_RELAXED);
+    const int up = at && now_ms() - at < 350;
+    if (up != was) was = up, wheelless = 0;
+    if (!up) return 0;
+    const Program* const p = program_of(program);
+    for (int i = 0; i < p->uniform_count; i++) if (p->uniforms[i].set == 1 && p->uniforms[i].whole >= 0 && p->uniforms[i].whole < UNITS && bound_texture[p->uniforms[i].whole]) {
+        const Texture* t = texture_of(bound_texture[p->uniforms[i].whole]);
+        if (t->of) t = texture_of(t->of);
+        if (t->target && t->width * 10 > width * 9 && t->height * 10 > (height - 2 * strip) * 7 && t->height < height - 2 * strip) { wheelless = 0; return 0; }
+    }
+    return ++wheelless < 120; // (draws: some twenty a frame)
+}
+
 static void draw(uint32_t mode, int32_t count, uint32_t type, const void* indices, int32_t instances, int32_t base) {
     if (count <= 0 || (type && type != GL_UNSIGNED_SHORT && type != GL_UNSIGNED_INT)) return; // (type 0: without indices, from vertex `base`)
     if (!type && drawn_to[slot(draw_buffer)].colour == final_picture && !shows_ours()) return;
     const int inside = aim();
-    if (inside < 0 || !use(program, inside)) return;
+    if (inside < 0 || (!inside && beside_wheel()) || !use(program, inside)) return;
     const size_t each = type == GL_UNSIGNED_SHORT ? 2 : 4;
     const uint8_t* const list = !type ? NULL : (const uint8_t*)gl_memory(gl_bound(GL_ELEMENT_ARRAY_BUFFER), (size_t)(uintptr_t)indices + (size_t)count * each) + (uintptr_t)indices;
     uint32_t most = type ? 0 : (uint32_t)count - 1;

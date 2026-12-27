@@ -172,3 +172,37 @@ TEST(what_is_given_is_not_mirrored_by_a_hand_whose_axes_are) {
     CHECK(gap(gt3r::render::cross(t.all[0].now.x, t.all[0].now.y), t.all[0].now.z) < 0.001f);
     CHECK(gap(t.all[0].now.y, h.at.z * -1.0f) < 0.001f);
 }
+
+TEST(a_thing_turns_the_shortest_way_and_never_inside_out) {
+    using namespace gt3r::render;
+    for (const bool mirrored : {false, true}) for (int k = 0; k < 60; k++) {
+        const float a = float(k) * 0.107f, b = float(k % 7) * 0.9f; // (up to half way round, about all kinds of axes)
+        Stand from, to;
+        const V n = normalize(V{std::cos(b), std::sin(b), float(k % 5) - 2});
+        const auto turned = [&](const V& v) { return v * std::cos(a) + cross(n, v) * std::sin(a) + n * (dot(n, v) * (1 - std::cos(a))); };
+        to.x = turned(to.x), to.y = turned(to.y), to.z = turned(to.z), to.at = {1, 0, 0};
+        if (mirrored) from.x = from.x * -1.0f, to.x = to.x * -1.0f;
+        const float whole = Grips::angle(from, to);
+        CHECK(std::abs(Grips::angle(from, from.toward(to, 0.25f)) - whole * 0.25f) < 0.01f);
+        CHECK(from.toward(to, 0.25f).mirrored() == mirrored);
+        Stand now = from;
+        for (int i = 0; i < 40; i++) now = now.toward(to, 0.33f);
+        CHECK(Grips::angle(now, to) < 0.01f && now.mirrored() == mirrored && length(now.at - to.at) < 0.001f);
+    }
+    Stand from, half; // half way round exactly
+    half.y = half.y * -1.0f, half.z = half.z * -1.0f;
+    for (int i = 0; i < 40; i++) from = from.toward(half, 0.33f);
+    CHECK(Grips::angle(from, half) < 0.01f);
+}
+
+TEST(a_thing_held_that_goes_on_with_other_axes_stays_where_it_is) { // (a flare caught before the game has its own)
+    Things t = one({0, 1.2f, 0}, {0.02f, 0.14f, 0.017f});
+    t.all.push_back(t.all[0]), t.all[1].rest.at = {9, 9, 9};
+    t.give(0, 1, hand({0, 1.2f, 0}, 0), {0, 1, 0});
+    for (int i = 0; i < 12; i++) step(t, hand({0, 1.2f, 0}, 1));
+    const Stand was = t.all[0].now, now{was.at, was.x, was.z, was.y * -1.0f};
+    t.goes_on(0, 1, now);
+    CHECK(t.held(1) == 1 && !t.all[0].out);
+    for (int i = 0; i < 12; i++) step(t, hand({0, 1.2f, 0}, 1));
+    CHECK(gap(t.all[1].now.at, was.at) < 0.001f && Grips::angle(t.all[1].now, now) < 0.01f);
+}

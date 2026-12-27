@@ -197,6 +197,7 @@ The original's picture is what is aimed at, not a limit. What is kept though the
 - Smoke that is stopped finishes: what is in the air lives out its time and no more comes. The original takes all of it away at once, as under a sliding door that has opened.
 - A card of smoke keeps the way it faced as it began (`--no-smoke-stays`: without; "How cards face" below). The original turns every card to the camera all the time, which on a screen nobody sees.
 - A flare's smoke, while a hand has it, where cards do not stay so: each of its cards faces the eyes by itself. All of them facing one way, as elsewhere, they were seen edge on from the hand that holds it. Out of the hand it turns as all smoke does.
+- What moves by the game's clock (smoke, flames, sparks, the dust in beams) goes evenly from picture to picture (`--no-steady-smoke`: without; "Smoke that goes evenly" below).
 - That smoke is off to begin with (`--flare-smoke`, the panel's Effects tab): white and at arm's length it took most of the view. Its flame, sparks and glow are always there.
 - A flare's flame burns as strong as `kFlame` says, by eye. In its material it has a strength of 0, by which the game's own shader multiplies.
 - A flare's smoke and flames rise. The game has them go along the flare, whichever way that points, and swing with it. Here each puff leaves the way the burning end points, bends up and stays in the world
@@ -264,6 +265,25 @@ Two hard edges in strong light had other causes. How bright the frame is behind 
 red had just passed 1 was taken for one, twelve times too bright, in speckled patches; it now goes over little by little. And smoke under 0.4% was left out, which next to a flare is seen: it now begins from nothing there.
 
 The small picture holds light, not yet toned: what lies in it is mixed with the frame as light and toned once, together (`curve.glsl`, `temporal.frag`).
+
+### Smoke that goes evenly
+
+The game's frames do not come one to each of ours. On the Quest one is now and then late (from the headset's word to the game's frame in hand: 27 ms, or 57), so one picture has none and the
+next has two. Hands, head and what is held move by our own time and never showed it; smoke moved by the game's stood still for a picture and then went twice as far. Seen in the headset, where it filled much of the view.
+
+`render/steady_clock.h` goes by the time between the pictures shown and is led towards the game's clock, by 4% of what they differ a frame. It stands where the game's does (paused), goes at its
+speed (scripts slow it), and starts anew where that jumps. Each puff the game last told is moved to that time along its way, each picture; what the GPU moves by itself is told that time.
+
+On the PC, where the game is never late, `--late-scenes` holds a third of its frames back by one of ours. How far puffs went from picture to picture, of how far they should have (one: as they should), over 181 pictures:
+
+| | Off by (rms) | Pictures they stood still in | Went twice as far in |
+|---|---|---|---|
+| A flare's smoke in the hand, by the game's frames | 0.88 | 58 | 46 |
+| - by the steady clock | 0.03 | 0 | 0 |
+| The room's smoke, by the game's frames | 0.82 | 57 | 44 |
+| - by the steady clock | 0.08 | 0 | 0 |
+
+The log says it every two seconds of a game that runs ("smoke: a step ..").
 
 ### Smoke as soft balls
 
@@ -431,6 +451,11 @@ panel). "The heavy room, pass by pass" has what each takes.
 `render/visor.cpp`: the glass of a helmet that is worn (family 64, CA_SPACESUIT_VISOR), drawn after the particles into the same small picture. Dirt round the edge where
 no glove has wiped it (texture 5), a little all over (6, by the vertices' red), lit by lamps and by the light that goes round; drops (1 and 2), each a lens that shows the frame
 behind it the other way up. Not drawn: what the glass mirrors (0 the room, 3 the face). The helmet itself is ordinary surfaces. How it sits about the head: VR_MOMENTS.md, "The helmet".
+
+## The place to step to
+
+`render/landing.cpp`: where letting go at a ladder's top leads. A ring of 36 cm on the floor, faintly filled, and 24 lines up from it that have faded out by 1.3 m, three quarters of a person (or by the ceiling, if that is lower), in the green of the terminals, seen through. It is drawn with
+the visor and the particles, over everything solid and out of the smoothing over time. A line is 9 mm wide but never thinner than a pixel: it gets fainter instead, so it does not flicker.
 
 ## Shadows
 

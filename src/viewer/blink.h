@@ -30,7 +30,7 @@ public:
         }
         if (state_ == Closing && since_ >= kClose) state_ = Dark, since_ = 0, hurries_ = !own, hurried_ = 0;
         else if (state_ == Dark && since_ >= (early_ || !hurries_ ? kBlack : most_)) state_ = Opening, since_ = 0;
-        else if (state_ == Opening && since_ >= kOpen) state_ = Open;
+        else if (state_ == Opening && since_ >= kOpen) state_ = Open, since_ = 0;
         return state_ != before && (state_ == Opening || (before == Held && state_ == Open));
     }
     void reset() { state_ = Open, hurries_ = early_ = false; }

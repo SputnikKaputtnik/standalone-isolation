@@ -4,6 +4,7 @@
 #include "carried.h"
 #include "own_view.h"
 #include "terminal.h"
+#include "ladder.h"
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -187,7 +188,8 @@ int scene_read(LiveFrame* f, LiveLists* lists) {
         f->heard = own_heard();
         f->dark = (uint32_t)own_dark(f->use);
         own_pickups(f->pickups);
-        f->held = carried_now();
+        f->held = carried_now(), f->wheel = wheel_now();
+        f->ladder = ladder_near(f->body);
         int off;
         f->button = (uint32_t)own_button(f->button_at, f->button_middle, &off);
         f->flags = (own_first_person() ? LIVE_FIRST_PERSON : 0) | (own_paused() ? LIVE_PAUSED : 0) | (off ? LIVE_FAR : 0) | own_used_is() | own_used() << LIVE_USES;

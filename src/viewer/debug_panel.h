@@ -40,6 +40,7 @@ struct Display {
     Effects effects;                 // what is drawn at all, to see what it costs (render/level_renderer.h)
     bool lenses = true;              // only what the lenses show is drawn (render/lenses.h)
     bool mixed = true;               // smoke and fog mixed as light (render/temporal.h)
+    int forms = 0;                   // Culling::forms
     int sparks = 1;                  // TemporalOptions::sparks
     int depths = 1;                  // and where they find what is behind them (TemporalOptions::depths)
     ShadowOptions shadows;           // the lamps' and the torch's

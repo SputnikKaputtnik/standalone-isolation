@@ -23,6 +23,9 @@
 #include "jump.h"
 #include "sounds.h"
 #include "terminal.h"
+#include "ladder.h"
+#include "patient.h"
+#include "frame_times.h"
 #include <ctype.h>
 #include <dlfcn.h>
 #include <elf.h>
@@ -125,6 +128,7 @@ static void name_file(const char* path) { level_there(); if (player_opened) play
 // The companies' films at the start, which the game has no way past: once a button is pressed in one, the picture it is at becomes its
 // last, and the game goes on as it does after that. (Its own scenes have a way: A, held.)
 static unsigned (*player_presses)(void);
+static void (*player_wheel)(int); // the game's wheel is up
 static uint64_t (*first_given)(void);
 static FILE* logo_file;
 static unsigned logo_presses;
@@ -377,7 +381,7 @@ static const struct { const char* name; void* here; } ours[] = {
     F("sysconf", my_sysconf), F("syscall", my_syscall), F("confstr", my_confstr), F("__errno_location", __errno), F("ftime", my_ftime), F("gcvt", my_gcvt), F("__popcountdi2", my_popcount),
     F("pthread_mutexattr_init", my_mutexattr_init), F("pthread_mutexattr_settype", my_mutexattr_settype), F("pthread_mutexattr_destroy", my_attr_none),
     F("pthread_condattr_init", my_condattr_init), F("pthread_condattr_destroy", my_attr_none), F("pthread_mutex_init", my_mutex_init), F("pthread_cond_init", my_cond_init),
-    F("pthread_mutex_lock", my_mutex_lock), F("pthread_mutex_trylock", my_mutex_trylock),
+    F("sem_trywait", patient_trywait), F("pthread_mutex_lock", my_mutex_lock), F("pthread_mutex_trylock", my_mutex_trylock),
     F("aio_read64", my_aio_read), F("aio_write64", my_aio_write), F("aio_error64", my_aio_error), F("aio_return64", my_aio_return), F("aio_suspend64", my_aio_suspend),
     F("regcomp", my_regcomp), F("regexec", my_regexec), F("regfree", my_regfree), F("getaddrinfo", my_getaddrinfo),
     F("pthread_create", my_thread), F("__pthread_key_create", pthread_key_create), F("__tls_get_addr", my_tls), F("__once_proxy", my_once_proxy),
@@ -449,13 +453,25 @@ static void write_scene(void) {
     spent += ms, most = ms > most ? ms : most;
     if (++frames % 300 == 0) { SAY("scene: %u objects, %u changed, %u gone; reading %.2f ms, at most %.2f; %s\n", f.objects, f.changed, f.removed, spent / 300, most, f.level); spent = most = 0; }
     if (scene_to) scene_to(&f, &l);
+    if (player_wheel) player_wheel(f.wheel != 0);
+    times_scene();
     if (!scene_file) return;
     written += fwrite(&f, 1, sizeof f, scene_file) + fwrite(l.changed, 1, f.changed * sizeof *l.changed, scene_file) + fwrite(l.removed, 1, f.removed * sizeof *l.removed, scene_file) +
                fwrite(l.bones, 1, f.bones * 48ul, scene_file) + fwrite(l.parts, 1, f.parts * sizeof *l.parts, scene_file) + fwrite(l.clouds, 1, f.clouds * sizeof *l.clouds, scene_file) + fwrite(l.puffs, 1, f.puffs * sizeof *l.puffs, scene_file);
     if (written > 200000000) fclose(scene_file), scene_file = NULL;
 }
 
-static void frame_begins(void) { own_wait(), jump_frame(), sounds_frame(); }
+static double (*own_paused_for)(void); // ms the game's main thread has waited for its others (quest.c)
+static void (*headset_leads)(void);    // the window's frames need no pace of their own then (quest_sdl.c)
+static void frame_begins(void) {
+    static int looked;
+    if (!looked) looked = 1, headset_leads = others[1] ? (void (*)(void))dlsym(others[1], "player_led") : NULL, own_paused_for = (double (*)(void))dlsym(RTLD_DEFAULT, "guest_paused");
+    times_end(own_paused_for ? own_paused_for() : 0);
+    own_wait();
+    times_begin();
+    if (headset_leads) headset_leads();
+    jump_frame(), sounds_frame();
+}
 static int other_saves(void) {
     char path[4200];
     snprintf(path, sizeof path, "%s/libsteam_api.so", folder);
@@ -485,6 +501,7 @@ __attribute__((visibility("default"))) int game_run(int count, char** given, voi
     letters();
     if (others[1]) player_opened = (void (*)(const char*))dlsym(others[1], "player_opened");
     if (others[1]) player_presses = (unsigned (*)(void))dlsym(others[1], "player_presses");
+    if (others[1]) player_wheel = (void (*)(int))dlsym(others[1], "player_wheel");
     if (others[1]) scene_films = (void (*)(const LiveFilm*, int))dlsym(others[1], "player_films_in");
     files_named = getenv("ISO_FILES") != NULL;
     #define IN_LIFTED(name) ((__typeof__(name)*)dlsym(lifted, #name))
@@ -513,8 +530,9 @@ __attribute__((visibility("default"))) int game_run(int count, char** given, voi
         if (!getenv("ISO_OWN_PACE") && !IN_LIFTED(guest_around)(0xb99a30, frame_begins, NULL)) return SAY("no START_NEXT_FRAME\n"), 1;
         if (!IN_LIFTED(guest_around)(0xc28c30, own_view_step, NULL) || !IN_LIFTED(guest_around)(0xb99a60, own_view_look, NULL) || !IN_LIFTED(guest_around)(0xbf98f0, own_view_look, NULL)) return SAY("no camera steps\n"), 1; // (docs/SCENE.md)
         if (!IN_LIFTED(guest_around)(0xc269f0, own_uses, own_uses_after)) return SAY("no choice of what is used\n"), 1; // (docs/SCENE.md: the step that calls 0xc25ee0, as that is never called through a pointer)
-        terminal_begin(IN_LIFTED(guest_call_with));
-        carried_begin(IN_LIFTED(guest_call_with), IN_LIFTED(guest_floats));
+        terminal_begin(IN_LIFTED(guest_call_with)), ladder_begin(IN_LIFTED(guest_call_with));
+        carried_begin(IN_LIFTED(guest_call_with), IN_LIFTED(guest_floats)), wheel_begin(first_given);
+        if (!IN_LIFTED(guest_around)(0xd06d70, wheel_says, wheel_said)) return SAY("no wheel of what she carries\n"), 1;
         jump_begin(IN_LIFTED(guest_call_with), other_saves);
         sounds_begin(IN_LIFTED(guest_call_with));
         if (!IN_LIFTED(guest_around)(0xd000c0, terminal_roll, terminal_rolled) || !IN_LIFTED(guest_instead)(0xcd5270, NULL) || !IN_LIFTED(guest_instead)(0xcd5660, NULL)) return SAY("no terminals\n"), 1; // (docs/SCENE.md)

@@ -224,10 +224,22 @@ walls beside it hold, and walking past does not make her crouch.
 Fields of the player: `+0x2B3` crouched, `+0x2B8` in a vent, `+0x26B` falls, `+0x26F` climbs, `+0x270` in a climb of the game's own, `+0x70` where her body is.
 Its mover: one of 0x4086F80 (0xF8 bytes each): `+0` whose, `+0x18` its Havok body, `+0xD4` the state and shape, `+0xE4` the layer.
 
+## Ladders
+
+All of the game's are one prefab, `ARCHETYPES\TRAVERSAL\LADDER_SCALABLE`: 28 that are climbed, in 11 levels. In the table of what can be used each has two records, for its foot and its top (+0x58 is 0xA66736D8 or 0xAC4C0267), both
+with the prefab's own place at +0x40: the foot. Which way it faces and how high it is they do not say.
+
+- **What they look like** is always of the same pieces (`LADDER_1M`, `LADDER_2M`, `LADDER_FILLER`, `LADDER_TOP` ...): 0.54 m wide, a rung every 0.4 m, the first 0.18 m over a piece's lower end, in a plane 0.31 m behind its middle.
+  The top piece's lower end is 0.63 m under the upper floor. `LevelRenderer::find_ladders` puts the columns together from the level's things.
+- **She is carried** (`runtime/ladder.c`) as into a vent: "falls" off and "climbs" on while her step goes to where the viewer has her feet, at most 0.3 m a step. Nothing is met in that state, so it is the viewer that keeps her out of walls.
+  With both hands open it is over, and she falls as ever.
+- The button is not offered for a ladder that is climbed by hand (`own_uses`).
+- The prefab tells the level's script when it is climbed (0x7abd7c88 as it begins, among others). Only three ladders have anybody listening; climbing by hand tells nothing, so those are left to the game's button.
+
 ## What she carries: flares, and the wheel to choose them
 
 Flares are held, lit and thrown by the player's own hand: `runtime/carried.c` is the game's side of it (LiveFrame::held, LiveHead::ask), `viewer/moments.h` the
-hand's (docs/VR_MOMENTS.md, "Flares"). The wheel is only looked into. The functions were found with `runtime/pc_probe.c` in the second level on the PC.
+hand's (docs/VR_MOMENTS.md, "Flares", "The wheel"). The functions were found with `runtime/pc_probe.c` in the second level on the PC.
 
 `W` = `*0x4024F60`; her inventory `I` = `*(W+0x88)`; the kinds of items `*(W+0x80)`; `0xBEEEB0(items, "flare", 0)` is an item by its name.
 
@@ -255,8 +267,21 @@ hand's (docs/VR_MOMENTS.md, "Flares"). The wheel is only looked into. The functi
 - **Seen in the hand.** The held flare is `WEAPONS\FLARE\BASE\BASE_DISPLAY`, two things of five and four surfaces that no level places: how many belong together is in the
   surfaces themselves (`Submesh::next_model`). The one of four is its cap (named CAP), which the game leaves out of the one that is thrown. Its light, haze, sparks and the bits that fall from it (`FLARE_VFX\FLARE_DEBRIS`) are made anew all the time under new names, all within 0.15 m
   of the burning end where the game believes her hand to be. The renderer moves whatever is so near to it to the real hand (`LevelRenderer::along`).
-- **The wheel** is the interface's layer `radial_menu` (`0xCAA230(*0x4088C90, name)`): +0x18 it is up, +0x193 it may be, +0x1B0 the entry it is at. B held on the pad has it up, and it closes when B is let
-  go. The game goes on meanwhile and she can walk. It is drawn into a texture of its own (1270x619 for a picture of 1280x720; 1905x929 for 1080 rows, by that measure) that is
-  then drawn onto the picture, as the prompt and the health are (docs/QUEST.md), so it can be shown at the hand the same way. The entries lie about its middle; what is at the left is
-  the chosen thing's panel, which a square cut from the middle leaves out. Seen with flares alone in it: where the others lie is not known yet.
-- **The hint** ("light it") should go once she has ever lit one. That is known from +0xA8 whichever way it is lit. The game's saves have no room of ours; the viewer's own settings do.
+- **The wheel** is the interface's layer `radial_menu` (`0xCAA230(*0x4088C90, name)`): +0x18 it is up, +0x193 it may be, +0x1A0 the name of the entry it is at. B held on the pad has it up, and it closes when B is let
+  go. The game goes on meanwhile and she can walk. It is drawn into a texture of its own (1270x619 for a picture of 1280x720), and that onto the picture: on one of 1920x1080 its middle is the picture's, and its entries lie 325
+  from there, spread evenly from the top round to the right, as many as there are kinds of things (two: above and below; eight: all round, 45 degrees apart). What stands left and right of the ring (what the
+  chosen thing is made of, how many) is beyond 420 from the middle, so a square cut leaves it out.
+- **It is worked by the left stick**, not by the one that turns: the entry nearest to where that is pushed is the one it is at. She does not walk by it meanwhile (`doing` stays 0x10). In the middle it stays at the last.
+- **What is lit in it**: the film (`RADIALMENU.GFX`, AS3) lights what the stick was last at, already as it opens, and has no state for nothing. `carried.c` (`wheel_light`) puts that one out while the
+  hand points at nothing and lights it again after: the film's root (+0xA0) has `radial_menu_mc`, whose `get_last_highlighted_radial_element()` gives the entry, which has `idle()` and `hover()`. They are called as
+  `0xD057B0` calls (lock `0x9238E0`, thread, heap; then the value's own interface: 0x28 a member, 0x38 a call, 0x18 let go of).
+- **Choosing**: as it closes its film calls `0xD06D70` with "equip" and a name, whatever the stick does then; that finds the slot (`0xBC1940`) and calls `0xC1F860`. `carried.c` (`wheel_says`) makes the word an empty one where the
+  hand points at nothing, and the function then does nothing.
+- **What to press** ("press X to activate", "hold LT to aim") is in the layer `pickupOverlay`: +0x474 what is to be told (1 activate, 2 aim, 3 throw, 4 nothing), +0x478 what is told; as they differ the film is given the words, and its
+  `ShrinkGrenadePrompt` puts them away (`0xD057B0(layer, name)`). For a flare in the player's own hand `carried.c` (`hints`) calls that as soon as they come.
+
+## Sounds
+
+Wwise 2013 is in the game. An event is begun by its name with `0xCA36E0` (at the ears), its number is FNV-1 of the name in small letters. `0x1BEFC30(event, what, object, ms, curve, 0)` does something to all that an event has
+begun (what: 0 stop, 1 pause, 2 resume; object -1: any; curve 4: evenly): the game stops its own by that. `0x1BEFF90` goes to another place in a recording; 0.8 s pass until it is heard. What plays is listed at `*0x478F750`
+(31 chains; `sounds.c`, `tell`): `ISO_SOUNDS=1` tells each event's number as it begins, and `ISO_AUDIO=disk` has a run on the PC (`tools/recomp/run_pc.sh`) keep all that is heard.

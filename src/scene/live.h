@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-enum { LIVE_BEFORE = 0x354F5349, LIVE_BUTTONLESS = 0x374F5349, LIVE_CLOUDLESS = 0x394F5349, LIVE_PICKLESS = 0x3A4F5349, LIVE_HANDLESS = 0x3B4F5349, LIVE_MAGIC = 0x3C4F5349, LIVE_CONSTANTS = 180, LIVE_EMITS = 80 }; // LIVE_EMITS: from there on how it glows, as Emits (formats/level.h), of what is no light and no particles
+enum { LIVE_BEFORE = 0x354F5349, LIVE_BUTTONLESS = 0x374F5349, LIVE_CLOUDLESS = 0x394F5349, LIVE_PICKLESS = 0x3A4F5349, LIVE_HANDLESS = 0x3B4F5349, LIVE_WHEELLESS = 0x3C4F5349, LIVE_LADDERLESS = 0x3D4F5349, LIVE_MAGIC = 0x3E4F5349, LIVE_CONSTANTS = 180, LIVE_EMITS = 80 }; // LIVE_EMITS: from there on how it glows, as Emits (formats/level.h), of what is no light and no particles
 enum { LIVE_GLOWS = 0x40 };       // in LiveObject::hidden too: the game has it glow, as something she can use
 enum { LIVE_OWN = 0x80 };         // in LiveObject::hidden: a part of the player's own body (the rest: the game does not show it)
 enum { LIVE_USES = 8 };            // LiveFrame::flags from this bit on: what her hand points at to use, by the game's number and 1 (0: nothing)
@@ -36,6 +36,9 @@ typedef struct LiveHeld { uint32_t is, lit, count, did; float left, begins; } Li
 enum { ASK_NOTHING, ASK_GIVE, ASK_HOLD, ASK_LIGHT, ASK_THROW, ASK_AWAY, ASK_DROP, ASK_TAKE }; // one more in her pockets; into her hand; lit (and into her hand before that); thrown, burning; back into her pockets; out of her hand and no longer hers; one that was thrown into her hand again, burning on
 typedef struct LiveAsk { uint32_t number, what; float rows[12], goes[3]; uint32_t of; } LiveAsk; // thrown: from where, its z the way its burning end is, and how fast, m/s; of: the number that the one to take was thrown by
 
+// The ladder near her, if any (tools/recomp/runtime/ladder.c): its foot, on the floor in the plane of its rungs. What it is like is in the level's own things (LevelRenderer::ladders).
+typedef struct LiveLadder { uint32_t is; float foot[3]; uint32_t may; } LiveLadder; // is: its number and 1; may: it can be used now
+
 typedef struct LiveFrame {
     uint32_t magic, number, objects, changed, removed; // (LiveLists; in a recording they follow, in its order)
     float field;    // the camera's height over depth: 2 tan(half)
@@ -66,6 +69,10 @@ typedef struct LiveFrame {
     LivePickup pickups[LIVE_PICKUPS]; // the nearest first; number 0: no more of them
     // (Those of LIVE_HANDLESS here.)
     LiveHeld held;
+    // (Those of LIVE_WHEELLESS here.)
+    uint32_t wheel, unused; // the game's wheel of what she carries is up: 1, and over it which it is at, as a number that any other has not
+    // (Those of LIVE_LADDERLESS here.)
+    LiveLadder ladder; // the nearest
 } LiveFrame;
 
 // A part of the level whose material is told: all of them at first, then those a script gave another (a screen that comes on).
@@ -114,4 +121,9 @@ typedef struct LiveHead {
     uint32_t picks[LIVE_PICKUPS]; // the pickups (LivePickup::number) that a hand takes, and so nothing else
     float wish[2];    // how she is meant to walk, m/s over the world's x and z, whatever stops her
     LiveAsk ask;
+    uint32_t wheel;   // 1: as the game's wheel closes, what it is at stays in her pockets (the hand points at nothing in it)
+    uint32_t flares;  // 1: a flare is lit and thrown by the player's own hand: the game's hints of how to are not for them
+    uint32_t climbs;  // 1: she goes to `climb` with nothing to stop her, and does not fall (hand over hand on a ladder); 2: and is crouched;
+    float climb[3];   // where her feet are to be
+    uint32_t ladders; // 1: the ladder she is at is climbed by hand: the game does not offer it
 } LiveHead;

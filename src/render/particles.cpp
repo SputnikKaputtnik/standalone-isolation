@@ -154,12 +154,20 @@ void LevelRenderer::end(const Emitter& e) {
     endings_.push_back({e, clock_was_}), endings_.back().of.placed = e.were_placed;
 }
 
-void LevelRenderer::go_on() {
-    const float dt = float(clock_ - clock_was_);
+// Those as of `now`: the game's a little ahead of its last frame, or behind it; of what has been stopped, on from where it was last drawn.
+void LevelRenderer::go_on(double now) {
+    puffs_ = told_;
+    const float ahead = float(now - clock_);
+    if (ahead != 0) for (LivePuff& q : puffs_) {
+        const float by = std::max(ahead, -q.age);
+        for (int k = 0; k < 3; k++) q.at[k] += q.goes[k] * by;
+        q.age += by;
+    }
+    const float dt = float(now - turned_at_);
     if (dt < 0 || dt > 1) endings_.clear();
     std::erase_if(endings_, [&](Ending& g) {
         const Particles& p = particles_.at(g.of.renderable);
-        if (!p.laid) return clock_ - g.at > double(std::max(g.of.numbers[16], g.of.numbers[17]));
+        if (!p.laid) return now - g.at > double(std::max(g.of.numbers[16], g.of.numbers[17]));
         for (LivePuff& q : g.of.puffs) { for (int k = 0; k < 3; k++) q.at[k] += q.goes[k] * dt; q.age += dt; }
         std::erase_if(g.of.puffs, [](const LivePuff& q) { return q.age >= q.life; });
         g.of.first = Uint32(puffs_.size()), g.of.count = Uint32(g.of.puffs.size());
@@ -261,7 +269,7 @@ void LevelRenderer::set_free() {
         for (Uint32 i = 0; i < e.count; i++) {
             LivePuff& q = puffs_[e.first + i];
             const Born* b = nullptr;
-            for (size_t k = 0; k < e.born.size() && !b; k++) if (const Born& o = e.born[(next + k) % e.born.size()]; o.number == q.number && o.age <= q.age + 1e-4f) b = &o, next += k + 1;
+            for (size_t k = 0; k < e.born.size() && !b; k++) if (const Born& o = e.born[(next + k) % e.born.size()]; o.number == q.number && o.age <= q.age + 0.01f) b = &o, next += k + 1;
             born.push_back(b ? *b : now);
             Born& of = born.back();
             of.number = q.number, of.age = q.age;
@@ -283,9 +291,12 @@ void LevelRenderer::set_free() {
 void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& views) {
     shown_particles_.clear();
     if (!particle_pipelines_[0][0] || !effects.particles) return;
+    const double clock = shown_clock();
+    go_on(clock);
+    set_free();
+    for (auto& [id, e] : emitters_) if (particles_.at(e.renderable).laid && e.first + e.count <= puffs_.size()) e.puffs.assign(puffs_.begin() + e.first, puffs_.begin() + e.first + e.count), e.were_placed = e.placed;
     const Uint32 puffs = std::min(Uint32(puffs_.size()), kMostPuffs);
-    if (puffs_new_) set_free();
-    if (puffs_new_ && puffs) {
+    if (puffs) {
         SDL_GPUDevice* const device = gpu_.device();
         if (!puff_buffer_) {
             const SDL_GPUBufferCreateInfo info{SDL_GPU_BUFFERUSAGE_VERTEX, kMostPuffs * sizeof(LivePuff), 0};
@@ -303,15 +314,14 @@ void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& vie
             SDL_EndGPUCopyPass(copy);
         }
     }
-    puffs_new_ = false;
     const gr::Vec3 middle = views.count > 1 ? (views.eye[0] + views.eye[1]) * 0.5f : views.eye[0];
     // Cards face where she stands, not her very eyes: those move with each turn and lean of the head, and what is near would swing about with them. So what they
     // face goes with the eyes on a leash; and each cloud turns after it only so fast, the nearer the slower: gone by, it stays as it is in the world.
     constexpr float kLeash = 0.35f, kTurns = 0.9f, kStill = 0.6f, kFree = 2.5f; // metres; radians a second; metres: nearer it does not turn, from there on as fast as that
     if (const gr::Vec3 off = middle - faced_; gr::length(off) > 2) faced_ = middle; // (put elsewhere)
     else if (gr::length(off) > kLeash) faced_ = middle - gr::normalize(off) * kLeash;
-    const float passed = float(std::clamp(clock_ - turned_at_, 0.0, 0.1));
-    turned_at_ = clock_;
+    const float passed = float(std::clamp(clock - turned_at_, 0.0, 0.1));
+    turned_at_ = clock;
     const auto faces = [&](gr::Vec3& now, const gr::Vec3& at, float away) {
         const gr::Vec3 to = gr::normalize(faced_ - at);
         if (gr::dot(now, now) < 0.5f) now = to;
@@ -323,9 +333,9 @@ void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& vie
     };
     // Cards of smoke that the processor moves each keep facing where the eyes were as they began (particles.vert, `stay`): so many places of the eyes are kept.
     constexpr float kAside = 0.8f, kAsideNear = 1.35f; // radians from the sight at most: far off, and nearer than kStill
-    if (!stood_.empty() && clock_ < stood_.back().first) stood_.clear(); // (a level begun anew)
-    if (stood_.empty() || clock_ - stood_.back().first >= 0.05) stood_.push_back({clock_, middle});
-    while (stood_.size() > 2 && clock_ - stood_[1].first > 120) stood_.pop_front();
+    if (!stood_.empty() && clock < stood_.back().first) stood_.clear(); // (a level begun anew)
+    if (stood_.empty() || clock - stood_.back().first >= 0.05) stood_.push_back({clock, middle});
+    while (stood_.size() > 2 && clock - stood_[1].first > 120) stood_.pop_front();
     const auto stood = [&](double when) {
         if (when <= stood_.front().first) return stood_.front().second;
         const auto next = std::upper_bound(stood_.begin(), stood_.end(), when, [](double t, const auto& s) { return t < s.first; });
@@ -337,7 +347,7 @@ void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& vie
     const auto show = [&](uint64_t id, const Emitter& e, double stopped) {
         const Particles& p = particles_.at(e.renderable);
         const float* const n = e.numbers; // PARTICLE_GPU_CONSTANTS: its end, its start, its random number, -, width over height, ...
-        const double now = live_ ? clock_ : try_particles, since = now - double(n[1]), whole = double(n[0]) - double(n[1]);
+        const double now = live_ ? clock : try_particles, since = now - double(n[1]), whole = double(n[0]) - double(n[1]);
         if (p.laid ? !e.count || e.first + e.count > puffs : !(since > 0 && (since < whole || stopped > 0)) || (!live_ && try_particles <= 0)) return; // (at its end each of its particles has ended)
         float rows[12];
         std::copy_n(e.rows, 12, rows);
@@ -367,7 +377,7 @@ void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& vie
             float longest = 0.5f;
             for (Uint32 i = 0; i < e.count; i++) longest = std::max(longest, puffs_[e.first + i].life);
             s.stay[0] = p.upright ? 2.0f : 1.0f, s.stay[1] = longest / 7, s.stay[2] = kAside, s.stay[3] = kAsideNear;
-            for (int k = 0; k < 8; k++) { const gr::Vec3 was = stood(clock_ - double(k) * double(s.stay[1])); s.stood[k][0] = was.x, s.stood[k][1] = was.y, s.stood[k][2] = was.z; }
+            for (int k = 0; k < 8; k++) { const gr::Vec3 was = stood(clock - double(k) * double(s.stay[1])); s.stood[k][0] = was.x, s.stood[k][1] = was.y, s.stood[k][2] = was.z; }
         }
         std::copy_n(grid_, 4, s.grid), std::copy_n(grid_size_, 4, s.cells);
         round_of(s.around, id | uint64_t(1) << 62, at, s.tint[3] > 0 && s.more[0] > 0);
@@ -447,6 +457,7 @@ void LevelRenderer::draw_over(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     SDL_PushGPUFragmentUniformData(cmd, 1, on.part, sizeof on.part + sizeof on.size);
     look_.srgb_target = on.srgb;
     draw_particles(cmd, pass, views, over, nullptr);
+    draw_landing(cmd, pass, views, over, on.format, on.history, frame);
     draw_visors(cmd, pass, views, over, on.format, on.history, frame);
 }
 
@@ -458,6 +469,7 @@ void LevelRenderer::make_ready(int views, SDL_GPUTextureFormat color, SDL_GPUTex
     make_particle_pipeline(over, color, history, SDL_GPU_SAMPLECOUNT_1, views, false);
     make_particle_pipeline(3, kSmall, kSmallDepth, SDL_GPU_SAMPLECOUNT_1, views, false);
     make_visor_pipeline(over, color, history, views), make_visor_pipeline(3, kSmall, kSmallDepth, views);
+    if (!ladders_.empty()) make_landing_pipeline(over, color, history, views), make_landing_pipeline(3, kSmall, kSmallDepth, views);
     if (!fogs_.empty() || !shafts_.empty()) make_haze_pipelines(views);
     if (const double ms = double(SDL_GetTicksNS() - began) / 1e6; ms > 1) std::printf("the pipelines for smoke, fog and visors: %.0f ms\n", ms);
 }
@@ -533,6 +545,7 @@ void LevelRenderer::draw_small(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
     look_.srgb_target = true; // (kept as light; what adds it to the picture sees to the rest)
     draw_particles(cmd, pass, views, 3, nullptr);
     SDL_PushGPUFragmentUniformData(cmd, 1, on.part, sizeof on.part + sizeof on.size); // (the visor shows the frame itself)
+    draw_landing(cmd, pass, views, 3, kSmall, kSmallDepth, frame);
     draw_visors(cmd, pass, views, 3, kSmall, kSmallDepth, frame);
 }
 

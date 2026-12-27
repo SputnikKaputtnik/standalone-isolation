@@ -170,7 +170,7 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
             const float large = std::sqrt(std::max({r[0] * r[0] + r[4] * r[4] + r[8] * r[8], r[1] * r[1] + r[5] * r[5] + r[9] * r[9], r[2] * r[2] + r[6] * r[6] + r[10] * r[10]}));
             const float reach = sheets_[size_t(s.sheet)].reach * large, start = s.start * n[0], by = 1 / (s.distance * n[1] - start + 1e-5f), angle = s.angle * n[2];
             if (!seen(at, reach)) return;
-            ShaftNumbers b{{}, {n[5], n[6], n[7], std::min(n[8], 1.0f)}, {by, -start * by, 1 - angle, angle}, {s.scale * n[11], float(std::fmod(clock_ * double(s.speed * n[10] * s.scale * n[11]), 1.0)), s.thickness, 0}};
+            ShaftNumbers b{{}, {n[5], n[6], n[7], std::min(n[8], 1.0f)}, {by, -start * by, 1 - angle, angle}, {s.scale * n[11], float(std::fmod(shown_clock() * double(s.speed * n[10] * s.scale * n[11]), 1.0)), s.thickness, 0}};
             std::copy_n(r, 12, b.rows);
             if (const float soft = s.softness * n[9]; soft > 0) b.dust[3] = 1 / soft;
             if (s.turns) { // its length stays; its face is turned to the eye

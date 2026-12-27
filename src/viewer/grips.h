@@ -24,6 +24,7 @@ struct Grip {
     float bent[5][3], across; // HandPose's
     float good = 0;          // about 1: well held
     const char* way = "";
+    bool only = false;       // set by hand: held like this whichever way it was taken
     float touching = 0, balance = 0, inside = 0, off = 0; // what that is made of
 };
 
@@ -135,7 +136,7 @@ private:
         Put p = put(a.axis, along * a.up, M, side, {a.ahead, a.thumb, rest_.skin + (hi[0] - lo[0] + hi[1] - lo[1]) / 4 - a.into});
         p.at = p.at - p.axes[M] * ((lo[0] + hi[0]) / 2) - p.axes[N] * ((lo[1] + hi[1]) / 2);
         Grip g;
-        std::copy_n(&a.bent[0][0], 15, &g.bent[0][0]), g.across = a.across, g.good = 1, g.way = "authored";
+        std::copy_n(&a.bent[0][0], 15, &g.bent[0][0]), g.across = a.across, g.good = 1, g.way = "authored", g.only = true;
         g.in = hold_.inverse() * Stand{p.at, p.axes[0], p.axes[1], p.axes[2]};
         return {g};
     }

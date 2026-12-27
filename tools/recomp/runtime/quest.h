@@ -17,4 +17,5 @@ SHARED uint64_t guest_thread_at(void); // this thread's fs:0
 SHARED uint64_t guest_first(void); // the first thing the game gave its function, for what is called before it
 SHARED int guest_around(uint64_t to, void (*before)(void), void (*after)(void)); // calls them (either may be NULL) each time around the game's function there; a hundred at most, before it runs
 SHARED int guest_instead(uint64_t to, void (*other)(void)); // the game's function there does that, or nothing (NULL), and gives 0, where it is called through a pointer
+SHARED double guest_paused(void); // ms that this thread has waited for others, turning on the spot or napping
 SHARED int guest_tid(void); // gettid, as the game is to see it

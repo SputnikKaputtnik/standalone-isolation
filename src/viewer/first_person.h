@@ -21,6 +21,13 @@ struct Comfort {
     bool blink = true;       // the scenes that move her head by themselves told with a blink (viewer/moments.h), else as the game plays them
     bool cards = true;       // cards put in by hand
     bool things = true;      // loose things taken in the hand, and thrown
+    bool wheel = true;       // what she carries is chosen at the hand (viewer/wheel.h); off: on the game's own screen
+    bool wheel_ray = true;   // the ray from the hand to it is seen
+    bool wheel_to_hand = true; // it faces the hand; else the eyes
+    bool ladder_shift = false; // off a ladder's top: the eyes go there, quick and straight; off: a blink
+    bool ladders = true;     // ladders climbed hand over hand (viewer/ladder.h); off: by the button, as the game has it
+    bool calls = true;       // what goes into her pockets pulses slowly where it lies (glow.h, Call)
+    bool knows_flares = false; // she has lit a flare: the player needs no telling how
     bool flares = true;      // the flare she holds is in the player's hand, lit and thrown by it; off: the game's own way
     float hand_size = 1.2f;  // times the game's own mesh of them: its cups and cans are 1.3 times life size, her hands are not
     float hand_lean = 25;    // degrees that her hands are tipped back about the controllers' grips, as a hand round a handle is
@@ -41,7 +48,31 @@ public:
         facing_ = facing, from_[0] = head.x, from_[1] = head.y, from_[2] = head.z, was_ = head;
         height_ = 0, wish_[0] = wish_[1] = 0, seen_ = false, on_ = true;
         for (int k = 0; k < 2; k++) wall_[k] = pull_[k] = 0;
-        before_ = levels_ = false;
+        before_ = levels_ = is_led_ = false;
+    }
+    // Something takes the eyes along (viewer/fall.h): they are at `to`, and what the head does in its room from the first of it on is over that; once a frame, before frame().
+    void led(const float to[3], const Head& head) {
+        if (const float over[2] = {}; !std::exchange(is_led_, true)) head_is_off(head, over);
+        std::copy_n(to, 3, led_to_), height_ = kStanding, sinks_ = 0;
+        for (int k = 0; k < 3; k++) at_[k] = to[k] - (k == 1 ? height_ : 0);
+        for (int k = 0; k < 2; k++) last_[k * 2] = at_[k * 2], went_[k] = moved_[k], pull_[k] = wall_[k] = 0; // (what was left of her walk is not to draw them aside)
+    }
+    // Where the eyes would be as she stands there, whatever the head did up or down.
+    void middle(const Head& head, float out[3]) const { eyes(head, out), out[1] = at_[1] + height_; }
+    // They are her own again, where they are; she gets up under them, as out of a crouch. After scene().
+    void gets_up() {
+        if (!std::exchange(is_led_, false)) return;
+        for (int k = 0; k < 2; k++) at_[k * 2] = led_to_[k * 2];
+        stay(), at_[1] = last_[1], height_ = std::clamp(led_to_[1] - last_[1], 0.3f, kStanding), sinks_ = 0;
+        quick_ = kQuick * std::min((kStanding - kCrouched) / std::max(kStanding - height_, 0.01f), 1.0f); // (from lower, and no faster)
+    }
+    bool is_led() const { return is_led_; }
+    // How far the head has gone aside in its room since they are led; and that made nothing: they stay where they are, and her feet are meant to be under them. Before gets_up().
+    void aside(const Head& head, float out[2]) const { out[0] = is_led_ ? across(head.x - from_[0], head.z - from_[2]) : 0, out[1] = is_led_ ? along(head.x - from_[0], head.z - from_[2]) : 0; }
+    void under(const Head& head) {
+        float off[2];
+        aside(head, off), led_to_[0] += off[0], led_to_[2] += off[1];
+        if (const float none[2] = {}; is_led_) head_is_off(head, none);
     }
     void end() { on_ = false; }
     bool on() const { return on_; }
@@ -192,14 +223,16 @@ public:
     float leans(const Head& head) const { return std::hypot(head.x - from_[0], head.z - from_[2]); }
 
 private:
+    static constexpr float kQuick = 14; // a second
     void rise(float dt) {
+        if (is_led_) return;
         at_[1] += (last_[1] - at_[1]) * (1 - std::exp(-dt / 0.09f));
         const float stands = crouched_ ? kCrouched : kStanding, height = levels_ ? std::min(stands, level_) : stands;
         if (height_ <= 0) height_ = height, sinks_ = 0;
         else { // (a crouch begins and ends softly: 0.55 m in 0.35 s, never faster than 3 m/s)
-            constexpr float kQuick = 14;
-            const float off = height_ - height, turns = sinks_ + kQuick * off, fades = std::exp(-kQuick * dt);
-            height_ = height + (off + turns * dt) * fades, sinks_ = (sinks_ - kQuick * turns * dt) * fades;
+            const float off = height_ - height, turns = sinks_ + quick_ * off, fades = std::exp(-quick_ * dt);
+            height_ = height + (off + turns * dt) * fades, sinks_ = (sinks_ - quick_ * turns * dt) * fades;
+            if (std::abs(off) < 0.005f || crouched_) quick_ = kQuick;
         }
     }
     // Before a terminal's screen nothing that she stands against is felt: the eyes go where the head and the stick take them, though not
@@ -228,6 +261,8 @@ private:
         from_[0] = head.x - (c * off[0] - s * off[1]), from_[2] = head.z + (s * off[0] + c * off[1]);
     }
     Head was_;
+    bool is_led_ = false;
+    float led_to_[3] = {}, quick_ = kQuick;
     float facing_ = 0, height_ = 0, sinks_ = 0; // (and how fast that changes, m/s)
     float from_[3] = {}, at_[3] = {}, last_[3] = {}, wish_[2] = {};
     double went_[2] = {}, moved_[2] = {}; // metres: the eyes', and hers of them

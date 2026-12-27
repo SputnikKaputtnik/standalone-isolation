@@ -25,15 +25,26 @@ struct Stand {
         r.at = r.way(at * -1.0f);
         return r;
     }
-    // Some of the way from here to there.
+    // Whether its space has the other hand: turned that way a thing is inside out.
+    bool mirrored() const { return gt3r::render::dot(gt3r::render::cross(x, y), z) < 0; }
+    // Some of the way from here to there, turning the shortest way, however far. (No turn leads from one hand of axes to the other: then it is there at once.)
     Stand toward(const Stand& to, float share) const {
-        Stand r;
+        using namespace gt3r::render;
+        Stand r = to;
         r.at = at + (to.at - at) * share;
-        r.y = gt3r::render::normalize(y + (to.y - y) * share);
-        const V side = z + (to.z - z) * share;
-        r.z = gt3r::render::normalize(side - r.y * gt3r::render::dot(side, r.y));
-        const V third = gt3r::render::cross(r.y, r.z);
-        r.x = gt3r::render::dot(third, x) < 0 ? third * -1.0f : third; // (whichever hand its space has)
+        if (mirrored() != to.mirrored()) return r;
+        const V round = (cross(x, to.x) + cross(y, to.y) + cross(z, to.z)) * 0.5f; // its axis, as long as the sine
+        const float sine = length(round), turn = std::atan2(sine, (dot(x, to.x) + dot(y, to.y) + dot(z, to.z) - 1) * 0.5f) * share;
+        V n = round * (1 / std::max(sine, 1e-6f));
+        if (sine < 1e-3f) { // (hardly any; or half way round, where what two of the same have in common is the axis)
+            n = {};
+            for (const V& one : {x + to.x, y + to.y, z + to.z}) if (length(one) > length(n)) n = one;
+            n = normalize(n);
+        }
+        const float s = std::sin(turn), c = 1 - std::cos(turn);
+        const auto turned = [&](const V& v) { return v + cross(n, v) * s + (n * dot(n, v) - v) * c; };
+        r.y = normalize(turned(y)), r.z = turned(z), r.z = normalize(r.z - r.y * dot(r.z, r.y));
+        r.x = cross(r.y, r.z) * (mirrored() ? -1.0f : 1.0f);
         return r;
     }
 };

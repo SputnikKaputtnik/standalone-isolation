@@ -3,6 +3,7 @@
 // frame to its last. So the game is told where she looks, for what she aims at and touches, and her step is made here.
 #include "own_view.h"
 #include "carried.h"
+#include "ladder.h"
 #include "terminal.h"
 #include <math.h>
 #include <pthread.h>
@@ -138,17 +139,18 @@ void own_view_step(void) {
     if (what == WALKING && its > .1f && its < 12) pace = its;
     const int far = by[0] * by[0] + by[1] * by[1] > 1; // (a metre in one step: not walked)
     float step[2] = {far ? 0 : by[0], far ? 0 : by[1]};
-    const float up = vent_step(&h, player, step), x = step[0], z = step[1]; // (into a vent and out of it: over the edge of its floor)
+    int hangs;
+    const float on_ladder = ladder_step(&h, player, step, &hangs), up = hangs ? on_ladder : vent_step(&h, player, step), x = step[0], z = step[1]; // (into a vent and out of it: over the edge of its floor)
     if (AT(uint8_t, player + 0x268)) { // moved by a step in her own space
         const float s = sinf(AT(float, player + 0x174)), c = cosf(AT(float, player + 0x174));
         AT(float, player + 0x830) = c * x - s * z;
         AT(float, player + 0x838) = s * x + c * z;
-        if (up || led) AT(float, player + 0x834) = up;
+        if (up || led || hangs) AT(float, player + 0x834) = up;
     } else { // by the animation: its speed over the world is left out (what it says of up and down is not), and how far added
         AT(float, player + 0x80) = AT(float, player + 0x88) = 0;
         AT(float, doing + 0x40) = x, AT(float, doing + 0x48) = z;
         if (!(AT(uint8_t, doing + 0x30) & 0x20)) AT(float, doing + 0x44) = 0;
-        if (up) AT(float, doing + 0x44) = up;
+        if (up || hangs) AT(float, doing + 0x44) = up;
         AT(uint8_t, doing + 0x30) = (uint8_t)((AT(uint8_t, doing + 0x30) & ~0x40) | 0x20);
     }
     led = up != 0;
@@ -239,7 +241,7 @@ void own_pickups(LivePickup to[LIVE_PICKUPS]) {
         const uint64_t one = use_at(i);
         if ((AT(uint8_t, one + 0xA6) & 0x47) != 7 || !is_pickup(one)) continue;
         const float away = apart((const float*)(uintptr_t)(one + 0x40), (const float*)(uintptr_t)(camera + 0xC0));
-        if (away > 3 || (count == LIVE_PICKUPS && away >= far[count - 1])) continue;
+        if (away > 8 || (count == LIVE_PICKUPS && away >= far[count - 1])) continue; // (they call from there)
         int k = count < LIVE_PICKUPS ? count++ : count - 1;
         for (; k > 0 && far[k - 1] > away; k--) far[k] = far[k - 1], to[k] = to[k - 1];
         far[k] = away, to[k].number = (uint32_t)i + 1, memcpy(to[k].at, (const void*)(uintptr_t)(one + 0x40), 12);
@@ -263,7 +265,7 @@ void own_uses(void) {
     for (int i = 0; i < USE_COUNT; i++) {
         const uint8_t is = AT(uint8_t, use_at(i) + 0xA6);
         kept[i] = is & 4 ? is & 3 : 0;
-        if ((is & 0x47) != 7 || by_touch(use_at(i)) || is_open_vent(use_at(i)) /* (walked into) */ || by_hand(&h, use_at(i), i)) continue;
+        if ((is & 0x47) != 7 || by_touch(use_at(i)) || is_open_vent(use_at(i)) /* (walked into) */ || (h.ladders && is_ladder(use_at(i))) || by_hand(&h, use_at(i), i)) continue;
         float at[3];
         place_of(use_at(i), eye, at);
         const int takes_card = h.card && apart(at, h.slot) < .9f && at[1] > h.slot[1]; // (what is below it is a cupboard)

@@ -689,7 +689,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
                   textures_.size(), double(vertices.size()) / 1e6, double(indices.size()) / 3e6);
     summary_ = text + summary_ + "; " + std::to_string(occluders_.size()) + " occluder triangles, " + std::to_string(groups_.size()) + " models with LODs; " + std::to_string(blocks_) + " of " + std::to_string(textures_.size()) + " textures in blocks" + (bounce_ ? "; " + bounce_->summary() : "");
     find_card_slots(level);
-    find_loose(level); find_levers(level);
+    find_loose(level); find_levers(level), find_ladders(level);
     if (!live) return;
     for (size_t i = 0; i < mats.materials.size(); i++) material_at_.try_emplace(key(uint32_t(mats.materials[i].shader), mats.materials[i].at.data()), int(i));
     summary_ += ", " + std::to_string(skinned.size()) + " skinned parts of " + std::to_string(skins.size() / 1000) + "k vertices";
@@ -844,6 +844,35 @@ void LevelRenderer::find_levers(const Level& level) {
         const std::string& model = level.submeshes[size_t(level.renderables[size_t(p.first)].model)].model;
         if (model.find("SPACESUIT", model.rfind('\\') + 1) != model.npos && model.find("HELMETS\\") == model.npos) suits_.push_back(int(i));
     }
+}
+
+// The game's ladders are of a few pieces that are all alike: 0.54 m wide, a rung every 0.4 m, the first 0.18 m over a piece's lower end, in a plane 0.31 m behind its own middle. The one at the top
+// has two rails that bend away over the floor there, which is 0.63 m over its lower end. Those without that one are none to climb, or a script's.
+void LevelRenderer::find_ladders(const Level& level) {
+    for (size_t i = 0; i < level.placements.size(); i++) {
+        const Placement& p = level.placements[i];
+        if (p.count <= 0 || level.renderables[size_t(p.first)].model < 0 || places_[i].parts.empty()) continue;
+        const std::string& model = level.submeshes[size_t(level.renderables[size_t(p.first)].model)].model;
+        gr::Vec3 low, high;
+        if (model.find("LADDER") == std::string::npos || !box_of({int(i)}, low, high) || std::abs(low.x + 0.27f) > 0.02f || std::abs(high.x - 0.27f) > 0.02f || std::abs(high.z + 0.28f) > 0.02f || low.z > -0.32f) continue;
+        const float* r = places_[i].rows;
+        const gr::Vec3 side = gr::normalize({r[0], r[4], r[8]}), up = gr::normalize({r[1], r[5], r[9]}), out = gr::normalize({r[2], r[6], r[10]});
+        if (up.y < 0.999f) continue;
+        const gr::Vec3 at = gr::Vec3{r[3], r[7], r[11]} - out * 0.31f;
+        Rungs* of = nullptr;
+        for (Rungs& l : ladders_) if (std::hypot(l.at.x - at.x, l.at.z - at.z) < 0.04f && gr::dot(l.out, out) > 0.99f) of = &l;
+        if (!of) ladders_.push_back({at, out, side, {}, -1e9f, {}}), of = &ladders_.back();
+        of->places.push_back(int(i));
+        if (low.z < -0.5f) of->top = at.y + low.y + 0.63f;
+        if (model.find("LADDER_END_FILLER") != std::string::npos) continue; // (it has none)
+        for (float y = low.y + 0.18f; y < (low.z < -0.5f ? low.y + 0.6f : high.y - 0.05f); y += 0.4f) of->up.push_back(at.y + y);
+    }
+    std::erase_if(ladders_, [](const Rungs& l) { return l.top < -1e8f || l.up.size() < 3; });
+    for (Rungs& l : ladders_) {
+        std::sort(l.up.begin(), l.up.end());
+        l.up.erase(std::unique(l.up.begin(), l.up.end(), [](float a, float b) { return b - a < 0.2f; }), l.up.end());
+    }
+    if (!ladders_.empty()) std::printf("ladders: %zu\n", ladders_.size());
 }
 
 bool LevelRenderer::has_suit(const Door& d) const {
@@ -1201,8 +1230,8 @@ void LevelRenderer::follow(const LiveFrame& frame, const LiveLists& lists) {
         owned_.erase(it);
     };
     clock_was_ = clock_, clock_ = frame.clock;
-    for (auto& [id, e] : emitters_) if (particles_.at(e.renderable).laid) e.puffs.assign(puffs_.begin() + e.first, puffs_.begin() + e.first + e.count), e.were_placed = e.placed; // (as they were last seen)
-    puffs_.assign(puffs, puffs + frame.puffs), puffs_new_ = true;
+    steady_.tell(clock_);
+    told_.assign(puffs, puffs + frame.puffs);
     for (uint32_t i = 0; i < frame.removed; i++) stop(removed[i]), hazes_.erase(removed[i]), leave(removed[i]);
     for (uint32_t i = 0; i < frame.changed; i++) {
         LiveObject o = changed[i];
@@ -1306,7 +1335,6 @@ void LevelRenderer::follow(const LiveFrame& frame, const LiveLists& lists) {
     for (auto& [id, e] : emitters_) e.first = e.count = 0, e.placed = false;
     for (uint32_t i = 0; i < frame.clouds; i++) if (const auto it = emitters_.find(clouds[i].id); it != emitters_.end() && clouds[i].first + clouds[i].count <= frame.puffs) it->second.first = clouds[i].first, it->second.count = clouds[i].count;
     for (auto& [id, e] : emitters_) if (!e.count && !e.puffs.empty()) end(e), e.puffs.clear();
-    go_on();
 }
 
 constexpr float kCell = 2;
@@ -1447,6 +1475,7 @@ void LevelRenderer::make_grid(gr::Vec3 low, gr::Vec3 high) {
     plan_shadows({}, none, 0);
     Grid grid;
     fill_grid(grid);
+    find_strips(grid);
     char text[200];
     std::snprintf(text, sizeof text, "; %zu of %zu lights lit, grid %d x %d x %d, at most %zu in a cell, %zu cells cut", grid.records.size(), lit_.size(), grid_size_[0], grid_size_[1],
                   grid_size_[2], grid.fullest, grid.cut);
@@ -1456,6 +1485,11 @@ void LevelRenderer::make_grid(gr::Vec3 low, gr::Vec3 high) {
     cells_ = up.buffer(kLightsRead, grid.table.data(), Uint32(grid.table.size() * 4));
     lists_ = up.buffer(kLightsRead, grid.lists.data(), Uint32(grid.lists.size() * 16));
     if (!up.submit() || !lights_ || !cells_ || !lists_) fail("the lights' grid");
+}
+
+void LevelRenderer::find_strips(const Grid& grid) {
+    strips_.clear();
+    for (const LightRecord& l : grid.records) if (l.place[3] > 0 && l.direction[3] < 1.5f) strips_.push_back({l.place[0], l.place[1], l.place[2], l.place[3] + 0.1f}); // (a little more: a button goes in under a finger)
 }
 
 void LevelRenderer::light_around(SDL_GPUCommandBuffer* cmd, gr::Vec3 eye) {
@@ -1486,6 +1520,33 @@ void LevelRenderer::light_around(SDL_GPUCommandBuffer* cmd, gr::Vec3 eye) {
     live_stats_.light_ms = double(SDL_GetTicksNS() - began) / 1e6;
 }
 
+const LevelRenderer::Form LevelRenderer::kLean[kForms] = {
+    {Normal | Dielectric | Dirt | DirtOver | Noise | Shaded | Coated | Mirrors, true},
+    {Normal | Dielectric | Dirt | DirtOver | Noise | Shaded | Coated | Mirrors, false},
+    {Dielectric | Dirt | DirtOver | Noise | Shaded | Coated | Mirrors, false},
+};
+
+int LevelRenderer::form_of(const Surface& s, bool strips) const {
+    if (s.kind != Solid) return -1;
+    for (int k = std::min(culling.forms, kForms) - 1; k >= 0; k--) if (!(s.flags[0] & ~kLean[k].may) && (kLean[k].strips || !strips)) return k;
+    return -1;
+}
+
+// SPIR-V with its specialization constants 0, 1.. set to these (SDL has no way to give them with a pipeline).
+static std::vector<Uint32> with_constants(const unsigned char* code, size_t size, std::initializer_list<Uint32> values) {
+    std::vector<Uint32> words(size / 4);
+    std::memcpy(words.data(), code, size);
+    std::vector<std::pair<Uint32, Uint32>> of; // the constant's name in there, its value
+    size_t set = 0;
+    for (size_t i = 5; i < words.size() && words[i] >> 16; i += words[i] >> 16) {
+        const Uint32 what = words[i] & 0xFFFF;
+        if (what == 71 && words[i + 2] == 1 && words[i + 3] < values.size()) of.push_back({words[i + 1], values.begin()[words[i + 3]]}); // (OpDecorate .. SpecId)
+        else if (what == 50) for (const auto& [id, value] : of) if (words[i + 2] == id) words[i + 3] = value, set++;                      // (OpSpecConstant)
+    }
+    if (set != values.size()) fail("a shader's constants");
+    return words;
+}
+
 void LevelRenderer::make_pipelines(SDL_GPUTextureFormat color, SDL_GPUTextureFormat depth, SDL_GPUSampleCount samples, int views, [[maybe_unused]] bool foveated) {
     made_ = {color, depth, views, foveated};
     auto shader = [&](const unsigned char* code, size_t size, bool vertex, Uint32 buffers) {
@@ -1505,7 +1566,12 @@ void LevelRenderer::make_pipelines(SDL_GPUTextureFormat color, SDL_GPUTextureFor
                                                   {10, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 80},    {13, 1, SDL_GPU_VERTEXELEMENTFORMAT_INT2, 96},
                                                   {14, 0, SDL_GPU_VERTEXELEMENTFORMAT_USHORT2_NORM, 32}, {15, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 104},
                                                   {11, 2, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4, 0},     {12, 2, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, 4}};
-    for (int whole = 0; whole < 2; whole++) for (int skinned = 0; skinned < (skin_ ? 2 : 1); skinned++) for (int k = 0; k < Kinds; k++) for (int front = 0; front < 2; front++) {
+    SDL_GPUShader* lean[kForms];
+    for (int f = 0; f < kForms; f++) {
+        const auto made = views > 1 ? with_constants(shaders::level_frag_multiview_spv, sizeof shaders::level_frag_multiview_spv, {kLean[f].may, kLean[f].strips}) : with_constants(shaders::level_frag_spv, sizeof shaders::level_frag_spv, {kLean[f].may, kLean[f].strips});
+        lean[f] = shader(reinterpret_cast<const unsigned char*>(made.data()), made.size() * 4, false, 4);
+    }
+    const auto make = [&](SDL_GPUGraphicsPipeline*& to, SDL_GPUShader* of, int skinned, int k, int front) {
         SDL_GPUColorTargetDescription target{};
         target.format = color;
         if (k == Blended) {
@@ -1519,7 +1585,7 @@ void LevelRenderer::make_pipelines(SDL_GPUTextureFormat color, SDL_GPUTextureFor
         }
         SDL_GPUGraphicsPipelineCreateInfo info{};
         info.vertex_shader = skinned ? bent : vs;
-        info.fragment_shader = fs[whole][k == Cutout];
+        info.fragment_shader = of;
         info.vertex_input_state = {buffers, skinned ? 3u : 2u, attributes, skinned ? 16u : 14u};
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         info.rasterizer_state.cull_mode = front ? SDL_GPU_CULLMODE_BACK : SDL_GPU_CULLMODE_NONE;
@@ -1539,10 +1605,13 @@ void LevelRenderer::make_pipelines(SDL_GPUTextureFormat color, SDL_GPUTextureFor
 #ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_FRAGMENT_DENSITY_MAP_BOOLEAN
         if (foveated && info.props) SDL_SetBooleanProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_FRAGMENT_DENSITY_MAP_BOOLEAN, true);
 #endif
-        pipelines_[whole][skinned][k][front] = SDL_CreateGPUGraphicsPipeline(gpu_.device(), &info);
+        to = SDL_CreateGPUGraphicsPipeline(gpu_.device(), &info);
         if (info.props) SDL_DestroyProperties(info.props);
-        if (!pipelines_[whole][skinned][k][front]) fail("a pipeline");
-    }
+        if (!to) fail("a pipeline");
+    };
+    for (int whole = 0; whole < 2; whole++) for (int skinned = 0; skinned < (skin_ ? 2 : 1); skinned++) for (int k = 0; k < Kinds; k++) for (int front = 0; front < 2; front++) make(pipelines_[whole][skinned][k][front], fs[whole][k == Cutout], skinned, k, front);
+    for (int f = 0; f < kForms; f++) for (int front = 0; front < 2; front++) make(lean_[f][front], lean[f], 0, Solid, front);
+    for (SDL_GPUShader* s : lean) SDL_ReleaseGPUShader(gpu_.device(), s);
     { // what the lenses do not show: a depth nearer than all, and no colour
         SDL_GPUShader* const around = views > 1 ? gpu_.create_shader({shaders::lenses_vert_multiview_spv, sizeof shaders::lenses_vert_multiview_spv, "", "", "", ""}, true, 0, 1)
                                                 : gpu_.create_shader({shaders::lenses_vert_spv, sizeof shaders::lenses_vert_spv, "", "", "", ""}, true, 0, 1);
@@ -1635,6 +1704,7 @@ void LevelRenderer::draw_movers(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pa
 
 void LevelRenderer::set_samples(SDL_GPUSampleCount samples) {
     SDL_WaitForGPUIdle(gpu_.device());
+    for (auto& form : lean_) for (auto*& p : form) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
     for (auto& form : pipelines_) for (auto& skinned : form) for (auto& kind : skinned) for (auto*& p : kind) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
     for (auto*& p : particle_pipelines_[0]) if (p) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
     SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), hide_pipeline_), hide_pipeline_ = nullptr;
@@ -1643,11 +1713,13 @@ void LevelRenderer::set_samples(SDL_GPUSampleCount samples) {
 
 LevelRenderer::~LevelRenderer() {
     SDL_GPUDevice* d = gpu_.device();
+    for (auto& form : lean_) for (auto* p : form) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (auto& form : pipelines_) for (auto& skinned : form) for (auto& kind : skinned) for (auto* p : kind) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (auto* p : mover_pipelines_) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     if (hide_pipeline_) SDL_ReleaseGPUGraphicsPipeline(d, hide_pipeline_);
     for (auto& kind : particle_pipelines_) for (auto* p : kind) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (auto* p : visor_pipelines_) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
+    for (auto* p : landing_pipelines_) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (const Visor& v : visors_) SDL_ReleaseGPUBuffer(d, v.corners), SDL_ReleaseGPUBuffer(d, v.indices);
     if (puff_buffer_) SDL_ReleaseGPUBuffer(d, puff_buffer_);
     if (puff_staging_) SDL_ReleaseGPUTransferBuffer(d, puff_staging_);
@@ -1695,7 +1767,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
             const bool great = l.end > 3; // (of all it has in a hand the one that lights the room)
             if (great && with->held && (with->shows == Move::Begins || (with->shows == Move::All && l.color[0] > 1.5f))) great_ = with->shows, great_at_ = {l.position[0], l.position[1], l.position[2]};
             if (with->shows == Move::Begins) {
-                const float by = great ? 1 + 0.12f * float(std::sin(clock_ * 23) * std::sin(clock_ * 9.1)) : 0;
+                const float by = great ? 1 + 0.12f * float(std::sin(shown_clock() * 23) * std::sin(shown_clock() * 9.1)) : 0;
                 l.color[0] = burns_.x * by, l.color[1] = burns_.y * by, l.color[2] = burns_.z * by, l.visibility = 1;
             } else if (with->shows == Move::Goes) { if (l.end > 0.5f) l.visibility = 0; }
             else if (with->held && great && l.color[0] > 1.5f) burns_ = burns_ + (gr::Vec3{l.color[0], l.color[1], l.color[2]} * l.visibility - burns_) * 0.03f;
@@ -1731,6 +1803,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
         }
         plan_shadows(eye, planes, views.count);
         light_around(cmd, eye);
+        find_strips(now_);
     }
     away_.resize(groups_.size());
     for (size_t i = 0; i < groups_.size(); i++) away_[i] = culling.lods ? gr::length(groups_[i] - eye) * culling.lod_scale : 0;
@@ -1773,6 +1846,10 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
         const auto film = films_.find(screen_film(s));
         if (film != films_.end()) fresh[s.part] = SDL_GetTicksNS() - film->second.changed < 120'000'000 ? 1.0f : 0.3f;
     }
+    auto by_strips = [&](const Part& p) {
+        for (const auto& s : strips_) if (const gr::Vec3 d = p.center - gr::Vec3{s[0], s[1], s[2]}; gr::dot(d, d) < (s[3] + p.radius) * (s[3] + p.radius)) return true;
+        return false;
+    };
     Uint32 at = 0;
     // Its instance written, and how it moved, when it is in view.
     auto put_out = [&](size_t i, bool blended, float& nearest) {
@@ -1805,17 +1882,20 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
         const Uint32 first = at;
         const bool blended = surfaces_[size_t(b.surface)].kind == Blended;
         float nearest = 1e9f;
+        bool strips = false;
         for (size_t i = b.first; i < b.first + b.count; i++) {
             // What is seen through is drawn one by one, so that its order never hangs on what else is in view.
-            if (parts_[i].other < 0 && put_out(i, blended, nearest) && blended) drawn_.push_back({b.geometry, b.surface, at - 1, 1, gr::length(parts_[i].center - eye)});
+            if (parts_[i].other >= 0 || !put_out(i, blended, nearest)) continue;
+            if (!blended) strips = strips || by_strips(parts_[i]);
+            else drawn_.push_back({b.geometry, b.surface, at - 1, 1, gr::length(parts_[i].center - eye)});
         }
-        if (at > first && !blended) drawn_.push_back({b.geometry, b.surface, first, at - first, nearest});
+        if (at > first && !blended) drawn_.push_back({b.geometry, b.surface, first, at - first, nearest, false, strips});
     }
     for (const int i : others_) {
         const Part& p = parts_[size_t(i)];
         const bool blended = surfaces_[size_t(p.other)].kind == Blended;
         float nearest = 1e9f;
-        if (put_out(size_t(i), blended, nearest)) drawn_.push_back({p.geometry, p.other, at - 1, 1, blended ? gr::length(p.center - eye) : nearest});
+        if (put_out(size_t(i), blended, nearest)) drawn_.push_back({p.geometry, p.other, at - 1, 1, blended ? gr::length(p.center - eye) : nearest, false, by_strips(p)});
     }
     std::map<int, std::array<float, 12>> went;
     for (const Elsewhere& e : elsewhere) if (e.place >= 0 && e.opacity > 0) {
@@ -1825,7 +1905,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
             Part p = parts_[size_t(k)];
             if (p.group >= 0 && p.from > 0) continue; // (its nearest shape)
             std::copy_n(e.rows, 12, p.instance.rows);
-            p.instance.room = room_of(p.instance.room) + (e.cued ? 4 * kGlows : e.glows ? (e.keeps ? 5 : 2) * kGlows : 0);
+            p.instance.room = room_of(p.instance.room) + (e.cued ? 4 * kGlows : e.glows ? (e.keeps ? 5 : 2) * kGlows : e.calls ? 6 * kGlows : 0);
             put(p);
             if (!in_view(p.center, p.half, p.radius)) continue;
             int as = p.other >= 0 ? p.other : batch_surface_[size_t(k)];
@@ -1844,7 +1924,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
             if (!effects.probes && out[at].lightmap[0] == 0) out[at].lightmap[2] = -1;
             if (was != elsewhere_before_.end() && (blended || was->second != went[e.place])) // (what is seen through, standing still too: as the head turns, the frame has only the depth of what is behind it)
                 if (Mover* m = mover(p.geometry, false)) std::copy_n(e.rows, 12, m->now), std::copy_n(was->second.data(), 12, m->was), m->through = blended;
-            drawn_.push_back({p.geometry, as, at++, 1, gr::length(p.center - eye)});
+            drawn_.push_back({p.geometry, as, at++, 1, gr::length(p.center - eye), false, by_strips(p)});
         }
     }
     elsewhere_before_ = std::move(went);
@@ -1971,7 +2051,7 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     frame.look[0] = look.exposure; frame.look[1] = look.ambient; frame.look[2] = look.srgb_target; frame.look[3] = look.albedo;
     frame.round[0] = bounce_ ? look.bounce * BounceLight::kOnSurfaces : 0; frame.round[1] = look.bounce_ambient; frame.round[2] = shadows.filter ? 1.0f : 0.0f; frame.round[3] = look.glow;
     for (const Button& b : buttons_) frame.button[0] = std::max(frame.button[0], b.glow);
-    std::copy_n(cue_at, 4, frame.cue), frame.button[1] = look.cue;
+    std::copy_n(cue_at, 4, frame.cue), frame.button[1] = look.cue, frame.button[2] = look.calls;
     const gr::Mat4 matrices[2] = {views.view_proj[0], views.view_proj[views.count > 1 ? 1 : 0]};
     SDL_PushGPUVertexUniformData(cmd, 0, matrices, sizeof matrices);
     SDL_PushGPUFragmentUniformData(cmd, 0, &frame, sizeof frame);
@@ -1979,10 +2059,11 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     for (const Drawn& d : drawn_) {
         const Surface& s = surfaces_[size_t(d.surface)];
         const int front = culling.faces && !s.two_sided;
-        const int whole = (s.flags[0] & (Glass | Eye)) != 0, wanted = ((whole * 2 + d.skinned) * Kinds + s.kind) * 2 + front;
+        const int whole = (s.flags[0] & (Glass | Eye)) != 0, form = d.skinned || whole ? -1 : form_of(s, d.strips), wanted = form >= 0 ? 100 + form * 2 + front : ((whole * 2 + d.skinned) * Kinds + s.kind) * 2 + front;
         if (wanted != bound) {
             bound = wanted;
-            SDL_BindGPUGraphicsPipeline(pass, pipelines_[whole][d.skinned][s.kind][front]);
+            stats.changes++;
+            SDL_BindGPUGraphicsPipeline(pass, form >= 0 ? lean_[form][front] : pipelines_[whole][d.skinned][s.kind][front]);
             const SDL_GPUBufferBinding vb[3] = {{vertices_, 0}, {instances_, 0}, {skin_, 0}}, ib{indices_, 0};
             SDL_BindGPUVertexBuffers(pass, 0, vb, d.skinned ? 3 : 2);
             if (d.skinned) SDL_BindGPUVertexStorageBuffers(pass, 0, &bones_, 1);
@@ -2012,6 +2093,7 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
         stats.batches++;
         stats.instances += d.count;
         stats.triangles += size_t(g.index_count) / 3 * d.count;
+        stats.lean += form >= 0;
     }
     if (!look.depth_in_alpha && !look.albedo && !shown_particles_.empty()) draw_particles(cmd, pass, views, 0, &stats); // (else: draw_over)
     return stats;

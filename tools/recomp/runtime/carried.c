@@ -17,6 +17,21 @@ static void (*floats)(float, float);
 void carried_begin(uint64_t (*how)(uint64_t, const uint64_t[8]), void (*with)(float, float)) { call = how, floats = with; }
 static uint64_t run(uint64_t to, uint64_t a, uint64_t b, uint64_t c, uint64_t d) { return call(to, (const uint64_t[8]){a, b, c, d}); }
 
+enum { LAYERS = 0x4088C90, LAYER = 0xCAA230, WHEEL_NAME = 0x240733D, HUD_NAME = 0x23EAA08, HINT_NAME = 0x2407189, FILM_DOES = 0xD057B0 };
+// How the thing in her hand is used ("press X to activate", "hold LT to aim"...) is told by the game's film as this changes: +0x474 what is to be told (1 to 3; 4: nothing), +0x478 what
+// is. For a flare in the player's own hand none of it is true: it is put away as it comes, in the film's own way; for the next thing it is told anew.
+static void hints(int away) {
+    static uint32_t seen;
+    static int were;
+    const uint64_t layers = AT(uint64_t, LAYERS), hud = layers ? run(LAYER, layers, HUD_NAME, 0, 0) : 0;
+    if (!hud || !AT(uint64_t, hud + 0xA0)) { seen = 0, were = 0; return; }
+    const uint32_t told = AT(uint32_t, hud + 0x478);
+    if (away && told >= 1 && told <= 3 && (told != seen || !were)) run(FILM_DOES, hud, HINT_NAME, 0, 0);
+    if (!away && were && told >= 1 && told <= 3) AT(uint32_t, hud + 0x478) = 0;
+    seen = told, were = away;
+}
+static int nothing; // LiveHead::wheel, the last heard of
+static void wheel_light(void);
 static uint32_t done, waited; // LiveAsk::number of the last that was; frames that the one after it has been tried for
 static uint64_t inventory(void) { const uint64_t game = AT(uint64_t, GAME); return game ? AT(uint64_t, game + 0x88) : 0; }
 static uint64_t flare(void) {
@@ -102,6 +117,9 @@ void carried_step(const LiveHead* head) {
     const LiveAsk* const ask = &head->ask;
     const uint64_t all = inventory(), item = call && all ? flare() : 0;
     static double before;
+    nothing = head->on && head->wheel;
+    if (item) hints(head->on && head->flares && held(all, item));
+    if (call) wheel_light();
     const double now = own_clock(), dt = now - before;
     before = now;
     if (!own_paused() && dt < 0.5) for (int i = 0; i < KNOWN; i++) thrown[i].left -= (float)dt;
@@ -140,3 +158,63 @@ void carried_step(const LiveHead* head) {
     }
     if (is || ++waited > 90) done = ask->number, waited = 0;
 }
+
+// The wheel. It is the game's own, opened and turned by the pad that the viewer makes of a hand (src/viewer/wheel.h), and seen before that hand. As it closes,
+// its film says "equip" and a name, also where the hand points at nothing in it: then it says nothing.
+static uint64_t (*first)(void);
+static uint64_t silenced, word; // where the film's word is, and what it was
+void wheel_begin(uint64_t (*how)(void)) { first = how; }
+uint32_t wheel_now(void) {
+    const uint64_t layers = AT(uint64_t, LAYERS);
+    const uint64_t wheel = layers && call ? run(LAYER, layers, WHEEL_NAME, 0, 0) : 0;
+    if (!wheel || !AT(uint8_t, wheel + 0x18)) return 0;
+    uint32_t is = 2166136261u; // (the name of what it is at)
+    const uint64_t text = AT(uint64_t, wheel + 0x1A0);
+    for (const char* c = text && AT(const char*, text) ? AT(const char*, text) : ""; *c; c++) is = (is ^ (uint8_t)*c) * 16777619u;
+    return is << 1 | 1;
+}
+// Its film (AS3) lights what the stick was last at, and knows no other state: it is lit as the wheel opens, and stays so with the stick let go of. Each thing in it can be lit and put
+// out from outside, though, as the film does it itself, so it is put out while the hand points at nothing, and lit again as it points at that one again. Called as 0xD057B0 calls: the
+// film's lock, its thread, and then what a value of the film's (`Value`, 0x18 bytes: what works it, its kind, itself) can do: 0x18 is let go of, 0x28 has a member, 0x38 is called.
+enum { LOCK = 0x9238E0, UNLOCK = 0x9239D0, THREAD = 0x15E3050, HEAP_HERE = 0x15E7DB0 };
+typedef struct { uint64_t by; uint32_t kind, pad; uint64_t is, more[4]; } Value;
+static int object(const Value* v) { return v->by && (v->kind & 0x8F) >= 8; }
+static void let_go(Value* v) { if (v->by && (v->kind & 0x40)) run(AT(uint64_t, AT(uint64_t, v->by) + 0x18), v->by, P(v), v->is, 0); memset(v, 0, sizeof *v); }
+static void does(const Value* v, const char* what, Value* gives) {
+    call(AT(uint64_t, AT(uint64_t, v->by) + 0x38), (const uint64_t[8]){v->by, v->is, P(gives), P(what), 0, 0, (v->kind & 0x8F) == 10});
+}
+static void wheel_light(void) {
+    static Value out; // the one that was put out
+    static int pointed; // frames that the hand has been pointing at something again
+    const uint64_t layers = AT(uint64_t, LAYERS), wheel = layers ? run(LAYER, layers, WHEEL_NAME, 0, 0) : 0;
+    const int up = wheel && AT(uint8_t, wheel + 0x18) && AT(uint64_t, wheel + 0xA0) && AT(uint64_t, wheel + 0x10);
+    if (!up) pointed = 0;
+    if (!wheel || !AT(uint64_t, wheel + 0x10) || (!up && !out.by)) return;
+    const uint64_t film = AT(uint64_t, wheel + 0x10);
+    run(LOCK, layers + 8, 0, 0, 0);
+    run(AT(uint64_t, AT(uint64_t, film) + 0xE0), film, (uint32_t)run(THREAD, 0, 0, 0, 0), 0, 0);
+    run(HEAP_HERE, run(AT(uint64_t, AT(uint64_t, film) + 0x188), film, 0, 0, 0), 0, 0, 0);
+    Value menu = {0}, at = {0};
+    const Value* const root = up ? (const Value*)(uintptr_t)AT(uint64_t, wheel + 0xA0) : NULL;
+    if (root && object(root)) call(AT(uint64_t, AT(uint64_t, root->by) + 0x28), (const uint64_t[8]){root->by, root->is, P("radial_menu_mc"), P(&menu), (root->kind & 0x8F) == 10});
+    if (object(&menu)) does(&menu, "get_last_highlighted_radial_element", &at);
+    if (object(&at)) {
+        if (out.by && out.is != at.is) does(&out, "idle", NULL), let_go(&out); // (the film goes on to another, and puts that one out once more, as if it had been lit)
+        pointed = nothing ? 0 : pointed + 1;
+        if (nothing && !out.by) does(&at, "idle", NULL), out = at, memset(&at, 0, sizeof at);
+        else if (out.by && pointed > 2) does(&out, "hover", NULL), let_go(&out); // (by now the film has heard of the stick)
+    }
+    let_go(&at), let_go(&menu);
+    if (!up) let_go(&out);
+    run(UNLOCK, layers + 8, 0, 0, 0);
+}
+void wheel_says(void) {
+    const uint64_t call_of = first ? first() : 0, with = call_of ? AT(uint64_t, call_of + 0x10) : 0;
+    static const char* const none = "";
+    silenced = 0;
+    if (!nothing || !with || !(word = AT(uint64_t, with + 0x10))) return;
+    const int kept = AT(uint8_t, with + 8) & 0x40; // (a word of the film's own is told by where it is kept)
+    const char* const is = kept ? AT(const char*, word) : (const char*)(uintptr_t)word;
+    if (is && !strcmp(is, "equip")) silenced = with + 0x10, AT(uint64_t, silenced) = kept ? P(&none) : P(none);
+}
+void wheel_said(void) { if (silenced) AT(uint64_t, silenced) = word, silenced = 0; }

@@ -1,8 +1,10 @@
 // The steps the game's main thread takes each frame (docs/SCENE.md): how long each is, and which are left out.
 //   ISO_STEPS=1            says every five seconds what each took
+//   ISO_FAR=<metres>      people farther from her than that take turns at the costly half of their animation (40; 0: nobody does)
 //   ISO_LEAVE_OUT="name …"  leaves out others than the usual (a name of the table; "none": none)
 #include "steps.h"
 #include "quest.h"
+#include "own_view.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,6 +58,38 @@ static void no_solids(void) {
 // near, each into the same few buffers, and waits in the middle of a frame until the last piece was taken out of them. Only that is done.
 static void no_bounce(void) { guest(0x1241720, guest(0x1233E60, 0, 0, 0) + 0x1A80, 0, 0); }
 
+// The game finishes everybody's pose each frame (what goes over the first animation, then feet, hands and cloth), wherever in the level they are: in the
+// second one five people, 90 to 180 m off, and her. Of those that are far one has their turn each frame. Their first animation and all they do goes on as ever.
+// A step takes those that are in state 3; the others are in another for as long as it goes.
+enum { PEOPLE = 0x4024F60, IS_THERE = 3, NOT_NOW = 0x7003, MOST = 18 };
+static float far_off = 40;
+static uint32_t* put_aside[MOST];
+static int aside, turn, on_turn, were_far;
+static void some_wait(int first) {
+    const uint64_t her = own_player(), all = *(const uint64_t*)PEOPLE, list = all ? *(const uint64_t*)(all + 0x10) : 0;
+    aside = 0;
+    if (!her || !list) return;
+    const float* const at = (const float*)(her + 0x70);
+    const uint32_t count = *(const uint32_t*)(list + 0x5560);
+    if (first) turn++, on_turn = were_far ? turn % were_far : 0;
+    int is_far = 0;
+    for (uint32_t i = 0; i < count && i < 64; i++) {
+        const uint32_t which = *(const uint32_t*)(list + 0x5564 + 8ul * i + 4);
+        uint32_t* const state = (uint32_t*)(list + 0x460 + 0x240ul * which);
+        if (*state != IS_THERE) continue;
+        const uint64_t handle = *(const uint64_t*)((uint64_t)state + 0x190), who = handle ? *(const uint64_t*)handle : 0;
+        if (!who || who == her) continue;
+        const float* const is = (const float*)(who + 0x70);
+        const float x = is[0] - at[0], y = is[1] - at[1], z = is[2] - at[2];
+        if (x * x + y * y + z * z < far_off * far_off) continue;
+        if (is_far++ != on_turn && aside < MOST) put_aside[aside++] = state, *state = NOT_NOW;
+    }
+    were_far = is_far;
+}
+static void secondary_begins(void) { some_wait(1); }
+static void ik_begins(void) { some_wait(0); }
+static void all_again(void) { while (aside) if (*put_aside[--aside] == NOT_NOW) *put_aside[aside] = IS_THERE; }
+
 static double wall(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 static double began, spent[STEPS], said;
 static int times[STEPS];
@@ -90,6 +124,8 @@ static int named(const char* list, const char* name) {
 int steps_begin(int (*around)(uint64_t, void (*)(void), void (*)(void)), int (*instead)(uint64_t, void (*)(void)), uint64_t (*call)(uint64_t, uint64_t, uint64_t, uint64_t)) {
     const char* const list = getenv("ISO_LEAVE_OUT") ? getenv("ISO_LEAVE_OUT") : usual;
     guest = call;
+    if (getenv("ISO_FAR")) far_off = (float)atof(getenv("ISO_FAR"));
+    if (far_off > 0 && (!around(0xc358e0, secondary_begins, all_again) || !around(0xc35930, ik_begins, all_again))) dprintf(2, "steps: everybody is animated in full\n");
     for (int i = 0; i < STEPS; i++) {
         void (*const all)(void) = !strcmp(steps[i].name, "render_solids_main_pov") ? no_solids : !strcmp(steps[i].name, "radiosity_prepare_common") ? no_bounce : NULL;
         if (named(list, steps[i].name) && !instead(steps[i].at, all)) return dprintf(2, "steps: no %s\n", steps[i].name), 0;

@@ -61,15 +61,19 @@ public:
         grip_[h] = best, in_[h] = from_[h] = to_[h] = best ? best->in : in, pull_[h] = {};
         all[size_t(i)].now = hand.at * in_[h];
     }
-    // One goes on as another, of the same shape: where that is and as fast, or in the same hand; `from` is the level's again.
+    // One goes on as another, of the same shape: where that is and as fast, or in the same hand; `from` is the level's again. `now`: as that one's own axes have it, which may be others.
     void goes_on(int from, int as, const Stand& now) {
         Thing &a = all[size_t(from)], &b = all[size_t(as)];
         const int h = a.hand;
         b.now = now, b.speed = a.speed, b.spin = a.spin, b.out = b.shown = true, b.awake = h < 0, b.kept = false, b.hand = h;
-        for (int k = 0; k < 2; k++) if (!b.grips[k]) b.grips[k] = a.grips[k];
-        const Grip* const grip = h < 0 ? nullptr : grip_[h];
+        const Stand turned = a.now.inverse() * now;
+        const bool same = Grips::angle(turned, Stand{}) < 0.1f && !turned.mirrored();
+        for (int k = 0; k < 2; k++) if (!b.grips[k] && same) b.grips[k] = a.grips[k];
+        const Grip* const grip = h < 0 || !same ? nullptr : grip_[h];
         forget(from);
-        if (h >= 0) held_[h] = as, grip_[h] = grip;
+        if (h < 0) return;
+        held_[h] = as, grip_[h] = grip;
+        if (!same) in_[h] = in_[h] * turned, flies_[h] = 0, pull_[h] = {}, count_[h] = 0;
     }
     // No longer ours: it is where the level has it.
     void forget(int i) {
@@ -187,6 +191,7 @@ private:
     bool carry(Thing& t, int h, const Hand& hand, float dt) {
         const float share = 1 - std::exp(-dt / 0.035f);
         bool there = false;
+        if (!grip_[h] && flies_[h] <= 0 && t.grips[h] && t.grips[h]->size() == 1 && t.grips[h]->front().only) grip_[h] = &t.grips[h]->front(); // (worked out since it was taken)
         if (flies_[h] > 0) {
             const float x = std::min((flown_[h] += dt) / flies_[h], 1.0f);
             in_[h] = from_[h].toward(to_[h], x * x * (3 - 2 * x));

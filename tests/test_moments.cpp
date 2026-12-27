@@ -4,6 +4,7 @@
 #include "render/hand_rig.h"
 #include "viewer/grips.h"
 #include "viewer/blink.h"
+#include "viewer/fall.h"
 #include "viewer/card.h"
 #include "viewer/glow.h"
 #include "viewer/moments.h"
@@ -39,6 +40,35 @@ TEST(blink_keeps_the_first_look_then_shuts_and_opens_as_she_stands) {
     CHECK(b.light() < 0.1f && b.clock() == 1);
     for (int i = 0; i < 20; i++) b.frame(kFrame, true);
     CHECK(b.state() == Blink::Open && b.light() == 1);
+}
+
+TEST(a_fall_is_two_straight_lines_each_at_one_speed) {
+    const float dt = 1 / 72.0f, from[3] = {-111.5f, 17.0f, -34.4f};
+    float was[3], now[3], fast = 0, slides = 0, most = 0;
+    Fall::eyes(0, from, was);
+    for (int k = 0; k < 3; k++) CHECK(std::abs(was[k] - from[k]) < 1e-4f); // (from where they were)
+    const float touches = Fall::lands(from[1] - Fall::kLands[1]);
+    CHECK(touches > 1.3f && touches < 1.6f); // (just before the loudest crash of the game's recording)
+    for (float t = dt; t < Fall::kDone; t += dt) {
+        Fall::eyes(t, from, now);
+        const float down = (was[1] - now[1]) / dt, goes = std::hypot(now[0] - was[0], now[2] - was[2]) / dt, all = std::hypot(down, goes);
+        CHECK(down >= -0.001f); // (never up again)
+        if (t > Fall::kStep + dt && t < Fall::kSlides) CHECK(goes < 0.001f); // straight down
+        if (t < touches) {
+            CHECK(down >= fast - 0.02f && down < Fall::kSpeed + 0.02f);
+            fast = down;
+        } else most = std::max(most, std::abs(all - slides) / dt); // (and no knock as she lands, slides or stops)
+        slides = all;
+        if (t > Fall::kSlides + dt) { // along the line from the one place to the other
+            const float share = (now[0] - Fall::kLands[0]) / (Fall::kLies[0] - Fall::kLands[0]);
+            for (const int k : {1, 2}) CHECK(std::abs(now[k] - Fall::kLands[k] - share * (Fall::kLies[k] - Fall::kLands[k])) < 0.002f);
+            CHECK(all < 2.6f);
+        }
+        if (t > Fall::kRests + dt) CHECK(all < 0.001f);
+        std::copy_n(now, 3, was);
+    }
+    CHECK(most < 13);
+    for (int k = 0; k < 3; k++) CHECK(std::abs(now[k] - Fall::kLies[k]) < 1e-3f);
 }
 
 TEST(blink_never_stays_shut) {

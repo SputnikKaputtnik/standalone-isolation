@@ -1,6 +1,7 @@
 // The player's eyes, turning and walking in the headset (viewer/first_person.h).
 #include "test_framework.h"
 
+#include "viewer/fall.h"
 #include "viewer/first_person.h"
 
 using namespace iso;
@@ -434,4 +435,36 @@ TEST(first_person_before_a_screen_is_not_pushed) {
     for (int i = 0; i < 140; i++) { p.wish(0, -1.8f), frame(), p.eyes(head, e); CHECK(about(before - e[2], 1.8f * kFrame, 3e-3f)); before = e[2]; }
     for (int i = 0; i < 60; i++) p.wish(0, 0), frame();
     CHECK(std::hypot(e[0] - g.feet[0], e[2] - g.feet[2]) < FirstPerson::kLean + 0.03f);
+}
+
+TEST(her_eyes_are_led_and_she_gets_up_under_them) {
+    FirstPerson p;
+    FirstPerson::Head head{0.2f, 1.6f, -0.1f, 0.4f}; // (leaning)
+    p.begin(0.7f, head);
+    const float body[3] = {-111.5f, 15.4f, -34.2f}, below[3] = {-105.86f, 8.48f, -30.61f};
+    double went[2] = {};
+    p.scene(body, FirstPerson::kStanding, went);
+    const float dt = 1 / 72.0f;
+    Comfort comfort;
+    for (int i = 0; i < 20; i++) p.wish(1.2f, 0.9f), p.frame(0, comfort, head, dt); // (walking, and the game a little behind)
+    float from[3], was[3], now[3], to[3];
+    p.frame(0, comfort, head, dt, false), p.eyes(head, was), p.middle(head, from);
+    CHECK(from[0] == was[0] && from[2] == was[2]);
+    for (float t = 0; t < Fall::kDone; t += dt) {
+        const float thrown[3] = {-110 + t, 14 - t, -33}; // (as the game has her meanwhile)
+        if (int(t * 72) % 2) p.scene(thrown, 0.4f, went);
+        Fall::eyes(t, from, to), p.wish(0, 0), p.led(to, head), p.frame(0, comfort, head, dt, false), p.eyes(head, now);
+        CHECK(std::hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2]) < 0.09f); // (no jump)
+        std::copy_n(now, 3, was);
+    }
+    CHECK(std::hypot(now[0] - Fall::kLies[0], now[1] - Fall::kLies[1], now[2] - Fall::kLies[2]) < 0.01f);
+    float up = 0;
+    for (float t = 0; t < 1.2f; t += dt) {
+        for (int k = 0; k < 2; k++) went[k] = p.went()[k]; // (she is where they are)
+        p.scene(below, FirstPerson::kStanding, went), p.gets_up(), p.frame(0, comfort, head, dt), p.eyes(head, now);
+        CHECK(now[1] > was[1] - 0.001f && now[1] - was[1] < 3.4f * dt); // up, softly
+        CHECK(std::hypot(now[0] - was[0], now[2] - was[2]) < 0.003f);
+        up += now[1] - was[1], std::copy_n(now, 3, was);
+    }
+    CHECK(std::abs(now[1] - below[1] - FirstPerson::kStanding) < 0.02f && up > 0.9f);
 }

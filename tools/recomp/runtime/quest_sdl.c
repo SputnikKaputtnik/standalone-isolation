@@ -680,6 +680,9 @@ static void report(int frames, double seconds) {
 }
 static _Atomic double pace = -1; // seconds between two of the game's frames at the least; below 0: as ISO_FPS says
 __attribute__((visibility("default"))) void player_pace(double frames) { pace = frames > 0 ? 1 / frames : 0; }
+// The headset says when a frame begins (own_view.c's own_wait): the next one swapped is held to nothing. Held to 25 ms, a game that was late by one could make up less than 3 ms a frame.
+static _Atomic int led;
+__attribute__((visibility("default"))) void player_led(void) { led = getenv("ISO_HELD") == NULL; }
 void SDL_GL_SwapWindow(void* w) {
     (void)w;
     trace_frame();
@@ -687,7 +690,8 @@ void SDL_GL_SwapWindow(void* w) {
     static int frames;
     if (pace < 0) { const char* const is = getenv("ISO_FPS"); player_pace(is ? atof(is) : 0); }
     const double least = pace;
-    if (least > 0) wait_for(last + least - now());
+    if (!led && least > 0) wait_for(last + least - now());
+    led = 0;
     last = now();
     if (began == 0) began = last;
     frames++;

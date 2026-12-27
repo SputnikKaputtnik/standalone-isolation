@@ -18,6 +18,7 @@ together later.
 | Walking | Everywhere | It went where the head looks | The debug panel's Moving tab: towards the head, the off hand or the primary one. A stick pushed within 15 degrees of straight goes straight (a bow-tie dead zone; the same tab) |
 | Into the second level | The end of the first | It froze as it loaded | Built: the game's bounce light waited for a buffer that a step we leave out empties (QUEST.md) |
 | Waking on the floor | The second level's start | The game holds her head: lying in smoke, two heavy blinks, then she gets up | Built: lying is kept still as first seen, the head free, the game's own blinks in it; as she stirs the eyes shut, the game goes 8 times as fast, and they open once she stands (about 1.6 s) |
+| The plank that gives way | The second level, soon after the first vent | 18 seconds with her head thrown about: she catches a pipe and hangs, falls 4 m onto a ledge, rolls off it and down, lies, gets up | Built (`viewer/fall.h`): she falls, lands and slides, with no blink. Below, "A fall". To be felt in the headset |
 | The spacesuit's helmet | The second level | Fixed to the game's camera | Built: below, "The helmet" |
 | Terminals with text | Every level | An animation takes her to the screen and a camera holds her there; the pad steps through the folders, B leaves | Built: no animation, her own eyes, and she can walk. Touch the screen or press A to start it; one that is off (1.6 m off at most) already has the green ray and the cross on it, and no orange: pointing at it is the same before and after. The first finger points at whatever hand is at the screen; beyond 12 cm a faint green ray and a cursor of blocks on the film show where, and both go as the hand comes near. A (X for the left hand) or a tap clicks; what the ray is at shines or has a frame; a finger lights nothing but the key it presses. The right stick scrolls a page the hand is at, or it is dragged. 2.1 m away it goes out by itself. From 80 cm before the screen the eyes come down level with it, as in a crouch, and go up again 90 cm away; and where the game's walls stop her, within 1.5 m of it, the stick takes the eyes on, to 38 cm from it (`FirstPerson::screen`). The game's bar of buttons is hidden; its "Access terminal" stays, at the hand (`viewer/screen.h`, `terminal.c`) |
 
@@ -53,6 +54,24 @@ and what else is told with a blink keep their own ways in and out: the game's fa
 
 After a load nothing is seen until she stands where she will. A save's first frame has her eyes 8 m under her feet, and the next ones have her
 drop 0.36 m to the floor. Once she has been still for a quarter of a second (or after two) it opens, in 0.7 s.
+
+## A fall
+
+The plank over the hole in the floor, at (-111.5, 15.4, -34.2). `viewer/fall.h`: the eyes stay open, level and the player's own, the hands stay theirs, and she only ever goes along two straight lines, each at one speed, as it is the change of speed that is felt.
+
+| Seconds after the plank | |
+|---|---|
+| 0 - 0.4 | She sees it go. Her last step goes on, slower and slower over half a second, until the head is over where the way down is clear |
+| 0.4 - 1.5 | Straight down, at 5 m/s within a quarter of a second |
+| 1.5 - 1.9 | She lands on the ledge, and her knees take it: 1.13 m |
+| 2.4 - 5.7 | She slides, 6.6 m at 2.4 m/s, down the sloping floor under the slab to where the game will have her stand |
+| 5.7 - 8.4 | She lies there, the eyes 0.55 m over the floor |
+| 8.4 | She gets up, as out of a crouch |
+
+The line of the slide was found in the level's own triangles (`--orders "solid X Y Z RADIUS FILE"` writes them): nothing is nearer to it than 46 cm. The game goes on with its own scene meanwhile, 18.5 seconds of it, 3.5 times as fast from the slide on, so that
+she is on her feet there after 7.4; its camera and her body are not seen. If it is late she lies there for longer. The scene's sound is one recording of 20 seconds, and the times above go by its crashes: the loudest, 1.6 s in, as she lands; those from 2.8 to 3.6 on the
+way; the one at 5.7 as she comes to rest. Half a second later it fades, as it would go on for 13 more over the game (`Fall::kEnds`), and she gasps. What she held the game takes from her, as ever: a lit flare is lost.
+With "Told with a blink" off in the debug panel it is the game's own.
 
 ## The helmet
 
@@ -112,6 +131,10 @@ The game shows a flare at a hand of its own, lights it with X and drops it where
   in her hand for the game, too, and burns for what was left of its two minutes. The game strikes it anew then, dim for three seconds; what is seen meanwhile is the fire it had (`was_fire_`). Only one can burn in her hands at a time; the other hand may have an unlit one.
 - As it is lit its cap flies off the burning end and lies about, a loose thing as others are (the last three stay). In the game her other hand takes it off, in an animation that is not seen here.
 - Let go of unlit, it is a thing like any other, thrown or dropped. The game no longer counts it. Only at her chest does it go back into her pockets.
+- Whichever way it is taken it turns, the shortest way, into the one grip that was set by hand for it (`Grip::only`), also if that is worked out only once it is held.
+- The other hand can take it out of the first, lit or not. Tossed up and caught it is taken again like any that burns, whether the game has its own in the world by then or not.
+- An unlit flare glows violet as a hand points at it, a burning one blue: that one cannot be put away. As one goes to her chest the game's `UI_Collect` is heard, which it plays for its own.
+- What goes into her pockets (violet) pulses slowly and dimly where it lies, from 7 m on, brighter from 4 (`viewer/glow.h`, `Call`): "Their pulse" in the debug menu.
 - One of those picked up again is hers once it is lit, or brought to her chest. A save loaded takes away those that lie about.
 - X does nothing in the game while it has a flare in her hand: it would light it or have it aimed and put down by the game's own arms, behind the hand's back.
 - One picked up from the world is lit by the same trigger: it becomes hers, is put into her hand by the game, and takes the place of the one that was picked up.
@@ -121,7 +144,27 @@ entry serves both hands, bare and gloved. Measured with the bare hand's skin, no
 things are held as worked out ("How a thing sits in the hand").
 
 The debug menu's "Moving" page has "Flares": off, and all is the game's again; and a button that puts one more into her hand. `--orders`: "give flare", "flare" (lit and thrown), "flare unlit" (thrown as it is), "flare back"
-(brought to her chest), "flare take" (the nearest that lies about is picked up first), "flare 20" (held for so long; goes with the others), "flare tilt" and "flare over" (turned on its side, or upside down, once it burns), and "shot NAME" for a picture of both eyes as it goes on.
+
+A flare that is held unlit has "RT IGNITE" (LT in the left hand) beside it, drawn by us (`viewer/hint.h`), until one has ever been lit, whichever way: that is kept with the viewer's own settings (`--knows-flares`), as the game's saves have
+no room of ours. "Hint" in the debug menu has it back. The game's own words for its own buttons are put away while the player's hand has the flare.
+
+## The wheel
+
+What she carries is chosen at the hand (`viewer/wheel.h`): **B held is the right hand's, Y the left hand's**. The game's own wheel, its ring alone, hangs 45 cm before that hand, 16 cm from its middle to the things in it, square to the
+way the hand points, so that the wrist turns as far to each side. The hand points; where its ray meets the wheel is a small cross. **The button let go of on a thing puts it into that hand. The grip closed does the same** and so ends in holding it as ever. In the middle nothing
+happens, and nothing is lit there: what is lit is always what letting go would take. A thing is pointed at by its direction, from a little under half way out, so the cross need not be on it.
+
+- Nothing is behind it. The game lays a dark, lines and a frame over its whole picture while the wheel is up; `quest_ui.c` (`beside_wheel`) then lets only the wheel's own picture onto the finished one.
+- It stays where it was opened, in the room: she walks and turns by the sticks and has it with her. If the player walks, it comes along once the head is 20 cm off.
+- It is the game's: we work its pad (B, and the ray's way as the left stick) and look at its picture. The choice is held for 0.1 s after the button, for the game to have seen it.
+- Y for less than 0.15 s is her torch as ever. Where she is not in control (a terminal, a menu, a film) both are the game's buttons.
+- A hand that holds something from the level cannot open it. A flare chosen for the other hand goes over to that one.
+- Without a grip a chosen flare stays in the hand, until there has been one.
+- Only flares are seen in the hand so far. Other things are chosen as well, but are then the game's own to show and to use.
+
+"The wheel" on the debug menu's "Moving" page: "At the hand" off gives the game's own on its screen; "Its ray" hides the ray and leaves the cross; "Faces the hand" off turns it to the eyes. `--orders`: "wheel right 0", "wheel left 90 grip", "wheel right 90 back" (points there, then to the
+middle), "wheel right middle", with the seconds after it.
+(brought to her chest), "flare take" (the nearest that lies about is picked up first), "flare 20" (held for so long; goes with the others), "flare toss", "flare quick" (tossed up and caught, the second at once), "flare pass" (to the left hand), "flare take wrong" (with the hand upside down), "flare tilt" and "flare over" (turned on its side, or upside down, once it burns), and "shot NAME" for a picture of both eyes as it goes on.
 
 ## Levers
 
@@ -136,6 +179,25 @@ ajar by 3 degrees, the middle of its free edge shining, as it has no handle; and
 finds both as they were. Getting into one is the lever alone still: not reached yet. The game's own go at it (a camera of its own for 4.5 seconds as she gets out of the suit, 13 and more as she gets into
 one; black; and she stands there) is not seen: the eyes shut as the lever is down, the game hurries through it, and they open 0.9 seconds later,
 once she stands before it again (she is herself 0.8 seconds before that, over a floor she has not come to yet, and in the black). The locker cannot be used again after that, so its lever is at rest.
+
+## Ladders
+
+`viewer/ladder.h`. The rungs before her pulse blue. A hand that closes on one stays there in the world, and whatever it then does in the room moves the player the other way: pull down to go up.
+
+- **Two hands on rungs**: the one that gripped last has the player. The other only holds on, is seen on its rung, and takes over from where it then is as the first lets go, so nothing jumps. That is what Meta's
+  and Unity's own climbing do by default; the mean of both, the other way in use, moves the player by half of what each hand does. More than 0.6 m from its rung the second hand has let go.
+- **Letting go**, anywhere but at the top: she falls, by the game's own rules, until the floor. A rung can be caught on the way.
+- **At the top**, from the eyes 0.35 m over the upper floor on, the place to step to is shown (docs/RENDERER.md, "The place to step to"): both hands let go, and it is a step up there behind a blink of half a second; or, by choice, a shift: the eyes go there in a straight line at 6 m/s, about 0.3 s, open.
+  The choice is on the panel's Moving tab (`--ladder-shift`). For the settings that a player will see: **Ladder Teleport: Shift | Blink**.
+  The place is looked for in the level's own triangles, 0.6 to 1.4 m beyond the rungs: a floor, room for a body, best with room to stand; else she lands crouched.
+- **From up there**: a hand points at its top from up to 1.9 m, or is at its rails, and grips. A blink, with either choice, as one is turned round, and she hangs on its uppermost rung, facing it. Let go of at once, it is the step back up.
+- The head is stopped at the rungs, at the floor and under a ceiling; it is not stopped by what else hangs about a ladder.
+- It clanks as the game's own do, for each hand and each rung's height of her feet.
+
+On the game's button as before, an animation: three ladders whose use a script waits for (one of `eng_towplatform`, two of `sci_androidlab`, and one there that is as high as one of them), and two that have no top piece, by which the
+others are known. "Hand over hand" on the panel's Moving tab (`--no-ladders`) gives all of them back to it.
+
+Tried in the running game on the PC with hands moved by the program (`--orders "climb up both"`, `"climb top 2.4"`): the 6 m ladder of `hab_airport`, up, over the top, back on from there, down, and dropped from 2.7 m. Not yet by a person.
 
 ## What has to be found
 
@@ -181,7 +243,7 @@ missions that come back here later). Nothing past the first room has been played
 | Braces on doors | 4 | Animation, with a tool | Blue at the brace: grip and turn. Until then orange, with a blink |
 | Vents in walls and floors | 9 and 4 | Animated in and out, then crawling | Orange and a blink to go in and out. Crawling is hers already; the eyes' height has to follow, whether one sits or stands |
 | **Done: vents in walls** | | | She walks in, and out, like through any door: no animation, no glow, no prompt, and at no moment is she not the player's. She crouches by herself 1.6 m before an open one, her feet go up over its edge while she walks, and once out again she stands up, unless she was crouched before. What the game does instead, and what is changed: docs/SCENE.md. Vents in floors are not done |
-| Ladders | 2 | Animated, the camera with it | Hand over hand; at first orange and the view kept level |
+| **Done: ladders** | | | Hand over hand: below, "Ladders" |
 | Lifts, wall switches, the transit's call boxes | 8, 3, 2 | A button, some with an animation | Green, by finger, as the shower's |
 | Keypads | 2 | A screen of its own, by pad | Green, by finger, on the keys |
 | Panels to cut | not counted | A tool, traced with the stick | Later, with the tool itself: the hand draws the line |

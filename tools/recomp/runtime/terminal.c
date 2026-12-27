@@ -313,6 +313,11 @@ void vent_falls(uint64_t player) { // (not one who is gone with her level, nor i
     if (floats && floats == player && !AT(uint8_t, player + 0x270)) AT(uint8_t, player + 0x26B) = 1, AT(uint8_t, player + 0x26F) = 0;
     floats = 0;
 }
+int she_floats(uint64_t player) {
+    if (!AT(uint8_t, player + 0x26B)) return 0;
+    AT(uint8_t, player + 0x26B) = 0, AT(uint8_t, player + 0x26F) = 1, floats = player;
+    return 1;
+}
 // Climbing so, none of her nine shapes meets anything, and she would walk through the wall beside it and fall out of the level. So the one for
 // crouching is given back to what her body meets, the way the game does it for its other states (0xC7FFC0; which one: 0xC7FCF0, there only after a while).
 static void vent_meets(uint64_t player) {
@@ -352,8 +357,7 @@ float vent_step(const LiveHead* h, uint64_t player, float by[2]) {
     else if (ours && !in && (!one || (far > kClear && h->at - toward_when > .3))) run(STAND, player, 0, 0), ours = 0;
     if (!one || far > kRises || !AT(uint8_t, player + 0x2B3)) led = 0;
     else if (in || (toward && (AT(uint8_t, one + 0xA6) & 0x47) == 7)) led = 1;
-    if (!led || in || !AT(uint8_t, player + 0x26B)) return 0;
-    AT(uint8_t, player + 0x26B) = 0, AT(uint8_t, player + 0x26F) = 1, floats = player;
+    if (!led || in || !she_floats(player)) return 0;
     const float long_ = sqrtf(by[0] * by[0] + by[1] * by[1]); // (and not quite at its middle she is taken towards that, instead of being caught on its frame)
     if (long_ > .005f && far < .95f && to[0] * by[0] + to[1] * by[1] > 0) {
         const float along = (to[0] * by[0] + to[1] * by[1]) / (long_ * long_), aside[2] = {to[0] - along * by[0], to[1] - along * by[1]}, off = sqrtf(aside[0] * aside[0] + aside[1] * aside[1]);

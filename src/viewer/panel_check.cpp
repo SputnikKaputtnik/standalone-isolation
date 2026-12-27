@@ -84,6 +84,9 @@ int main(int argc, char** argv) {
         expect("turning by 30", [](Display& w) { w.comfort.step = 30; }, [&] { click(391, 263); });
         expect("turning smoothly", [](Display& w) { w.comfort.snap = false; }, [&] { click(421, 218); });
         expect("own body", [](Display& w) { w.comfort.body = true; }, [&] { click(279, 308); });
+        expect("the wheel on the game's screen", [](Display& w) { w.comfort.wheel = false; }, [&] { click(279, 443); });
+        expect("over a ladder's top by a shift", [](Display& w) { w.comfort.ladder_shift = true; }, [&] { click(709, 488); });
+        expect("ladders by the button", [](Display& w) { w.comfort.ladders = false; }, [&] { click(279, 488); });
         expect("effects' tab", [](Display&) {}, [&] { click(896, 76); });
         expect("no water", [](Display& w) { w.effects.particles = false; }, [&] { click(279, 128); });
         expect("no shadows in smoke", [](Display& w) { w.effects.smoke_shadows = false; }, [&] { click(279, 173); });
@@ -100,6 +103,7 @@ int main(int argc, char** argv) {
         expect("the depths small", [](Display& w) { w.depths = 2; }, [&] { click(352, 128); });
         expect("a flare's glow whole or not", [](Display& w) { w.quality.glow = w.quality.glow < 1 ? 1 : kQuest.glow; }, [&] { click(352, 218); });
         expect("all that no lens shows", [](Display& w) { w.lenses = false; }, [&] { click(352, 263); });
+        expect("smoke as the game's frames come", [](Display& w) { w.effects.steady_smoke = false; }, [&] { click(352, 578); });
         expect("smoke that turns after you", [](Display& w) { w.effects.smoke_stays = false; }, [&] { click(352, 623); });
         expect("defaults", [](Display& w) { w = {}; }, [&] { click(80, 676); });
     }

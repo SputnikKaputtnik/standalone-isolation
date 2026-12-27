@@ -103,26 +103,27 @@ void guest_trap(CPU* c, uint64_t at, const char* what) { stop(c, what, at); }
 
 // ---- what is ours before, after and in place of the game's functions (as in quest.c, for pc_own.c): where they are called through a pointer ----
 static uint8_t* hooked; // for each function: which of these it has, and 1
-static struct { void (*before)(void); void (*after)(void); int instead; } hooks[200];
+static struct { void (*before)(void); void (*after)(void); int instead, under; } hooks[200]; // under: the one it goes around, and 1; 0: the function itself
 static int hook_count;
 static __thread const CPU* here; // the registers at the function around which ours is called
-static void around(CPU* c, int k) {
-    const int h = hooked[k] - 1;
+static void around_from(CPU* c, int k, int h) {
     const CPU was = *c, *const outer = here;
     here = &was;
     if (hooks[h].before) hooks[h].before();
     here = outer;
     if (hooks[h].instead) c->rax = 0;
+    else if (hooks[h].under) around_from(c, k, hooks[h].under - 1);
     else guest_lifted[k](c);
     here = &was;
     if (hooks[h].after) hooks[h].after();
     here = outer;
 }
+static void around(CPU* c, int k) { around_from(c, k, hooked[k] - 1); }
 static int hook(uint64_t to, void (*before_it)(void), void (*after_it)(void), int instead) {
     const int k = find(to);
     if (k < 0 || hook_count == 200) return 0;
     if (!hooked) hooked = calloc(guest_count, 1);
-    if (hooked[k]) return 0;
+    hooks[hook_count].under = hooked[k];
     hooks[hook_count].before = before_it, hooks[hook_count].after = after_it, hooks[hook_count].instead = instead;
     hooked[k] = (uint8_t)++hook_count;
     return 1;

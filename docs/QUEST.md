@@ -60,6 +60,22 @@ files. They must be there, not on shared storage.
   With it set, the debug panel's refresh rate moves it along: 50 at 90 Hz with space warp, where 45 are drawn.
 - The game starts its frame when the headset's word on head and hands arrives, and waits for it; `ISO_OWN_PACE=1` turns that off.
   What is shown is 28 ms behind the controller's reading on average, 31 at most (32 and 57 before).
+- When it is late: it has 27.4 ms from the headset's word to when we take its scene. Over 1,907 stretches of 2 s of play in the second level's logs (2026-12-24 to 26), its main thread's CPU a frame
+  decides it: under 22 ms it was late for most of a stretch in none of them, at 23 to 24 in 21%, from 24 on in half. The GPU's time hardly differs between them. Its frames are said every five seconds ("frame: ..",
+  `frame_times.h`): what each works, what of it is waiting for its own threads, when the scene is there, how many began late.
+- Its OpenGL thread turned on the spot between commands: 470,000 looks a frame for some 1,100 commands (counted on the PC). It looks for 0.1 ms now and then sleeps (`patient.h`, `ISO_PATIENCE`). Naps of 50 us
+  instead took the main thread from 9 to 19 ms on the PC: it waits for that thread's answer many times a frame.
+- `ISO_FPS` holds only frames that the headset does not lead (loads, films): one that was late by a frame could make up less than 3 ms a frame. `ISO_HELD=1`: all of them, as before.
+- It finished everybody's pose each frame, wherever they are: by the vent of the second level, hers and those of five people 90 to 180 m off. Those over 40 m from her take turns now, one a frame (`steps.c`, `ISO_FAR`).
+- On the headset, to and fro by that vent for 80 s with a flare lit, one run each, CPU in ms a drawn frame (2026-12-26):
+
+  | | late for most of 2 s | a frame's work | main thread | OpenGL thread | all threads |
+  |---|---|---|---|---|---|
+  | as it was | 80% | 29.3 | 24.7 | 18.7 | 68.9 |
+  | the thread that sleeps, no pace of ours | 83%, again 80% | 27.9, 28.1 | 25.1 | 7.1 | 57.2 |
+  | and people far off taking turns | 29% | 26.4 | 23.7 | 6.9 | 54.6 |
+
+  With all of it its steps take 17.6 ms (`ISO_STEPS`): software_z_wait 3.4, entity_manager_tick 2.3, entity_manager 2.0, havok_update_world 1.4, havok_process_raycasts 1.2, dynamic_effects_update 1.1; the two of the poses 0.4.
 - The game's own drawing is left out (`tools/recomp/runtime/steps.c`): `ISO_STEPS=1` measures its steps, `ISO_LEAVE_OUT=none` does all.
   One of them did more than draw: radiosity_prepare_common empties the buffer that the next level's bounce light streams through. Left out, the second level's load waited for room in it for ever; so
   that emptying (0x1241720) is still done once a frame.
@@ -86,6 +102,7 @@ The Touch controllers are the gamepad the game expects (`src/viewer/touch_pad.h`
 | Triggers | triggers | left aims, right fires, throws, strikes |
 | Grips | shoulders | left peeks, right the motion tracker |
 | A, B, X, Y | the same | use, back, reload, torch |
+| B or Y, held in play | B, left stick | the wheel of what she carries, at the right or the left hand (`docs/VR_MOMENTS.md`, "The wheel") |
 | Menu, tapped | Start | pause |
 | Menu, held 0.4 s | Back | the game's map and items |
 | Menu held + right stick | D-pad | left and right change weapon |

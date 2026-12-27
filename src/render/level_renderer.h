@@ -7,6 +7,7 @@
 #include "formats/materials.h"
 #include "formats/lights.h"
 #include "formats/rooms.h"
+#include "render/steady_clock.h"
 #include "render/bounce_light.h"
 #include "render/lenses.h"
 #include "render/effects.h"
@@ -36,9 +37,10 @@ struct Views {
 };
 
 enum class Reflections { Off, AsGame, InRoom }; // the rooms' cubes: none, as if far away (the game's way), as if on the room's walls
-struct Look { float exposure = 5.6f, ambient = 0.02f; bool graded = true; bool srgb_target = false, albedo = false, depth_in_alpha = false; float bias = 0; Reflections reflections = Reflections::InRoom; float bounce = 1, bounce_ambient = 0, cue = 0, glow = 0.2f; }; // (exposure: render/grade.h's Exposure; graded: the game's curve and colours, else a plain curve; glow: how much what is to be used or taken glows now; depth_in_alpha, bias: temporal.h's; bounce: how strong the light that goes round is, 0 none; the ambient beside it)
+struct Look { float exposure = 5.6f, ambient = 0.02f; bool graded = true; bool srgb_target = false, albedo = false, depth_in_alpha = false; float bias = 0; Reflections reflections = Reflections::InRoom; float bounce = 1, bounce_ambient = 0, cue = 0, calls = 0, glow = 0.2f; }; // (exposure: render/grade.h's Exposure; graded: the game's curve and colours, else a plain curve; glow: how much what is to be used or taken glows now; depth_in_alpha, bias: temporal.h's; bounce: how strong the light that goes round is, 0 none; the ambient beside it)
 
-struct Culling { bool occlusion = true, lods = true, faces = true; float lod_scale = 1; float smallest = 0.002f; int lamps = 48; }; // smallest: a thing's radius, of how far off it is, that is still drawn (that: about a pixel or two); lamps: that light a cell of the grid
+// forms: so many of the leaner forms of the surfaces' shader are used where they do (LevelRenderer::kLean), for the same picture (not timed on the Quest yet).
+struct Culling { bool occlusion = true, lods = true, faces = true; float lod_scale = 1; float smallest = 0.002f; int lamps = 48; int forms = 0; }; // smallest: a thing's radius, of how far off it is, that is still drawn (that: about a pixel or two); lamps: that light a cell of the grid
 
 struct LiveStats { size_t followed = 0, lights = 0, figures = 0, swapped = 0, strangers[16] = {}; double light_ms = 0; size_t shadowed = 0, maps = 0, casters = 0; double shadow_ms = 0; }; // the game's objects that are placements of the level; `figures`: characters' parts; by type, those that are neither
 
@@ -55,7 +57,7 @@ struct Missing {
     float nearest = 1e9f;         // it was to the eyes, metres: missing_near
 };
 
-struct DrawStats { size_t batches = 0, instances = 0, triangles = 0; double cull_ms = 0; };
+struct DrawStats { size_t batches = 0, instances = 0, triangles = 0, lean = 0, changes = 0; double cull_ms = 0; };
 
 class LevelRenderer {
 public:
@@ -77,6 +79,10 @@ public:
 
     // Before the pass: what the views see, its instances uploaded.
     void prepare(SDL_GPUCommandBuffer* cmd, const Views& views);
+    // Before it, where frames follow each other: the seconds between when the last one was shown and when this one will be. Without: the game's clock as it comes.
+    void passed(double seconds) { steady_.frame(seconds), passes_ = true; }
+    double smoke_clock() const { return shown_clock(); }
+    double game_clock() const { return clock_; }
     // In a pass of `views` with reversed depth cleared to 0.
     DrawStats draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Look& look);
     // What moved by itself since the last frame prepared, and is in view: drawn again with how far it moved (movers.frag), in a
@@ -97,7 +103,7 @@ public:
     // The same into a small picture of its own: `depth` holds the frame's depths already (kSmallDepth, a fresh kSmall).
     static constexpr SDL_GPUTextureFormat kSmall = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT /* (alpha: how much it hides) */, kSmallDepth = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     float covered() const { return covered_; }
-    bool has_over() const { return (!shown_particles_.empty() || !shown_visors_.empty() || has_haze()) && !look_.albedo; }
+    bool has_over() const { return (!shown_particles_.empty() || !shown_visors_.empty() || landing.much > 0 || has_haze()) && !look_.albedo; }
     bool has_haze() const { return !shown_fog_.empty() || !shown_shafts_.empty(); }
     void draw_small(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);
     // Another number of samples for the passes from here on (none being drawn): the pipelines made again.
@@ -121,7 +127,7 @@ public:
     bool own_hands = true; // else the hands the game itself shows of her are drawn with own_body
     bool scene_hands = false; // a scene has her: her hands are on her arms, as the game moves them, not the player's
     // A thing of the level's drawn elsewhere than the game has it, and how opaque (0: not at all); by its placement. The game's is not shown.
-    struct Elsewhere { int place = -1; float rows[12]; float opacity = 1; bool glows = false, carried = false, worn = false, cued = false, keeps = false; }; // (cued: blue and from afar, by Look::cue and cue_at; glows: blue, as something to be taken; keeps: in the other colour, what goes into her pockets; carried: by the hand that has the torch; worn: on her head, and no lamp has its shadow)
+    struct Elsewhere { int place = -1; float rows[12]; float opacity = 1; bool glows = false, carried = false, worn = false, cued = false, keeps = false, calls = false; }; // (cued: blue and from afar, by Look::cue and cue_at; glows: blue, as something to be taken; keeps: in the other colour, what goes into her pockets; calls: in that one, by Look::calls, as it lies there; carried: by the hand that has the torch; worn: on her head, and no lamp has its shadow)
     std::vector<Elsewhere> elsewhere;
     // The placements that are what she wears on her head, if she does and it is shown; `eye`: the game's.
     std::vector<int> helmets(const gr::Vec3& eye) const;
@@ -170,6 +176,11 @@ public:
     // The levers that a hand pulls (viewer/lever.h): what moves of each, and the middle of its hinge; side: along the bar; out: towards who pulls it.
     struct Pull { std::vector<int> places; gr::Vec3 hinge, side, up, out; std::vector<int> doors; std::vector<float> middles = {}; }; // doors: which of doors() it lets go; middles: how far along `side` each of places is
     const std::vector<Pull>& levers() const { return levers_; }
+    // The ladders that can be climbed: a point of the plane of their rungs, the way out of it to who climbs, along the rungs; how high in the world each rung is, upwards, and the floor at the top.
+    struct Rungs { gr::Vec3 at, out, side; std::vector<float> up; float top; std::vector<int> places; };
+    const std::vector<Rungs>& ladders() const { return ladders_; }
+    // A place on a floor to step to (viewer/ladder.h): a ring there, lines from it up towards `roof` (a height in the world). much: 0..1, 0: none.
+    struct Landing { gr::Vec3 at; float roof = 0, much = 0; } landing;
     // The suit lockers' doors (viewer/swing.h): what moves of each; from its hinge, at half its height, to its latches; along: from there to its free edge; in: into the locker.
     struct Door { std::vector<int> places; gr::Vec3 hinge, latch, up, along, in; float way = 1; };
     const std::vector<Door>& doors() const { return doors_; }
@@ -186,7 +197,7 @@ private:
     struct Geometry { Uint32 first_index = 0, index_count = 0; Sint32 vertex = 0; gr::Vec3 center, half; float radius = 0; bool ready = false, skinned = false; };
     struct Surface { float tint[4], shine[4], numbers[4], emission[4], glass[4], dirt[4], shade[4]; Uint32 flags[4]; SDL_GPUTexture* textures[6]; Kind kind; bool two_sided; bool clothes = false; }; // (the shader's Material first)
     struct Batch { int geometry, surface; size_t first, count; };              // of parts_
-    struct Drawn { int geometry, surface; Uint32 first, count; float nearest; bool skinned = false; }; // of the instances uploaded
+    struct Drawn { int geometry, surface; Uint32 first, count; float nearest; bool skinned = false, strips = true; }; // of the instances uploaded
 
     struct Mover { float now[12], was[12], through; };                          // through: 1 if seen through, below 0: a screen; rows (a character's: first bones)
     struct Moved { int geometry; bool skinned; };                               // of movers_, one each
@@ -200,6 +211,7 @@ private:
     struct Grid { std::vector<LightRecord> records; std::vector<std::array<float, 4>> balls; std::vector<Uint32> table; std::vector<std::array<Uint32, 4>> lists; std::vector<std::array<Uint32, 3>> entries; size_t fullest = 0, cut = 0; }; // entries: cell, weight, light
     void make_grid(gr::Vec3 low, gr::Vec3 high); // of lit_
     void shape_beam(LightRecord& to, const Light& light) const;
+    void find_strips(const Grid& grid);
     void fill_grid(Grid& grid) const; // over grid_ and grid_size_
     struct Lit { uint64_t id; Light light; bool torch = false; }; // a light there is; the torch: the player's
     Beam beam_of(const Light& light) const;
@@ -220,18 +232,21 @@ private:
     struct ParticleSystem { float rows[12], time[4], life[4], size[4], shape[4], area[4], launch[4], fall[4], turn[4], near[4], frames[4], wind[4], middle[4], across[4], upward[4], grid[4]; Sint32 cells[4]; float look[4], tint[4], more[4], around[4], flow[4], tint_mid[4], tint_end[4], speeds[4], sway[4], swing[4], bounds[4], ramp[4], far[4], kind[4], stay[4], stood[8][4]; };
     struct Particles { ParticleSystem is; SDL_GPUTexture *picture, *flow, *ramp; Uint32 count; bool laid, upright, round; }; // laid: moved by the processor; upright: faces the eyes, but only about the vertical
     struct Born { float number, age; gr::Vec3 at, x, y, z; }; // a puff, and how what it comes from stood then
-    struct Emitter { int renderable; float rows[12], numbers[24]; Uint32 first = 0, count = 0; std::vector<LivePuff> puffs; mutable gr::Vec3 faces{}; // (which of puffs_; those of the frame before)
+    struct Emitter { int renderable; float rows[12], numbers[24]; Uint32 first = 0, count = 0; std::vector<LivePuff> puffs; mutable gr::Vec3 faces{}; // (which of puffs_; those last drawn)
                      bool placed = false, were_placed = false, stays = false; float stood[12]; std::vector<Born> born; }; // of a flare (set_free): these, and those before, are where they are in the world; it stays where it began, `stood`
     struct Ending { Emitter of; double at; }; // a system the game has stopped, and when: what of it is in the air goes on until it has ended
     void stop(uint64_t id);
     void end(const Emitter& e);
-    void go_on();
+    void go_on(double now);
     void set_free();
     float covered_ = 0; // how many times over the view is covered by smoke (about)
     gr::Vec3 burns_{2.8f, 0.075f, 0.01f}; // the great light of a flare in a hand, once it burns
     std::vector<Ending> endings_;
     gr::Vec3 faced_{1e9f, 0, 0}; // what the cards of particles and of beams face (gather_particles);
-    double turned_at_ = 0;        // as of when
+    double turned_at_ = 0;        // as of when: the time of the last frame drawn
+    SteadyClock steady_;          // the game's clock for what is drawn
+    bool passes_ = false;         // `passed` tells it how time goes
+    double shown_clock() const { return passes_ && effects.steady_smoke ? steady_.now() : clock_; }
     std::deque<std::pair<double, gr::Vec3>> stood_; // where the eyes were, by the game's clock: a card of smoke faces where they were as it began (Effects::smoke_stays)
     void find_particles(gr::Uploader& up, const Level& level);
     bool follow_particles(const LiveObject& object);
@@ -242,10 +257,10 @@ private:
     void draw_particles(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, DrawStats* stats, bool sparks = false);
     struct ShownParticles { const Particles* of; ParticleSystem is; Uint32 first, count; float away; enum As { Cards, Round, Sparks } as = Cards; };
     std::vector<ShownParticles> shown_particles_; // this frame's, the farthest first
-    std::vector<LivePuff> puffs_;                 // those the processor moves
+    std::vector<LivePuff> told_;                  // those the processor moves, as the game's last frame has them;
+    std::vector<LivePuff> puffs_;                 // and as they are drawn: at shown_clock()
     SDL_GPUBuffer* puff_buffer_ = nullptr;
     SDL_GPUTransferBuffer* puff_staging_ = nullptr;
-    bool puffs_new_ = false;
     Look look_;                             // the last drawn with
     std::vector<Button> buttons_;
     std::map<int, Particles> particles_;    // by renderable: those that can be drawn
@@ -297,6 +312,13 @@ private:
     gr::GpuContext& gpu_;
     struct { SDL_GPUTextureFormat color, depth; int views; bool foveated; } made_{}; // what the pipelines are for
     SDL_GPUGraphicsPipeline* hide_pipeline_ = nullptr; // `hidden`
+    // Leaner forms of the everyday surfaces' shader for solid ones that stand (level.frag's MAY and STRIPS): most of what is seen has few features, and no strip light by it.
+    struct Form { Uint32 may; bool strips; };
+    static constexpr int kForms = 3;
+    static const Form kLean[kForms]; // each fits less than the one before
+    SDL_GPUGraphicsPipeline* lean_[kForms][2] = {}; // both faces, the front alone
+    int form_of(const Surface& s, bool strips) const; // the leanest that has all it needs; -1: none
+    std::vector<std::array<float, 4>> strips_;        // the balls that hold all that the strips here light, this frame's
     SDL_GPUGraphicsPipeline* pipelines_[2][2][Kinds][2] = {}; // everyday surfaces, panes and eyes (WHOLE); placed, skinned; both faces, the front alone
     SDL_GPUBuffer *vertices_ = nullptr, *indices_ = nullptr, *instances_ = nullptr;
     SDL_GPUBuffer *skin_ = nullptr, *bones_ = nullptr; // the first vertices' bones and weights; the frame's bones
@@ -353,6 +375,11 @@ private:
     void find_loose(const Level& level);
     int as_loose(const std::vector<int>& places, const std::string& name);
     void find_levers(const Level& level);
+    void find_ladders(const Level& level);
+    void make_landing_pipeline(int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views); // landing.cpp
+    void draw_landing(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, const SDL_GPUTextureSamplerBinding& frame);
+    SDL_GPUGraphicsPipeline* landing_pipelines_[4] = {};
+    std::vector<Rungs> ladders_;
     void add_spares(Level& level);
     void note(const LiveObject& o); // into missing_, if there is something of it that is not drawn
     std::map<std::pair<int, int>, Missing> missing_;

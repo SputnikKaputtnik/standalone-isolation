@@ -48,6 +48,16 @@ private:
     float seen_ = 0, at_ = 0, near_ = 0;
 };
 
+// What goes into her pockets, as long as it lies there and no hand points at it: a slow, dim pulse, for it to be seen at all among so much else.
+class Call {
+public:
+    static constexpr float kBeat = 2.6f, kLeast = 0.12f, kMost = 0.7f; // seconds; of what is pointed at
+    void frame(float dt) { if ((at_ += dt) > kBeat) at_ -= kBeat; }
+    float now() const { return kLeast + (kMost - kLeast) * (0.5f - 0.5f * std::cos(at_ / kBeat * 6.2831853f)); }
+private:
+    float at_ = 0;
+};
+
 class UseRay {
 public:
     static constexpr float kAlpha = 0.14f, kFade = 0.12f; // how much of it is seen; seconds to come or go

@@ -62,7 +62,7 @@ layout(set = 3, binding = 0) uniform Frame {
     ivec4 grid_size; // and reflections: 0 none, 1 as if far away, 2 as if on the room's walls
     mediump vec4 look; // exposure, ambient, 1: the target encodes sRGB itself, 1: albedo alone
     mediump vec4 round; // the light that goes round: how strong (0: none, the ambient instead), the ambient beside it; how far apart a shadow's texels are asked (0: once); how much what can be used glows now
-    mediump vec4 button;  // how much a button for a finger shines now; and what has to be found
+    mediump vec4 button;  // how much a button for a finger shines now; what has to be found; what goes into her pockets, at rest
     vec4 cue;             // where what has to be found shines, fading out so far off (0: all of it)
 };
 layout(set = 3, binding = 1) uniform Material {
@@ -78,6 +78,12 @@ layout(set = 3, binding = 1) uniform Material {
 const uint NORMAL = 1u, DIELECTRIC = 2u, METAL_MASK = 4u, EMISSIVE = 8u, ALPHA_MAP = 16u, ALPHA_RED = 32u, GLASS = 64u, VERTEX_COLOR = 128u, GRAY = 256u, BLENDED = 512u, EYE = 1024u, DIRT = 2048u, DIRT_OVER = 4096u, NOISE = 8192u, SHADED = 16384u, NOISE_CUTS = 32768u, VERTEX_ALPHA = 65536u, DECAL_CUTS = 131072u, COATED = 262144u, MIRRORS = 524288u, SHADE_MAP = 1u << 20, WORN = 1u << 21, FUZZ = 1u << 22, DOMED = 1u << 23;
 
 half brightness(half3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+// What a form of this shader may be asked for (LevelRenderer's kForms sets these as it is made, and the driver leaves the rest of the code out): the materials' flags, and strips.
+#ifndef MAY
+layout(constant_id = 0) const uint MAY = 0xFFFFFFFFu;
+layout(constant_id = 1) const uint STRIPS = 1u;
+#endif
+
 float squared(float x) { return x * x; }
 half fourth(half x) { half two = x * x; return two * two; }
 vec3 unit(vec3 d) { return d * inversesqrt(max(dot(d, d), 1e-4)); } // (what is given in half precision may be all but 0)
@@ -124,9 +130,9 @@ void main() {
     const vec3 eye_at = eye[0].xyz;
 #endif
 #ifdef WHOLE
-    const uint has = flags.x;
+    const uint has = flags.x & MAY;
 #else
-    const uint has = flags.x & ~(GLASS | EYE); // (known as it is compiled, so that their code is left out)
+    const uint has = flags.x & MAY & ~(GLASS | EYE); // (known as it is compiled, so that their code is left out)
 #endif
     const half4 texel = texture(t_diffuse, v_uv * tint.w, eye[0].w);
     half3 albedo = texel.rgb * texel.rgb;
@@ -251,6 +257,7 @@ void main() {
             const half4 direction = lights[id].direction, shape = lights[id].shape;
             const half gloss_here = gloss * shape.w;
             if (direction.w < 1.5) { // a strip
+                if (STRIPS == 0u) continue; // (none reaches what is drawn so)
                 // (Nearly all in half precision: its registers were the most the whole shader needed.)
                 const half3 a = direction.xyz;
                 const half along = dot(way, vec3(a)), half_length = shape.x;
@@ -329,7 +336,7 @@ void main() {
     // The room in it, from the cube taken there. As the game has it this is a part of the surface's own color: it is lit, or
     // dark, with the room (and hardly ever light by itself).
     half3 room = vec3(0.0), glow = vec3(0.0);
-    const int glows = (v_room.x + 32768) >> 16; // 1: to be used, 2: to be taken, 3: to be pressed with a finger, 4: to be taken, and shows it from afar, 5: to be taken, and goes into her pockets
+    const int glows = (v_room.x + 32768) >> 16; // 1: to be used, 2: to be taken, 3: to be pressed with a finger, 4: to be taken, and shows it from afar, 5: to be taken, and goes into her pockets, 6: such a one at rest
     if ((has & MIRRORS) != 0u && grid_size.w > 0) {
         const int room_of = v_room.x - (glows << 16);
         const uint id = room_of >= 0 ? uint(room_of) : flags.y;
@@ -364,7 +371,8 @@ void main() {
     half3 color = (diffuse * lit + reflected * gleam + glow) * look.x;
     if ((has & EMISSIVE) != 0u) color += diffuse * emits * (alpha * 8.0 * look.x); // (8: the game's, over all that glows)
     if (glows == 2) color += vec3(0.05, 0.36, 1.0) * (round.w * cover); // (the same over all of it, as the game's selection_overlay)
-    else if (glows == 5) color += vec3(0.5, 0.09, 1.0) * (round.w * cover);
+    else if (glows == 5) color += vec3(0.5, 0.09, 1.0) * (max(round.w, button.z) * cover);
+    else if (glows == 6) color += vec3(0.5, 0.09, 1.0) * (button.z * cover * (1.0 - smoothstep(4.0, 7.5, distance(v_pos, eye_at))));
     else if (glows == 1 && (has & BLENDED) == 0u) color += vec3(1.0, 0.32, 0.04) * round.w;
     else if (glows == 4) { // (a spot is as bright on a door's pane as on its frame)
         const half off = cue.w > 0.0 ? 1.0 - smoothstep(0.6, 1.0, length(v_pos - cue.xyz) / cue.w) : 1.0;
