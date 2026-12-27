@@ -32,7 +32,7 @@ whose codebooks are in the game's program. By itself:
 `src/mother/cards.txt` is all she knows, a sentence a line, each marked: from the game, from the film, from the fans' wiki, or made up here (birthdays, the menu, what is in the hold). It is read
 on the headset, so a new sentence needs no build. `src/mother/mind.*` finds what fits:
 
-1. A question that stands over a sentence (`? how old is the ship / when was the ship built`) is answered with it. That is most of what is asked: about 1400 wordings.
+1. A question that stands over a sentence (`? how old is the ship / when was the ship built`) is answered with it. That is most of what is asked: about 2000 wordings.
 2. Else the words are looked for in all sentences, rare ones counting more, and the best one is the answer.
 3. "He" and "she" are whoever was spoken of last ("who is kane", "how did he die"). The `@ he` and `@ she` lines on top of the cards name the people.
 4. What is classified she declines, and what she has nothing on she says so. The time is the headset's.
