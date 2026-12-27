@@ -13,4 +13,5 @@ void guest_floats(float a, float b); // for the next call alone
 uint64_t guest_first(void); // the first thing the game gave that function
 void pc_probe_scene(const LiveFrame* f, const LiveLists* l);
 void pc_draws(int frames);
+void pc_whole(int on);
 void pc_probe(void); // at a frame's start: pc_probe.c

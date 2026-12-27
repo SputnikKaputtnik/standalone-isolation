@@ -124,6 +124,10 @@ static void film_step(void) {
 // Nothing of its picture is seen: what draws does nothing, so that a screen of software has no shaders to compile (minutes, for a level).
 // (The probe can have them told of, though: draws:N, for N frames, what each draws into, where on it, and the pictures it has.)
 void pc_draws(int frames) { told_of = frames; }
+// ISO_DRAWS=later: the game's own picture of the world only from when the probe says whole:1 (to whole:0), so that it need not be waited for on the way to a place
+// (with ISO_LEAVE_OUT=none, or steps of it are missing). In software that is a frame or two a second.
+static int all_drawn;
+void pc_whole(int on) { all_drawn = on; }
 static int draws_told(void) { // (and whether it is to be done: draws:N is, for what is drawn into pictures of the interface's own)
     if (told_of <= 0) return 0;
     void (*const get)(unsigned, int*) = (void (*)(unsigned, int*))dlsym(RTLD_DEFAULT, "glGetIntegerv");
@@ -200,18 +204,20 @@ static int draws_told(void) { // (and whether it is to be done: draws:N is, for 
     if (wheel) final = name, had = 1;
     return w && (!(w == 1280 && h == 720) || wheel);
 }
-typedef void (*Draws)(long, long, long, long, long, long, long, long);
-static Draws reals[16];
-#define SLOT(n) static void draws_##n(long a, long b, long c, long d, long e, long f, long g, long h) { if (draws_told()) reals[n](a, b, c, d, e, f, g, h); }
+typedef void (*Draws)(long, long, long, long, long, long, long, long, long, long);
+static Draws reals[32];
+#define SLOT(n) static void draws_##n(long a, long b, long c, long d, long e, long f, long g, long h, long i, long j) { if (all_drawn || draws_told()) reals[n](a, b, c, d, e, f, g, h, i, j); }
 SLOT(0) SLOT(1) SLOT(2) SLOT(3) SLOT(4) SLOT(5) SLOT(6) SLOT(7) SLOT(8) SLOT(9) SLOT(10) SLOT(11) SLOT(12) SLOT(13) SLOT(14) SLOT(15)
+SLOT(16) SLOT(17) SLOT(18) SLOT(19) SLOT(20) SLOT(21) SLOT(22) SLOT(23) SLOT(24) SLOT(25) SLOT(26) SLOT(27) SLOT(28) SLOT(29) SLOT(30) SLOT(31)
 static void draws_nothing(void) {}
 static void* drawn(const char* name, void* real) { // (one for each, as each has its own real one)
-    static const Draws slots[16] = {draws_0, draws_1, draws_2, draws_3, draws_4, draws_5, draws_6, draws_7, draws_8, draws_9, draws_10, draws_11, draws_12, draws_13, draws_14, draws_15};
-    static const char* names[16];
+    static const Draws slots[32] = {draws_0, draws_1, draws_2, draws_3, draws_4, draws_5, draws_6, draws_7, draws_8, draws_9, draws_10, draws_11, draws_12, draws_13, draws_14, draws_15,
+                                    draws_16, draws_17, draws_18, draws_19, draws_20, draws_21, draws_22, draws_23, draws_24, draws_25, draws_26, draws_27, draws_28, draws_29, draws_30, draws_31};
+    static const char* names[32];
     static int n;
-    if (strncmp(name, "glDraw", 6)) return (void*)draws_nothing;
+    if (strncmp(name, "glDraw", 6) && !getenv("ISO_DRAWS")) return (void*)draws_nothing;
     for (int i = 0; i < n; i++) if (!strcmp(names[i], name)) return (void*)slots[i];
-    if (n == 16) return (void*)draws_nothing;
+    if (n == 32) return SAY("%s is never done\n", name), (void*)draws_nothing;
     names[n] = strdup(name), reals[n] = (Draws)real;
     return (void*)slots[n++];
 }
@@ -219,7 +225,7 @@ __attribute__((visibility("default"))) void* SDL_GL_GetProcAddress(const char* n
     static void* (*real)(const char*);
     if (!real) real = (void* (*)(const char*))dlsym(RTLD_NEXT, "SDL_GL_GetProcAddress");
     const int draws = !strncmp(name, "glDraw", 6) && strncmp(name, "glDrawBuffer", 12);
-    return viewer >= 0 && (draws || !strncmp(name, "glMultiDraw", 11) || !strncmp(name, "glDispatchCompute", 17) || !strncmp(name, "glBlitFramebuffer", 17)) && !getenv("ISO_DRAWS") ? drawn(name, real(name)) : real(name);
+    return viewer >= 0 && (draws || !strncmp(name, "glMultiDraw", 11) || !strncmp(name, "glDispatchCompute", 17) || !strncmp(name, "glBlitFramebuffer", 17)) && (!getenv("ISO_DRAWS") || !strcmp(getenv("ISO_DRAWS"), "later")) ? drawn(name, real(name)) : real(name);
 }
 void pc_own_begin(void) {
     setvbuf(stdout, NULL, _IOLBF, 0);

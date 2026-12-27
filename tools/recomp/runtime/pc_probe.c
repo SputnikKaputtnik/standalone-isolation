@@ -2,7 +2,7 @@
 // there it is read, taken away and done at the start of the game's next frame; what it says goes to the log. A line is worked through from left to
 // right, with a stack: HEX puts a number there; "text" its address; name what was kept as that; @ @4 @1 what is at an address (8, 4, 1 bytes); + - *
 // adds, takes away, multiplies; =name keeps it; !8 !4 !1 (value, address) and !f (a float is ~1.5) write; call:N calls a function (its N arguments, then its address; `floats`, before it: it gets the two numbers there as well); . says it;
-// x:N says N words of memory as numbers and as floats; watch:N says for N frames what moves within so many metres of her; draws:N, what is drawn (pc_own.c); #... is a remark; each:N at the line's beginning does it in N frames, one after the other.
+// x:N says N words of memory as numbers and as floats; watch:N says for N frames what moves within so many metres of her; draws:N, what is drawn, and whole:1, that all of it is (pc_own.c); #... is a remark; each:N at the line's beginning does it in N frames, one after the other.
 #include "pc_own.h"
 
 #include <stdio.h>
@@ -63,6 +63,7 @@ static void does(const char* line) {
             n -= a + 1, s[n++] = guest_call_with(to, with);
         } else if (!strncmp(w, "watch:", 6)) { NEED(1) n--; const uint32_t b = (uint32_t)s[n]; memcpy(&around, &b, 4), watched = atoi(w + 6); }
         else if (!strncmp(w, "draws:", 6)) pc_draws(atoi(w + 6));
+        else if (!strncmp(w, "whole:", 6)) pc_whole(atoi(w + 6));
         else if (!strcmp(w, ".")) { NEED(1) snprintf(out + strlen(out), sizeof out - strlen(out), " %lx", s[--n]); }
         else if (!strncmp(w, "x:", 2)) {
             NEED(1)

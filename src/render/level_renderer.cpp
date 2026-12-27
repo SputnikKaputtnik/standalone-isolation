@@ -1528,6 +1528,8 @@ const LevelRenderer::Form LevelRenderer::kLean[kForms] = {
     {Dielectric | Dirt | DirtOver | Noise | Shaded | Coated | Mirrors, false},
 };
 
+constexpr Uint32 kInsideMay = Normal | Dielectric | MetalMask | Dirt | DirtOver | Noise | Shaded | Coated | Mirrors; // (what the suits' helmets are made of)
+
 int LevelRenderer::form_of(const Surface& s, bool strips) const {
     if (s.kind != Solid) return -1;
     for (int k = std::min(culling.forms, kForms) - 1; k >= 0; k--) if (!(s.flags[0] & ~kLean[k].may) && (kLean[k].strips || !strips)) return k;
@@ -1570,7 +1572,7 @@ void LevelRenderer::make_pipelines(SDL_GPUTextureFormat color, SDL_GPUTextureFor
                                                   {11, 2, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4, 0},     {12, 2, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, 4}};
     SDL_GPUShader* lean[kForms];
     for (int f = 0; f < kForms; f++) {
-        const auto made = views > 1 ? with_constants(shaders::level_frag_multiview_spv, sizeof shaders::level_frag_multiview_spv, {kLean[f].may, kLean[f].strips}) : with_constants(shaders::level_frag_spv, sizeof shaders::level_frag_spv, {kLean[f].may, kLean[f].strips});
+        const auto made = views > 1 ? with_constants(shaders::level_frag_multiview_spv, sizeof shaders::level_frag_multiview_spv, {kLean[f].may, kLean[f].strips, 0}) : with_constants(shaders::level_frag_spv, sizeof shaders::level_frag_spv, {kLean[f].may, kLean[f].strips, 0});
         lean[f] = shader(reinterpret_cast<const unsigned char*>(made.data()), made.size() * 4, false, 4);
     }
     const auto make = [&](SDL_GPUGraphicsPipeline*& to, SDL_GPUShader* of, int skinned, int k, int front) {
@@ -1614,6 +1616,13 @@ void LevelRenderer::make_pipelines(SDL_GPUTextureFormat color, SDL_GPUTextureFor
     for (int whole = 0; whole < 2; whole++) for (int skinned = 0; skinned < (skin_ ? 2 : 1); skinned++) for (int k = 0; k < Kinds; k++) for (int front = 0; front < 2; front++) make(pipelines_[whole][skinned][k][front], fs[whole][k == Cutout], skinned, k, front);
     for (int f = 0; f < kForms; f++) for (int front = 0; front < 2; front++) make(lean_[f][front], lean[f], 0, Solid, front);
     for (SDL_GPUShader* s : lean) SDL_ReleaseGPUShader(gpu_.device(), s);
+    if (!suit_helmets_.empty()) {
+        const std::initializer_list<Uint32> as = {kInsideMay, 1, 1};
+        const auto made = views > 1 ? with_constants(shaders::level_frag_multiview_spv, sizeof shaders::level_frag_multiview_spv, as) : with_constants(shaders::level_frag_spv, sizeof shaders::level_frag_spv, as);
+        SDL_GPUShader* const inside = shader(reinterpret_cast<const unsigned char*>(made.data()), made.size() * 4, false, 4);
+        for (int front = 0; front < 2; front++) make(inside_[front], inside, 0, Solid, front);
+        SDL_ReleaseGPUShader(gpu_.device(), inside);
+    }
     { // what the lenses do not show: a depth nearer than all, and no colour
         SDL_GPUShader* const around = views > 1 ? gpu_.create_shader({shaders::lenses_vert_multiview_spv, sizeof shaders::lenses_vert_multiview_spv, "", "", "", ""}, true, 0, 1)
                                                 : gpu_.create_shader({shaders::lenses_vert_spv, sizeof shaders::lenses_vert_spv, "", "", "", ""}, true, 0, 1);
@@ -1707,6 +1716,7 @@ void LevelRenderer::draw_movers(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pa
 void LevelRenderer::set_samples(SDL_GPUSampleCount samples) {
     SDL_WaitForGPUIdle(gpu_.device());
     for (auto& form : lean_) for (auto*& p : form) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
+    for (auto*& p : inside_) if (p) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
     for (auto& form : pipelines_) for (auto& skinned : form) for (auto& kind : skinned) for (auto*& p : kind) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
     for (auto*& p : particle_pipelines_[0]) if (p) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
     SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), hide_pipeline_), hide_pipeline_ = nullptr;
@@ -1716,6 +1726,7 @@ void LevelRenderer::set_samples(SDL_GPUSampleCount samples) {
 LevelRenderer::~LevelRenderer() {
     SDL_GPUDevice* d = gpu_.device();
     for (auto& form : lean_) for (auto* p : form) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
+    for (auto* p : inside_) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (auto& form : pipelines_) for (auto& skinned : form) for (auto& kind : skinned) for (auto* p : kind) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (auto* p : mover_pipelines_) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     if (hide_pipeline_) SDL_ReleaseGPUGraphicsPipeline(d, hide_pipeline_);
@@ -1926,7 +1937,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
             if (!effects.probes && out[at].lightmap[0] == 0) out[at].lightmap[2] = -1;
             if (was != elsewhere_before_.end() && (blended || was->second != went[e.place])) // (what is seen through, standing still too: as the head turns, the frame has only the depth of what is behind it)
                 if (Mover* m = mover(p.geometry, false)) std::copy_n(e.rows, 12, m->now), std::copy_n(was->second.data(), 12, m->was), m->through = blended;
-            drawn_.push_back({p.geometry, as, at++, 1, gr::length(p.center - eye), false, by_strips(p)});
+            drawn_.push_back({p.geometry, as, at++, 1, gr::length(p.center - eye), false, by_strips(p), e.worn && effects.helmet && suit_helmets_.contains(e.place)});
         }
     }
     elsewhere_before_ = std::move(went);
@@ -2044,7 +2055,7 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
         SDL_PushGPUVertexUniformData(cmd, 0, &hidden, sizeof hidden);
         SDL_DrawGPUPrimitives(pass, Lenses::kOutside, 1, Lenses::kInside, 0);
     }
-    struct { float eye[2][4]; float grid[4]; Sint32 size[4]; float look[4], round[4], button[4], cue[4]; } frame{};
+    struct { float eye[2][4]; float grid[4]; Sint32 size[4]; float look[4], round[4], button[4], cue[4], window[3][4]; } frame{};
     for (int v = 0; v < 2; v++) { const gr::Vec3 e = views.eye[v < views.count ? v : 0]; frame.eye[v][0] = e.x; frame.eye[v][1] = e.y; frame.eye[v][2] = e.z; }
     frame.eye[0][3] = look.bias; frame.eye[1][3] = look.depth_in_alpha;
     std::copy_n(grid_, 4, frame.grid);
@@ -2054,6 +2065,19 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     frame.round[0] = bounce_ ? look.bounce * BounceLight::kOnSurfaces : 0; frame.round[1] = look.bounce_ambient; frame.round[2] = shadows.filter ? 1.0f : 0.0f; frame.round[3] = look.glow;
     for (const Button& b : buttons_) frame.button[0] = std::max(frame.button[0], b.glow);
     std::copy_n(cue_at, 4, frame.cue), frame.button[1] = look.cue, frame.button[2] = look.calls;
+    for (const Elsewhere& e : elsewhere) if (e.worn && suit_helmets_.contains(e.place)) { // (level.frag, let_in; its pieces are all made in one place, so any one's will do)
+        // What the opening lets through is much as if it were flat, an ellipse that leans: found from rays through the helmet itself, on 5500 of which it is right for all but a quarter of the light.
+        constexpr float kHeight = 0.251f, kAhead = -0.136f, kLeans = -0.176f, kWide = 0.128f, kHigh = 0.114f;
+        const float own[3][4] = {{1 / kWide, 0, 0, 0}, {0, 1 / kHigh, 0, -kHeight / kHigh}, {0, -kLeans, 1, kLeans * kHeight - kAhead}};
+        for (int a = 0; a < 3; a++) {
+            frame.window[a][3] = own[a][3];
+            for (int k = 0; k < 3; k++) {
+                for (int c = 0; c < 3; c++) frame.window[a][k] += own[a][c] * e.rows[k * 4 + c];
+                frame.window[a][3] -= frame.window[a][k] * e.rows[k * 4 + 3];
+            }
+        }
+        break;
+    }
     const gr::Mat4 matrices[2] = {views.view_proj[0], views.view_proj[views.count > 1 ? 1 : 0]};
     SDL_PushGPUVertexUniformData(cmd, 0, matrices, sizeof matrices);
     SDL_PushGPUFragmentUniformData(cmd, 0, &frame, sizeof frame);
@@ -2061,11 +2085,11 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     for (const Drawn& d : drawn_) {
         const Surface& s = surfaces_[size_t(d.surface)];
         const int front = culling.faces && !s.two_sided;
-        const int whole = (s.flags[0] & (Glass | Eye)) != 0, form = d.skinned || whole ? -1 : form_of(s, d.strips), wanted = form >= 0 ? 100 + form * 2 + front : ((whole * 2 + d.skinned) * Kinds + s.kind) * 2 + front;
+        const int whole = (s.flags[0] & (Glass | Eye)) != 0, inside = d.inside && !whole && !d.skinned && s.kind == Solid && inside_[front] && !(s.flags[0] & ~kInsideMay), form = d.skinned || whole || inside ? -1 : form_of(s, d.strips), wanted = inside ? 90 + front : form >= 0 ? 100 + form * 2 + front : ((whole * 2 + d.skinned) * Kinds + s.kind) * 2 + front;
         if (wanted != bound) {
             bound = wanted;
             stats.changes++;
-            SDL_BindGPUGraphicsPipeline(pass, form >= 0 ? lean_[form][front] : pipelines_[whole][d.skinned][s.kind][front]);
+            SDL_BindGPUGraphicsPipeline(pass, inside ? inside_[front] : form >= 0 ? lean_[form][front] : pipelines_[whole][d.skinned][s.kind][front]);
             const SDL_GPUBufferBinding vb[3] = {{vertices_, 0}, {instances_, 0}, {skin_, 0}}, ib{indices_, 0};
             SDL_BindGPUVertexBuffers(pass, 0, vb, d.skinned ? 3 : 2);
             if (d.skinned) SDL_BindGPUVertexStorageBuffers(pass, 0, &bones_, 1);

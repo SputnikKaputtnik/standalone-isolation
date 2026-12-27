@@ -75,6 +75,7 @@ void LevelRenderer::find_helmets(gr::Uploader& up, const Level& level) {
         const Renderable& r = level.renderables[size_t(p.first)];
         if (r.model < 0 || r.model_source || !is_worn(level.submeshes[size_t(r.model)].model)) continue;
         helmets_.push_back(int(i));
+        if (level.submeshes[size_t(r.model)].model.find("SPACESUIT") != std::string::npos) suit_helmets_.insert(int(i));
         for (int k = p.first; k < p.first + p.count; k++) {
             const Renderable& x = level.renderables[size_t(k)];
             if (x.material_source || x.model_source || x.material < 0 || x.model < 0) continue;

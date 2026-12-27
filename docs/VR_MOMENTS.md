@@ -77,7 +77,7 @@ With "Told with a blink" off in the debug panel it is the game's own.
 
 It is fixed to the head. For a while it had a little freedom of its own (2 degrees, 6 mm, then taken along); that did not feel right in the headset. Its parts
 (`LevelRenderer::helmets`: placements named `HELMETS\`, not an NPC's, within 0.6 m of the game's eye) are where the game has them before its own camera as nothing shakes that: its animations and its
-breathing (2 mm) are left out. They are gone as the game hides them. No lamp has their shadow: they would be in the way of all light. Gas masks go the same way.
+breathing (2 mm) are left out. They are gone as the game hides them. No lamp has their shadow: they would be in the way of all light. A suit's helmet is lit by its window instead (RENDERER.md, "The visor"). Gas masks go the same way.
 
 A suit's helmet is open at the neck, 52 degrees below straight ahead, and a headset sees past that. It is closed with black there, along the edge as the eyes see it (`render/visor.cpp`).
 Its shell is a band about the opening, some 18 degrees wide; past that, in the upper corners and over the brow, there is nothing of it either. All round, from the middle of the band outwards, black lies right behind the shell.

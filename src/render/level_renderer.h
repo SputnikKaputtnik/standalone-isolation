@@ -199,7 +199,7 @@ private:
     struct Geometry { Uint32 first_index = 0, index_count = 0; Sint32 vertex = 0; gr::Vec3 center, half; float radius = 0; bool ready = false, skinned = false; };
     struct Surface { float tint[4], shine[4], numbers[4], emission[4], glass[4], dirt[4], shade[4]; Uint32 flags[4]; SDL_GPUTexture* textures[6]; Kind kind; bool two_sided; bool clothes = false; }; // (the shader's Material first)
     struct Batch { int geometry, surface; size_t first, count; };              // of parts_
-    struct Drawn { int geometry, surface; Uint32 first, count; float nearest; bool skinned = false, strips = true; }; // of the instances uploaded
+    struct Drawn { int geometry, surface; Uint32 first, count; float nearest; bool skinned = false, strips = true, inside = false; }; // of the instances uploaded
 
     struct Mover { float now[12], was[12], through; };                          // through: 1 if seen through, below 0: a screen; rows (a character's: first bones)
     struct Moved { int geometry; bool skinned; };                               // of movers_, one each
@@ -274,6 +274,7 @@ private:
     struct VisorNumbers { float rows[12], grid[4]; int32_t cells[4]; float around[4], look[4]; }; // visor.glsl's
     void round_of(float (&to)[4], uint64_t name, const gr::Vec3& at, bool wants);
     std::vector<int> helmets_; // of places_
+    std::set<int> suit_helmets_; // of those: a spacesuit's, of five pieces each
     std::vector<Visor> visors_;
     std::vector<std::pair<const Visor*, VisorNumbers>> shown_visors_;
     SDL_GPUGraphicsPipeline* visor_pipelines_[4] = {}; // by make_particle_pipeline's `over`
@@ -320,6 +321,7 @@ private:
     struct Form { Uint32 may; bool strips; };
     static constexpr int kForms = 3;
     static const Form kLean[kForms]; // each fits less than the one before
+    SDL_GPUGraphicsPipeline* inside_[2] = {}; // a helmet's that is worn; both faces, the front alone
     SDL_GPUGraphicsPipeline* lean_[kForms][2] = {}; // both faces, the front alone
     int form_of(const Surface& s, bool strips) const; // the leanest that has all it needs; -1: none
     std::vector<std::array<float, 4>> strips_;        // the balls that hold all that the strips here light, this frame's

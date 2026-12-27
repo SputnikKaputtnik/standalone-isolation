@@ -202,5 +202,8 @@ card: Xvfb with Mesa's software drawing, 1280x720. The viewer runs in Monado wit
 (`--orders`: go here, pull that lever) and writes where she is each frame (`--trace`). From nothing to the second level's first vent takes 85 s.
 The game has a controller there too: the viewer's pad (`press` among the orders) through SDL's functions, which `pc_own.c` answers itself.
 
+The original's own picture of a place, to compare with: `ISO_DRAWS=later ISO_LEAVE_OUT=none`, go there, then `whole:1` to the probe (`whole:0`: off again). It is on the software screen, a frame or two
+a second, from the same place and way as the viewer's picture at that moment.
+
 `ISO_PROBE=<file>` (`runtime/pc_probe.c`) reads the game's memory and calls its functions while it runs, by lines written to that file; `watch:N` says what moves near her, `draws:N` what
 is drawn into what (and keeps the radial menu's picture beside that file: the game's art, not for the repository).

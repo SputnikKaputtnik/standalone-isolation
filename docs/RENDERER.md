@@ -194,6 +194,8 @@ to 0.7% (`tests/test_grade.cpp` has the numbers).
 The original's picture is what is aimed at, not a limit. What is kept though the original has it otherwise:
 
 - Rooms far from the player stay lit. The original leaves them dark: the second level's gas flame burns there in a black room; here its fire lights the pipes and the steam about it.
+- A helmet that is worn is dark inside: lamps get in by its window, and dimmed (`--no-helmet-shade`: without; "The visor" below). In the original the lamp over the suit's locker, which has
+  no shadows, lights the panels below the eyes right through the shell and her head, evenly, whichever way she faces.
 - No glare of the lens, grain or darkened corners: they belong to a camera, not to eyes.
 - Particles that hang before the camera wherever it looks are not drawn: not for a headset.
 - Smoke that is stopped finishes: what is in the air lives out its time and no more comes. The original takes all of it away at once, as under a sliding door that has opened.
@@ -452,7 +454,14 @@ panel). "The heavy room, pass by pass" has what each takes.
 
 `render/visor.cpp`: the glass of a helmet that is worn (family 64, CA_SPACESUIT_VISOR), drawn after the particles into the same small picture. Dirt round the edge where
 no glove has wiped it (texture 5), a little all over (6, by the vertices' red), lit by lamps and by the light that goes round; drops (1 and 2), each a lens that shows the frame
-behind it the other way up. Not drawn: what the glass mirrors (0 the room, 3 the face). The helmet itself is ordinary surfaces. How it sits about the head: VR_MOMENTS.md, "The helmet".
+behind it the other way up. Not drawn: what the glass mirrors (0 the room, 3 the face). The helmet itself is ordinary surfaces, but for the lamps.
+
+A helmet on the player's head has no shadow, so lamps would shine through it. A suit's (names with SPACESUIT; five placements made in one place) has them by its window instead
+(`level.frag`, `let_in`, in pipelines of its own, `inside_`): an ellipse that leans, flat, though the opening is curved. Its numbers are fitted to 5500 rays through the helmet's own triangles. With a sharp edge it
+is wrong for about half as much light as gets in; without it, for 1.6 times as much. A lamp in it gives 0.07 of its light, with a soft edge, and elsewhere 0.012, for what goes about
+inside. At 0.045 all round it looks as the original does, whose picture is far less bright there than its lamps' numbers make it; why is not known.
+To see it: `--try-moves wear,940 --live <a recording>` (N: the first of the five placements; 940 is the yellow one in `hab_airport`), or `wear,940,casts` with the shadow it has when it lies about.
+How it sits about the head: VR_MOMENTS.md, "The helmet".
 
 ## The place to step to
 

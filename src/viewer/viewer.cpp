@@ -198,6 +198,7 @@ Options read_options(int argc, char** argv) {
         else if (a == "--no-fog") o.effects.fog = false;
         else if (a == "--no-shafts") o.effects.shafts = false;
         else if (a == "--no-clothes") o.effects.clothes = false;
+        else if (a == "--no-helmet-shade") o.effects.helmet = false;
         else if (a == "--no-probes") o.effects.probes = false;
         else if (a == "--no-mixed") o.temporal.mixed = false;
         else if (a == "--sparks") o.temporal.sparks = std::clamp(std::atoi(next()), 0, 2);
@@ -2337,6 +2338,15 @@ int main(int argc, char** argv) try {
                     views = view_from(eye, std::atan2(to.x, to.z) * 57.29578f, std::atan2(to.y, std::hypot(to.x, to.z)) * 57.29578f, float(o.width) / float(o.height));
                 }
             }
+            if (int first = -1; std::sscanf(o.try_moves.c_str(), "wear,%d", &first) == 1) { // "wear,N[,casts]": the helmet whose five pieces are the placements from N on is on the head that looks; "casts": and has its shadow, as one that lies about
+                const gr::Mat4 m = gr::translate(o.at) * gr::rotate_y(o.heading * 0.0174533f) * gr::rotate_x(-o.pitch * 0.0174533f) * gr::scale({-1, 1, -1}) * gr::translate({0, -0.253f, -0.033f});
+                for (int i = 0; i < 5; i++) {
+                    LevelRenderer::Elsewhere e;
+                    e.place = first + i, e.worn = !o.try_moves.ends_with("casts");
+                    for (int k = 0; k < 3; k++) for (int c = 0; c < 4; c++) e.rows[k * 4 + c] = m.at(k, c);
+                    level.elsewhere.push_back(e);
+                }
+            }
             const int frames = o.live_run ? -1 : std::max(o.frames, 1);
             const bool held = o.try_moves.ends_with(",held"); // (the same moment, held still: what the picture should be)
             Uint64 start = 0;
@@ -2348,7 +2358,7 @@ int main(int argc, char** argv) try {
                 }
                 if (o.try_button[0] > 0 || o.try_button[1] > 0) for (auto& b : level.buttons()) b.in = o.try_button[0] / 1000, b.glow = o.try_button[1];
                 if (o.try_particles > 0) level.try_particles = o.try_particles + double(f) / 36, level.try_stop = o.try_stop;
-                if (!o.try_moves.empty() && !held && !o.try_moves.starts_with("poke") && !o.try_moves.starts_with("pull") && !o.try_moves.starts_with("stow")) pose_hands(float(f - frames));
+                if (!o.try_moves.empty() && !held && !o.try_moves.starts_with("wear") && !o.try_moves.starts_with("poke") && !o.try_moves.starts_with("pull") && !o.try_moves.starts_with("stow")) pose_hands(float(f - frames));
                 if (o.try_moves == "look") views = view_from(o.at + gr::Vec3{std::cos(o.heading * 0.0174533f), 0, -std::sin(o.heading * 0.0174533f)} * (0.015f * float(f - frames)), o.heading, o.pitch, float(o.width) / float(o.height));
                 SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu->device());
                 stats = frame(cmd, views);

@@ -64,6 +64,7 @@ layout(set = 3, binding = 0) uniform Frame {
     mediump vec4 round; // the light that goes round: how strong (0: none, the ambient instead), the ambient beside it; how far apart a shadow's texels are asked (0: once); how much what can be used glows now
     mediump vec4 button;  // how much a button for a finger shines now; what has to be found; what goes into her pockets, at rest
     vec4 cue;             // where what has to be found shines, fading out so far off (0: all of it)
+    vec4 window[3];       // INSIDE: from the world to where that window is a circle of radius 1 in the plane 0; the head's side is above that
 };
 layout(set = 3, binding = 1) uniform Material {
     vec4 tint;     // and the diffuse UV scale
@@ -82,7 +83,20 @@ half brightness(half3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 #ifndef MAY
 layout(constant_id = 0) const uint MAY = 0xFFFFFFFFu;
 layout(constant_id = 1) const uint STRIPS = 1u;
+layout(constant_id = 2) const uint INSIDE = 0u; // 1: of a helmet on the player's head: lamps get in by its window
 #endif
+
+// How much of a lamp that way gets in by the window: the shell and the head are before the others. The edge is soft, as no lamp is a point. And it is a part of it only:
+// in full the panels below the eyes went white under a lamp near by (docs/RENDERER.md, "The visor").
+// Some gets about in there whichever way the lamp is: without that the helmet went from yellow to black as the head turned.
+#define IN_HELMET 0.07
+#define ABOUT_HELMET 0.012
+half let_in(vec3 way) {
+    const vec4 at = vec4(v_pos, 1.0);
+    const vec3 from = vec3(dot(window[0], at), dot(window[1], at), dot(window[2], at)), to = vec3(dot(window[0].xyz, way), dot(window[1].xyz, way), dot(window[2].xyz, way));
+    if (to.z >= -1e-4) return ABOUT_HELMET;
+    return mix(IN_HELMET, ABOUT_HELMET, smoothstep(0.4, 1.6, length(from.xy + to.xy * (max(from.z, 0.0) / -to.z))));
+}
 
 float squared(float x) { return x * x; }
 half fourth(half x) { half two = x * x; return two * two; }
@@ -275,7 +289,8 @@ void main() {
                 const half s1 = along + from, s2 = along + to;
                 const half facing = max(n_q * (angle_to(s2, away) - angle_to(s1, away)) + n_a * 0.5 * log2((s2 * s2 + away * away) / max(s1 * s1 + away * away, 0.001)), 0.0);
                 const vec4 color = lights[id].color;
-                const half3 light = min(color.rgb * (fall_off(d, color.w, more) * facing), vec3(5000.0));
+                half3 light = min(color.rgb * (fall_off(d, color.w, more) * facing), vec3(5000.0));
+                if (INSIDE != 0u) light *= let_in(way);
                 lit += light;
                 if (shape.w > 0.0) {
                     // (In full: on polished glass half precision drew it as bands.)
@@ -323,6 +338,7 @@ void main() {
                     cone *= open;
                 }
             }
+            if (INSIDE != 0u) cone *= let_in(w);
             const half3 color = min(from.rgb * (fall_off(d, from.w, more.xy) * cone), vec3(5000.0)) * beam;
             half facing = clamp(n_l, 0.0, 1.0);
             if (shape.z > 0.0) { // light through a little
