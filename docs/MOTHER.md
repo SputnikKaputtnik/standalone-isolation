@@ -34,7 +34,7 @@ on the headset, so a new sentence needs no build. `src/mother/mind.*` finds what
 
 1. A question that stands over a sentence (`? how old is the ship / when was the ship built`) is answered with it. That is most of what is asked: about 2000 wordings.
 2. Else the words are looked for in all sentences, rare ones counting more, and the best one is the answer.
-3. "He" and "she" are whoever was spoken of last ("who is kane", "how did he die"). The `@ he` and `@ she` lines on top of the cards name the people.
+3. "He" and "she" are whoever was spoken of last ("who is kane", "how did he die"), and so is nobody at all ("how old?"). The `@ he` and `@ she` lines on top of the cards name the people.
 4. What is classified she declines, and what she has nothing on she says so. The time is the headset's.
 
 She thinks for 1.8 s before she says anything. The original does not hurry either.
@@ -62,5 +62,4 @@ is 407 MB larger, and so is what it has in memory, but only while someone is sea
 
 New sentences can be added without training it again, but how well it picks those has not been measured. The model as it comes will not do here: it was never taught to answer with a letter.
 
-Not measured on the headset yet. It reads 203 numbers for a question on average, 258 at most; at the speed of the model before it, with the game running, that is 2 to 3 s. That one was read in 0.5 to 0.9 s, and
-about 50 frames of each of its answers of 1.8 to 2.5 s came late. Answers without the model cost nothing that shows.
+Measured on a Quest 3 with the game running, 14 questions: read in 0.8 to 1 s as she wakes, then 2.3 to 5.8 s for an answer, 3.8 on average, and some 100 frames of each came late. Answers without the model cost nothing that shows.

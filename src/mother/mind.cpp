@@ -30,6 +30,11 @@ const Set kSmall = split("a an the is are was were be been do does did of to in 
                          "would should has have had tell show give me about please any some much many your you i my we us our he she him her his they them their mother know not no so may enough before ship "
                          "ships vessel"); // words that say nothing of what is asked
 const Set kOf = split("he she him her his it its they them their"); // of whom was spoken before
+// "How old?", "married?": nothing but this, and it is asked of whom or what was spoken of last.
+const Set kShort = split("and how what when where is the a any"), kSizes = split("old age big long large");
+const std::map<std::string, std::string> kTraits = {{"old", "how old is "}, {"age", "how old is "}, {"birthday", "when is the birthday of "}, {"born", "when was born "}, {"birthplace", "birthplace of "},
+    {"married", "is married "}, {"family", "does have family "}, {"children", "does have children "}, {"kids", "does have children "}, {"job", "what is the job of "}, {"role", "what is the job of "},
+    {"profession", "what is the job of "}};
 const std::map<std::string, std::string> kSame = {
     {"old", "age"}, {"aged", "age"}, {"born", "birth"}, {"birthplace", "birth"}, {"birthday", "birth"}, {"job", "role"}, {"occupation", "role"}, {"find", "found"}, {"discovered", "found"}, {"discover", "found"},
     {"lost", "missing"}, {"disappear", "missing"}, {"vanish", "missing"}, {"big", "long"}, {"size", "long"}, {"length", "long"}, {"cargo", "cargo"}, {"gun", "weapon"}, {"buy", "bought"}, {"dead", "death"},
@@ -188,7 +193,17 @@ std::string Cards::named(const std::string& question, size_t name) const {
     std::array<int, 2> who = last_;
     const std::vector<int> in = people(question);
     for (size_t i = in.size(); i-- > 0;) who[people_[size_t(in[i])].she] = in[i];
-    std::vector<std::string> w = words(question);
+    std::vector<std::string> w = words(question), traits;
+    for (const std::string& x : w) if (!kShort.contains(x)) {
+        const auto same = [&](const std::string& t) { return t == x || (t.size() == x.size() && slip(t, x)); };
+        const auto one = std::find_if(kTraits.begin(), kTraits.end(), [&](const auto& t) { return same(t.first); });
+        const auto size = std::find_if(kSizes.begin(), kSizes.end(), same);
+        traits.push_back(one != kTraits.end() ? one->first : size != kSizes.end() ? *size : "");
+    }
+    if (traits.size() == 1 && !traits[0].empty()) {
+        if (latest_ >= 0 && kTraits.contains(traits[0])) return kTraits.at(traits[0]) + people_[size_t(latest_)].names[std::min(name, people_[size_t(latest_)].names.size() - 1)];
+        if (latest_ < 0 && topic_ >= 0 && kSizes.contains(traits[0])) return "how " + traits[0] + " is the " + topics_[size_t(topic_)][0];
+    }
     for (size_t i = 0; i < w.size(); i++) {
         const bool is = w[i].ends_with("'s");
         const std::string x = w[i].substr(0, w[i].size() - (is ? 2 : 0));
@@ -379,6 +394,7 @@ std::string Cards::answer(const std::string& typed, const Picks& picks) {
         if (const auto a = std::find_if(asked.begin(), asked.end(), is); a != asked.end()) last_[she] = *a;
         else if (std::count_if(told.begin(), told.end(), is) == 1) last_[she] = *std::find_if(told.begin(), told.end(), is);
     }
+    latest_ = !asked.empty() ? asked.back() : told.size() == 1 ? told[0] : -1;
     if (f[0]->secret) return std::exchange(secret_, f[0]->text) == f[0]->text ? "Access denied. " + f[0]->text : "Unable to clarify.";
     // Yes or no only where it was asked for, and never against the sentence.
     if (!pick || pick->is == Pick::kOpen || !matches(question, "^(?:is|isn't|are|was|were|do|does|did|can|could|has|have|had|will|would|should|am)\\b") ||
@@ -428,7 +444,7 @@ void Mind::lives() {
     std::unique_ptr<Model> model;
     const Cards::Picks picks = [&](const std::string& question, const std::vector<const Cards::Fact*>& facts) -> std::optional<Cards::Pick> {
         if (!model) return std::nullopt;
-        // As it was trained (tools/mother/train.py): the question, the sentences with a letter each, the question again. It says a letter, or N, and may add yes or no.
+        // As it was trained (tools/mother/train_model.py): the question, the sentences with a letter each, the question again. It says a letter, or N, and may add yes or no.
         std::vector<int> p;
         for (size_t count = facts.size(); count > 0; count--) {
             std::string text = "Question: " + question + "\n";

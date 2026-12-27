@@ -504,6 +504,7 @@ E The medical status of Amanda Ripley after hypersleep is normal.
 ~ what is your job / what is your current position
 = You are Amanda Ripley, engineer, employed by Weyland-Yutani.
 ? what is my job / why am i here / what am i doing here / what should i do / what do i do
+? where should i go / what now / what do i do now / what should i do now / what is next
 = You are part of the team that retrieves the flight recorder of the Nostromo.
 ? what is my rank / what is my clearance / what is my clearance level
 ? what rank does the player have / does the player have a rank aboard the torrens
@@ -795,6 +796,7 @@ S The central computer of Sevastopol station is called Apollo.
 ~ when did the last signal come / was the last signal received after november 24, 2137 / was the last signal received today
 H The last routine signal from Sevastopol station was received on November 24, 2137.
 ~ when did the last hail
+? any news / anything new / what is new / news / is there any news
 E Sevastopol station has not answered any automatic hail since November 24.
 ? why does sevastopol not answer / what happened to sevastopol / what is wrong with sevastopol / what happened on sevastopol / why is sevastopol silent / what is wrong on sevastopol
 ~ what caused the silence / why is there no communication from sevastopol / did sevastopol station contact anyone recently / is the silence permanent / is the reason for the silence unknown / does sevastopol station have a known issue / is the reason for the silence known / has communication been established with sevastopol station
@@ -1002,6 +1004,11 @@ E Five human sized signatures are registered aboard the Torrens.
 E! Data on LV-426 is restricted to the company.
 
 == MOTHER | mother, mu-th-ur, muthur, you, your, yourself, computer, machine, ai, who are you, your name, what are you, purpose, help, can you do
+? you are smart / you are clever / you are intelligent / you are great / you are good / you are nice / you are funny / you are cool / you are amazing / you are the best / i like you / you are stupid / you are dumb / you are useless / you are crazy / you are annoying / you are boring / you suck / idiot / good job / well done / wow / cool / nice / great / awesome / interesting / impressive / lol / haha / smart / funny
+? oh no / oh / oops / hm / hmm / yes / no / maybe / never mind / you are weird / you are strange
+E Statement noted. State your inquiry.
+? list all files / list all classified files / list all classified mission files / list classified files / list all restricted files / show all files / show me all files / show classified files / show restricted files / which files are classified / which files are restricted / what is classified / what is restricted / give me access / grant access / password / what is the password / enter password
+E Classified files are not listed on this interface.
 ? are you alive / are you human / are you real / are you a machine / are you conscious / are you a person / are you a robot
 ~ how is this interface different from a living being / why does the interface not respond like a living being / is this interface self-aware / is this interface capable of independent thought / is this interface sentient / does this interface have consciousness
 ? are you a synthetic / are you an android
@@ -1026,6 +1033,7 @@ E Mother does not experience emotions.
 ? can you lie / are you lying / are you honest / do you tell the truth / can i trust you / do you have secrets
 ? is mother always honest / is mother capable of telling the truth
 ~ who can't lie / where are some records / how does mother ensure truthfulness / why are some records restricted / can some records be accessed freely / are there any lies on the ship / is there a limitation on mother's capabilities / are some records inaccessible / can mother sometimes be untruthful / are all records accessible
+? are you sure / really / is that true / is that right / are you certain
 E Mother is not able to lie, but some records are restricted.
 ? is there any connection between the two mothers / who does the torrens mother not have a connection to / is the torrens mother related to the nostromo mother
 ~ what is the relationship between the torrens mother and the nostromo mother / how is the torrens mother different from the nostromo mother / why do they not have a connection / what is the distinction between the two mothers / are the two mothers separate entities / does the torrens mother have a connection to the nostromo mother / is there a relationship between the torrens mother and the nostromo mother / are the torrens mother and the nostromo mother the same entity
@@ -1064,6 +1072,7 @@ E Mother of the Torrens has no connection to the Mother of the Nostromo.
 
 == CONTROLS | open, close, door, lights, turn, switch, start, stop, launch, self destruct, destruct, autodestruct, unlock, lock, change course, call, send, message, activate, override, play
 ? open * / close * / unlock * / lock * / start * / stop * / launch * / turn * / switch * / activate * / deactivate * / shut * / set * / change * / play * / kill * / destroy * / increase * / reduce * / dim * / fly *
+? reboot / restart / reset / log off / log out / quit / exit / hack / hack the system
 E This interface is for inquiry only, and ship controls are on the bridge.
 ? self destruct / how do i start the self destruct / start the self destruct / start self destruct / activate the self destruct / activate self destruct / destroy the ship / blow up the ship / is there a self destruct / can you destroy the ship
 ? who can start emergency destruct / how is emergency destruct started
@@ -1078,6 +1087,7 @@ E Messages are sent by Connor from the bridge.
 ? are there problems / is there a problem / any problems / what is broken / is anything broken / is something broken
 ? are there technical problems on record / has any life support system malfunctioned
 ~ have any malfunctions been recorded in the life support area / has maintenance been required for the life support systems / has there been any downtime with the life support / have any alarms been triggered in the life support area / have there been any recorded issues with the life support
+? error / errors / any errors / is there an error / system error / system status / system check / status report / run diagnostics / diagnostics / self test / run a self test
 E There are no technical problems on record.
 ? is life support on the torrens stable / is life support on the torrens functioning properly / what is the current status of life support on the torrens
 ~ does the torrens have a fully operational life support system
@@ -1348,6 +1358,18 @@ W Mars is settled and belongs to the Three World Empire.
 W Titan is a moon of Saturn. It is settled and belongs to the Three World Empire.
 
 == WORDS OF SPACE | light year, parsec, gas giant, freeport, jovian, orbit, spaceflight, meaning, mean, definition
+? what is a solar system / what is a star system / what is a planetary system
+H A solar system is a star with everything that circles it.
+? what is a galaxy / what is the milky way
+H A galaxy holds billions of stars. All settled systems lie in one small corner of the Milky Way.
+? what is a moon / what is a satellite
+H A moon is a body that circles a planet.
+? what is a black hole / are there black holes
+H A black hole is a mass so dense that not even light leaves it.
+? what is a starship / what is a spaceship / what is a star freighter
+H A starship is a vessel that travels between the stars.
+? what is a space station / what is an orbital station
+H A space station is a place in orbit where people live and work.
 ? what is a light year / how long is a light year / how far is a light year / define light year
 ? what does a light year describe / is a light year a fixed distance
 ~ where does the distance of a light year come from / how many kilometers in a light year / is a light year a measure of distance / how long does it take for light to travel a light year / can a light year be measured in years / what is the distance that light travels in one year / does a light year involve the speed of light / is a light year less than a year
@@ -1391,6 +1413,7 @@ H A science officer handles research, samples and medical questions aboard a shi
 ~ who plots the course of a ship / where is the position watched from / how does the navigator do it / is the navigator also responsible for the position / do i need to know the course / are there other tasks for a navigator / does a navigator watch the ship's position / do i need to watch the position myself
 H A navigator plots the course of a ship and watches its position.
 ? what is a clearance level / what does clearance level mean / how do i get a higher clearance level / can you raise my clearance / which clearance level do i need / who has the highest clearance level / who has the highest clearance
+? who can read your files / who can read the files / who may read the files / who has access to your files / who can read classified files / who has access to classified files
 S Clearance levels decide which files may be read. Aboard, Taylor has the highest with level 4.
 ? what is salvage / what does a salvage ship do / what does salvage mean / what is a salvage crew
 ? are they a salvage ship / do they sell recovered items

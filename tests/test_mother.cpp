@@ -147,6 +147,9 @@ TEST(mother_knows_who_he_and_she_are) {
     CHECK(says("how old is connor", "Connor is 34 years old.") && says("how old is she", "Verlaine is 48 years old.") && says("how old is he", "Connor is 34 years old.")); // (each for himself)
     CHECK(says("how did kane die", "Kane is missing.") && says("and how did he die", "Kane is missing."));
     CHECK(says("is ellen alive", "Ellen Ripley is missing.") && says("is she alive", "Ellen Ripley is missing.")); // (by any of her names)
+    // Nothing but what is asked of someone: of whom the last answer was about.
+    CHECK(says("how old is connor", "Connor is 34 years old.") && says("how did kane die", "Kane is missing.") && !says("how old?", "Connor is 34 years old."));
+    CHECK(says("who is the captain", "The captain is Diane Verlaine.") && says("how old?", "Verlaine is 48 years old.") && says("how ild", "Verlaine is 48 years old."));
     cards.forget();
     CHECK(!says("how did he die", "Connor is 34 years old."));
 }

@@ -37,7 +37,7 @@ public:
     void learns(const Meaning& meaning); // (needed once, for `near`)
     // Answers a question, in small letters. `picks` has the model choose from what is near.
     std::string answer(const std::string& question, const Picks& picks);
-    void forget() { topic_ = -1, count_ = 0, secret_.clear(), last_ = {-1, -1}; } // someone else sits there
+    void forget() { topic_ = -1, count_ = 0, secret_.clear(), last_ = {-1, -1}, latest_ = -1; } // someone else sits there
     static std::string now(); // the time as she says it
 
 private:
@@ -46,6 +46,7 @@ private:
     std::string named(const std::string& question, size_t name = 0) const; // "how old is she": "how old is verlaine"
     std::vector<Person> people_;
     std::array<int, 2> last_{-1, -1}; // the man and the woman who were spoken of last
+    int latest_ = -1; // whom the last answer was about, if it was about someone
     std::vector<std::vector<std::string>> topics_;
     std::vector<Fact> facts_;
     std::map<std::string, double> rare_;
