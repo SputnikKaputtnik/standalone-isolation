@@ -143,6 +143,7 @@ Options read_options(int argc, char** argv) {
         else if (a == "--no-wheel") o.comfort.wheel = false;
         else if (a == "--no-ladders") o.comfort.ladders = false;
         else if (a == "--ladder-shift") o.comfort.ladder_shift = true;
+        else if (a == "--no-solid-ladders") o.comfort.ladder_solid = false;
         else if (a == "--ladder-blink") o.comfort.ladder_shift = false;
         else if (a == "--wheel-ray") o.comfort.wheel_ray = true;
         else if (a == "--wheel-to-hand") o.comfort.wheel_to_hand = true;
@@ -449,23 +450,20 @@ Display display_of(const Options& o) {
     return d;
 }
 
-// The game's interface has a strip over it and the same one under it (tools/recomp/runtime/quest_ui.c): what is shown at her hands, the prompt
-// with its button over the main one and her health under the other, each turned to her eyes.
+// The game's interface has a strip over it and the same one under it (tools/recomp/runtime/quest_ui.c): in it is what is shown over her main hand, the prompt
+// with its button, turned to her eyes.
 constexpr int kStrip = 64; // rows
-void at_hands(gt3r::xr::Session& session, int screen, float alpha, bool prompt) {
-    struct Piece { int hand; gt3r::xr::Session::PicturePart part; float width, middle, up; }; // middle: of what is in it, over its width; up: metres from the hand
-    static constexpr Piece kPieces[] = {{1, {0, 0, 736, kStrip}, 0.32f, 0.39f, 0.09f}, {0, {960, 0, 480, kStrip}, 0.22f, 0.22f, -0.09f}};
-    const gr::Vec3 head = session.head().pos;
-    for (const Piece& p : kPieces) {
-        gt3r::xr::Pose at;
-        if ((p.hand == 1 && !prompt) || !session.hand(p.hand, at)) continue;
-        const gr::Vec3 middle = at.pos + gr::Vec3{0, p.up, 0}, to = head - middle;
-        const float yaw = std::atan2(to.x, to.z) / 2, pitch = -std::atan2(to.y, std::hypot(to.x, to.z)) / 2;
-        gt3r::xr::Pose pose;
-        pose.qw = std::cos(yaw) * std::cos(pitch), pose.qx = std::cos(yaw) * std::sin(pitch), pose.qy = std::sin(yaw) * std::cos(pitch), pose.qz = -std::sin(yaw) * std::sin(pitch);
-        pose.pos = middle + gr::Vec3{std::cos(2 * yaw), 0, -std::sin(2 * yaw)} * ((0.5f - p.middle) * p.width);
-        session.show_picture(screen, pose, p.width, alpha, p.part);
-    }
+void at_hand(gt3r::xr::Session& session, int screen, float alpha) {
+    constexpr gt3r::xr::Session::PicturePart kPart = {0, 0, 736, kStrip};
+    constexpr float kWidth = 0.32f, kMiddle = 0.39f, kUp = 0.09f; // kMiddle: of what is in it, over its width; kUp: metres from the hand
+    gt3r::xr::Pose at;
+    if (!session.hand(1, at)) return;
+    const gr::Vec3 middle = at.pos + gr::Vec3{0, kUp, 0}, to = session.head().pos - middle;
+    const float yaw = std::atan2(to.x, to.z) / 2, pitch = -std::atan2(to.y, std::hypot(to.x, to.z)) / 2;
+    gt3r::xr::Pose pose;
+    pose.qw = std::cos(yaw) * std::cos(pitch), pose.qx = std::cos(yaw) * std::sin(pitch), pose.qy = std::sin(yaw) * std::cos(pitch), pose.qz = -std::sin(yaw) * std::sin(pitch);
+    pose.pos = middle + gr::Vec3{std::cos(2 * yaw), 0, -std::sin(2 * yaw)} * ((0.5f - kMiddle) * kWidth);
+    session.show_picture(screen, pose, kWidth, alpha, kPart);
 }
 
 // A picture in space, by the way its right, its top and its face look.
@@ -790,6 +788,7 @@ int run_headset(Options& o) {
     Wheel wheel;
     TryWheel try_wheel;
     TryClimb try_climb;
+    float try_poke = -1, poke_to = 0; // --orders "poke": seconds since; how far from the button the finger goes
     Ladder ladder;
     const LevelRenderer::Rungs* rungs = nullptr; // the ladder she is near, and climbs by hand,
     Ladder::Shape rungs_are;
@@ -863,6 +862,7 @@ int run_headset(Options& o) {
         return ladder.on();
     };
     float put[3] = {}, puts = 0; // --orders put, and for how much longer at most
+    bool wheel_there = false; // the game's wheel is on its picture by itself, to be shown
     uint32_t wheel_at = 0; // LiveFrame::wheel, while the hand points at something in it
     double ordered_since = 0, orders_next = 0;
     float look_up = 10; // (none: as the head is)
@@ -917,6 +917,7 @@ int run_headset(Options& o) {
             else if (line == "documents") moments.try_documents();
             else if (line == "lever") moments.try_lever();
             else if (line.starts_with("wheel ")) try_wheel = TryWheel(line.substr(6));
+            else if (line.starts_with("poke")) try_poke = 0, poke_to = line.size() > 5 ? std::stof(line.substr(5)) / 1000 : -0.012f; // "poke [MILLIMETRES]": the nearest button for a finger, pressed by one; or it stops so far before it
             else if (line.starts_with("climb ")) try_climb = TryClimb(line.substr(6));
             else if (line == "flare" || line.starts_with("flare ")) {
                 const auto says = [&](const char* w) { return line.find(w) != line.npos; };
@@ -1057,6 +1058,7 @@ int run_headset(Options& o) {
             if (moments.has_flare()) all.axes[4] = all.axes[5] = 0; // (lit and thrown by the hand that has it)
             if (moments.games_flare()) all.buttons &= ~4u; // (X lights it, or has it aimed and put down, by the game's own arms, behind the hand's back)
             if (moments.presses()) all.buttons |= 1;
+            wheel_there = game->wheel(wheel.shown()); // (before it is asked for it)
             game->pad(panel_open ? Pad{} : all);
         }
         const float turn = game ? 0 : stick(SDL_GAMEPAD_AXIS_RIGHTX);
@@ -1176,15 +1178,17 @@ int run_headset(Options& o) {
             gt3r::xr::Pose pose;
             pose.pos = {place.x(kAhead), place.y(), place.z(kAhead)};
             pose.qw = std::cos(place.yaw() / 2), pose.qy = std::sin(place.yaw() / 2);
-            if (wheel.shown() && !film) { // the game's own, its round part alone, where the hand asked for it
-                const float wide = Wheel::kRing * kWheelPart.w / kWheelRing;
-                session->show_picture(screen, facing_pose(wheel.middle() + wheel.right() * ((kWheelPart.x + kWheelPart.w / 2.0f - kWheelX) * Wheel::kRing / kWheelRing), wheel.right(), wheel.top(), wheel.face()), wide, 1, kWheelPart);
-                if (live.wheel) {
+            if (wheel.shown() && !film) { // the game's own, its round part alone, where the hand asked for it: as soon as it is there without what lies round it
+                if (wheel_there) {
+                    const float wide = Wheel::kRing * kWheelPart.w / kWheelRing;
+                    session->show_picture(screen, facing_pose(wheel.middle() + wheel.right() * ((kWheelPart.x + kWheelPart.w / 2.0f - kWheelX) * Wheel::kRing / kWheelRing), wheel.right(), wheel.top(), wheel.face()), wide, 1, kWheelPart);
+                }
+                if (live.wheel && wheel_there) {
                     if (display.comfort.wheel_ray) if (gt3r::xr::Pose aim; session->aim(wheel.hand(), aim)) session->show_pointer(aim.pos, wheel.end(), false, kBeam, {0.45f, 1.0f, 0.6f}, wheel.open() ? 0.6f : 0.0f);
                     if (wheel.open() && cross >= 0) session->show_picture(cross, facing_pose(wheel.end() + wheel.face() * 0.004f, wheel.right(), wheel.top(), wheel.face()), 0.022f, wheel.points() ? 1.0f : 0.7f);
                 }
             } else if (film || moments.interface() > 0) session->show_picture(screen, pose, kWidth, film ? 1 : moments.interface(), {0, kStrip, 1920, 1080});
-            if (!film && person.on()) at_hands(*session, screen, moments.interface(), !moments.stays() && !wheel.shown());
+            if (!film && person.on() && !moments.stays() && !wheel.shown()) at_hand(*session, screen, moments.interface());
         }
         if (game) { // how a flare is lit, beside the hand that has one, until one was
             if (moments.lit_flare() && !wanted.comfort.knows_flares) wanted.comfort.knows_flares = true, keep_display(), std::printf("a flare was lit: no more telling how\n");
@@ -1299,13 +1303,28 @@ int run_headset(Options& o) {
                     held[h].from = held[h].at.at, held[h].along = axis(2) * -1.0f;
                 }
                 if (try_climb.at >= 0 && rungs) for (int h = 0; h < 2; h++) if (const auto& b = try_climb.is[h]; b.is) { // (so are both of who tries the ladder)
-                    const gr::Vec3 ahead = b.along, thumb = gr::normalize(gr::cross(ahead, gr::Vec3{0, 1, 0})) * -1.0f;
+                    // (over the eyes a hand reaches up, by the chest away; the thumbs inwards)
+                    const gr::Vec3 ahead = gr::normalize(b.along + gr::Vec3{0, std::clamp((b.at.y - ladder.eyes().y + 0.5f) * 2, 0.0f, 3.0f), 0}), thumb = gr::normalize(gr::cross(b.along, gr::Vec3{0, 1, 0})) * (h ? 1.0f : -1.0f);
                     held[h] = {true, {b.at, gr::cross(ahead, thumb), ahead * -1.0f, thumb * -1.0f}, 0, b.grip, b.from, ahead, false};
+                }
+                Comfort comfort = display.comfort;
+                if (try_poke >= 0) { // (its first finger comes to the nearest button from 20 cm before it, and goes back)
+                    const LevelRenderer::Button* b = nullptr;
+                    const gr::Vec3 eye = (views.eye[0] + views.eye[1]) * 0.5f;
+                    for (const auto& i : level->buttons()) if (level->place_shown(i.place) && (!b || gr::length(i.at - eye) < gr::length(b->at - eye))) b = &i;
+                    if ((try_poke += dt) > 4 || !b || !level->hand_rig().ready()) try_poke = -1;
+                    else {
+                        HandPose as;
+                        as.is = true, as.size = comfort.hand_size, as.ahead = b->out * -1.0f, as.thumb = {0, 1, 0}, comfort.hand_lean = 0;
+                        const float off = std::max(std::abs(try_poke - 2) * 0.13f - 0.012f, poke_to);
+                        held[1] = {true, {b->at + b->out * std::min(off, 0.2f) - level->hand_rig().tip(1, as, 1), gr::cross(as.ahead, as.thumb), as.ahead * -1.0f, as.thumb * -1.0f}};
+                        held[1].from = held[1].at.at, held[1].along = as.ahead;
+                    }
                 }
                 points = {held[1].is, held[1].from, held[1].along};
                 const gr::Mat4 facing = to_game * session->head().matrix();
                 const gr::Vec3 looks{-facing.at(0, 2), -facing.at(1, 2), -facing.at(2, 2)};
-                const Moments::Buzz buzz = moments.hands(*level, dt, held, (views.eye[0] + views.eye[1]) * 0.5f, looks, person.on() && !moments.stays() && !(live.flags & LIVE_PAUSED) && !panel_open, person.on() && !(live.flags & LIVE_PAUSED), display.comfort);
+                const Moments::Buzz buzz = moments.hands(*level, dt, held, (views.eye[0] + views.eye[1]) * 0.5f, looks, person.on() && !moments.stays() && !(live.flags & LIVE_PAUSED) && !panel_open, person.on() && !(live.flags & LIVE_PAUSED), comfort);
                 if (buzz.hand >= 0) session->vibrate(buzz.hand, buzz.strength, 0, buzz.seconds);
                 if (buzz.sound && game) game->sound(buzz.sound);
                 while (const char* s = moments.sound()) if (game) game->sound(s);

@@ -58,8 +58,10 @@ SDL_GPUTextureFormat block_format(const Texture& t) {
 }
 
 // The buttons that a finger presses, by their models: the middle of the front of what moves, the way it faces, its size, and how deep it goes back.
-struct ButtonShape { const char* model; gr::Vec3 at, out; float radius, deep; };
-const ButtonShape kButtons[] = {{"CUBICLE_SHOWER\\CUBICLE_SHOWER_DISPLAY", {-0.5914f, 1.26565f, 0.0027f}, {1, 0, 0}, 0.0419f, 0.0135f}};
+// (least: of how many triangles it is made. The box of the second level's fence has two small dark buttons, of the same model, beside the red one.)
+struct ButtonShape { const char* model; gr::Vec3 at, out; float radius, deep; size_t least = 12; };
+const ButtonShape kButtons[] = {{"CUBICLE_SHOWER\\CUBICLE_SHOWER_DISPLAY", {-0.5914f, 1.26565f, 0.0027f}, {1, 0, 0}, 0.0419f, 0.0135f},
+                                {"PUSHBUTTON_A\\PUSHBUTTON_A_DISPLAY", {0, 0.0125f, 0}, {0, 1, 0}, 0.0172f, 0.013f, 100}};
 
 // A surface's tints and where its pictures start, from its placement's constants.
 template <typename I> void set_constants(I& instance, const uint8_t* from) {
@@ -501,7 +503,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
             std::vector<uint16_t>& to = of(m.indices[t]) && of(m.indices[t + 1]) && of(m.indices[t + 2]) ? moves : rest;
             to.insert(to.end(), m.indices.begin() + ptrdiff_t(t), m.indices.begin() + ptrdiff_t(t + 3));
         }
-        if (moves.size() < 3 * 12) continue; // (a farther shape of it, without a button of its own)
+        if (moves.size() < 3 * b.least) continue; // (a farther shape of it, without a button of its own)
         Mesh button = m;
         button.indices = std::move(moves), m.indices = std::move(rest);
         cut_buttons[int(i)] = {int(meshes.size()), &b};
@@ -867,7 +869,7 @@ void LevelRenderer::find_ladders(const Level& level) {
         of->places.push_back(int(i));
         if (low.z < -0.5f) of->top = at.y + low.y + 0.63f;
         if (model.find("LADDER_END_FILLER") != std::string::npos) continue; // (it has none)
-        for (float y = low.y + 0.18f; y < (low.z < -0.5f ? low.y + 0.6f : high.y - 0.05f); y += 0.4f) of->up.push_back(at.y + y);
+        for (float y = low.y + 0.1985f; y < (low.z < -0.5f ? low.y + 0.6f : high.y - 0.05f); y += 0.4f) of->up.push_back(at.y + y); // (their middles)
     }
     std::erase_if(ladders_, [](const Rungs& l) { return l.top < -1e8f || l.up.size() < 3; });
     for (Rungs& l : ladders_) {

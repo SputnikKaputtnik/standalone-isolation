@@ -13,6 +13,8 @@ std::string given[3];
 int (*run)(int, char**, void (*)(const LiveFrame*, const LiveLists*));
 void (*say_pad)(const int16_t*, uint32_t);
 unsigned (*screen_shown)(int*);
+void (*say_wheel)(int);
+int (*wheel_is_seen)();
 void (*say_head)(const LiveHead*);
 void (*say_pace)(double);
 void (*say_jump)(const char*, const char*);
@@ -36,6 +38,7 @@ GameHost& GameHost::start(const std::string& libraries, const std::string& playe
         if (const auto films = reinterpret_cast<void (*)(void (*)(const LiveFilm*, int, int, const uint8_t*))>(dlsym(player_parts, "player_films"))) films(film);
         const auto give = reinterpret_cast<void (*)(void*)>(dlsym(player_parts, "player_screen"));
         if (give && screen) give(screen), screen_shown = reinterpret_cast<decltype(screen_shown)>(dlsym(player_parts, "player_screen_shown"));
+        say_wheel = reinterpret_cast<decltype(say_wheel)>(dlsym(player_parts, "player_wheel")), wheel_is_seen = reinterpret_cast<decltype(wheel_is_seen)>(dlsym(player_parts, "player_wheel_seen"));
     }
     if (!say_pad) say_pad = reinterpret_cast<decltype(say_pad)>(dlsym(library, "player_pad")); // (on the PC it is all one)
     given[0] = "game", given[1] = libraries, given[2] = player;
@@ -82,6 +85,11 @@ void GameHost::head(const LiveHead& head) { if (say_head) say_head(&head); }
 void GameHost::sound(const char* event) { if (say_sound) say_sound(event); }
 
 void GameHost::jump(const std::string& level, const std::string& start) { if (say_jump) say_jump(("Production\\" + level).c_str(), start.c_str()); }
+
+bool GameHost::wheel(bool at_hand) {
+    if (say_wheel) say_wheel(at_hand);
+    return at_hand && (!wheel_is_seen || wheel_is_seen());
+}
 
 bool GameHost::interface_shown() const {
     int now = 0;

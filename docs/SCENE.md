@@ -165,6 +165,18 @@ is told by +0x5C, made of where it is among the level's scripts (`by_touch`). Tw
 an animation, and the interface is not put away. `own_uses` never offers it, so it has neither a prompt nor the pad's button; `LiveFrame::button` says that it is within 3 m and
 can be pressed, and a press comes back as a terminal's touch does (`LiveHead::presses`). Tried in the original game: on at once, and off again, with her own eyes kept.
 
+**The fence of the second level** (HAB_Airport, across from the first ladder) is lowered by the red button on a switch box. The button is `AYZ\CONTROLS\PUSHBUTTON_A`
+(0x77EF54E0) inside a `WALL_CONTROL_PACKAGE`, whose icon is its own (0xA4126B28, +0x5C 0xF0A2581B) and stands at the foot of the box, 1.6 m under the button.
+
+- **Three links** of that button's script are changed: what would put her weapon away and play the animation says "pressed" at once; the interface stays; she is
+  not said to be busy. The step before ("bind character") is left, as the sound of the press hangs on it. The same script is in some twenty other places of other
+  levels, all untouched so far: it is changed only where the script has that part of the airport (0x48A8EE82).
+- **She may go nearer** (`fence_step`, `terminal.c`). An unseen wall keeps her 1.14 m from the box, though the floor goes on for 0.45 m, up to a gutter. In a piece
+  1.1 m wide straight before the box she may go on to 0.72 m. She is moved there as on a ladder (nothing of the game's stops her), and kept in that piece by its bounds alone.
+
+Tried on the PC: pushing on, and to either side, she stays in that piece; the finger's press is heard, the ramp lowers with its sound and alarm, and she walks
+through; with a hand tracked the pad's A does nothing there, and the closed fence still stops her.
+
 ## Who hears the pad
 
 `*(*0x4088C90 + 0xE8)` gives the interface its buttons (its step: 0xCD0010). From +0x90, 0x68 bytes for each of 36 buttons: how many
@@ -229,7 +241,7 @@ Its mover: one of 0x4086F80 (0xF8 bytes each): `+0` whose, `+0x18` its Havok bod
 All of the game's are one prefab, `ARCHETYPES\TRAVERSAL\LADDER_SCALABLE`: 28 that are climbed, in 11 levels. In the table of what can be used each has two records, for its foot and its top (+0x58 is 0xA66736D8 or 0xAC4C0267), both
 with the prefab's own place at +0x40: the foot. Which way it faces and how high it is they do not say.
 
-- **What they look like** is always of the same pieces (`LADDER_1M`, `LADDER_2M`, `LADDER_FILLER`, `LADDER_TOP` ...): 0.54 m wide, a rung every 0.4 m, the first 0.18 m over a piece's lower end, in a plane 0.31 m behind its middle.
+- **What they look like** is always of the same pieces (`LADDER_1M`, `LADDER_2M`, `LADDER_FILLER`, `LADDER_TOP` ...): 0.54 m wide, a rung every 0.4 m, the middle of the first 0.2 m over a piece's lower end, in a plane 0.31 m behind its middle.
   The top piece's lower end is 0.63 m under the upper floor. `LevelRenderer::find_ladders` puts the columns together from the level's things.
 - **She is carried** (`runtime/ladder.c`) as into a vent: "falls" off and "climbs" on while her step goes to where the viewer has her feet, at most 0.3 m a step. Nothing is met in that state, so it is the viewer that keeps her out of walls.
   With both hands open it is over, and she falls as ever.
@@ -279,6 +291,16 @@ hand's (docs/VR_MOMENTS.md, "Flares", "The wheel"). The functions were found wit
   hand points at nothing, and the function then does nothing.
 - **What to press** ("press X to activate", "hold LT to aim") is in the layer `pickupOverlay`: +0x474 what is to be told (1 activate, 2 aim, 3 throw, 4 nothing), +0x478 what is told; as they differ the film is given the words, and its
   `ShrinkGrenadePrompt` puts them away (`0xD057B0(layer, name)`). For a flare in the player's own hand `carried.c` (`hints`) calls that as soon as they come.
+
+## Her health
+
+- **What it is**: `her+0x344` (16 bits) of `+0x346` times `+0x348` (a float): 1000 of 1000 times 1 as a rule. The interface's layer `weaponstuff` looks at it each frame (`0xCD7280`) and
+  tells its film as it changes: `ForceSetPlayerHealthDisplay` or `ReduceHealthTo` with 0 to 100. A display of our own would read the three numbers.
+- **Its bar** is drawn by that film (`WEAPONSTUFF.GFX`, AS3), into a texture from the pool that prompts and containers' rows have theirs from, so that it cannot be told for certain by what is drawn. It comes
+  with every change, at a level's start, with a medikit in the hand and after a pause.
+- **Never shown.** At the hardest setting (`*(*0x4024F60 + 0x110) + 0x4C` is 3) the game hides it with the film's `setHudDisabled(true)`: the bar's clip then takes no "visible" from anyone. It says so as
+  the film begins, in `0xCD8AA0` and `0xCD8AE0` alone; `carried.c` (`health_hidden`) says it after them at every setting. The game's own mark of it (layer `+0x2B3`) is left as it is, since
+  at the hardest setting that takes the ammunition's count, too. The torch's battery is in the same clip, and is not shown either. (`forceHideHealthBar`, in the film as well, lasts only until the next change.)
 
 ## Sounds
 

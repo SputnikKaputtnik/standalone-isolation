@@ -140,7 +140,9 @@ void own_view_step(void) {
     const int far = by[0] * by[0] + by[1] * by[1] > 1; // (a metre in one step: not walked)
     float step[2] = {far ? 0 : by[0], far ? 0 : by[1]};
     int hangs;
-    const float on_ladder = ladder_step(&h, player, step, &hangs), up = hangs ? on_ladder : vent_step(&h, player, step), x = step[0], z = step[1]; // (into a vent and out of it: over the edge of its floor)
+    const float on_ladder = ladder_step(&h, player, step, &hangs);
+    if (!hangs) hangs = fence_step(player, step);
+    const float up = hangs ? on_ladder : vent_step(&h, player, step), x = step[0], z = step[1]; // (into a vent and out of it: over the edge of its floor)
     if (AT(uint8_t, player + 0x268)) { // moved by a step in her own space
         const float s = sinf(AT(float, player + 0x174)), c = cosf(AT(float, player + 0x174));
         AT(float, player + 0x830) = c * x - s * z;

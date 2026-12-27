@@ -12,6 +12,7 @@ together later.
 | What can be used | Everywhere | What the eyes look at glows, has its prompt in the middle of the picture, and gets the button | Built: the main hand (the right) points at it instead. Orange: point, and press A. Blue: take it with a grip (`viewer/glow.h`: all of its light at once, then down to half and back every 1.6 s for as long as the hand points; for orange a faint ray goes from the hand to it, a layer of its own over the eyes; blue has none, it was in the way). Our choice of it (`own_view.c`) is one the game's own rays from her eyes meet too, within its 2.5 m: nothing through a wall or from across the room, which once begun left her without hands and with the stick on the camera. What the game has nothing glow of (cupboards that can be searched, some terminals) our renderer lights (`light_up`). Run in the original game on the PC: from afar nothing is chosen, close by the cupboard is. The prompt is over that hand, her health under the other. What takes her card has neither glow, prompt nor button: the card is the only way |
 | The card | First level: the sign-in console by her locker. Every level: the emergency phones the game is saved at | A button starts an animation | Built (`viewer/card.h`), the console tried on the headset, the phones not yet: near a slot the card waits beside it, seen through; pointed at (within 18 degrees, no loose thing being straighter) it glows and a grip brings it to the hand, as with loose things; gripped it is solid, its handle in the fist wherever it was taken, and free; within 4 cm of the slot and about straight it is drawn onto the slot's line, and only what the hand does along that counts, with a light buzz; 7 cm out or 10 cm aside it is free again; let go it goes back. In whole (15 cm), the game's button is pressed for her and her own eyes are kept while its animation runs. It flies there from her chest, just behind what one sees, and back there when done or left behind. With cards by hand switched off, the button works as in the game |
 | The shower | First level, a few rooms in | The water was not drawn; a button and an animation worked it | Built: the water is drawn (docs/RENDERER.md, "Particles"), and the button is pressed with a finger ("Buttons" below) |
+| The fence at the first ladder | Second level, below the ladder | Out of a finger's reach, and an animation pressed it | Built: she may step up to the floor's edge, and presses it with a finger ("Buttons" below) |
 | Steps in the room | Everywhere | The eyes went and her body stayed: the two drifted apart for good | She follows (`viewer/first_person.h`): a lean of 15 cm is free, beyond that she is walked after the head, and wholly under it as the stick walks her; a wall or a table stops her, and the stick, but never the head: one can lean over it, and she comes after as soon as she can. A headset recentred moves nothing |
 | Doorways | Everywhere | The eyes jolted as one crossed them: brushing the frame held her for a frame, and the eyes took that for a wall | Made gentle (`viewer/first_person.h`; at worst 3 cm between two frames where it was 11). On the headset, eight times through the first door: never over 1.2 cm. To be felt by someone |
 | Her hands | Everywhere | None were shown | The game's own, to a little behind the wrist, where the controllers are; trigger and grip bend the fingers (`render/hand_rig.h`). While a scene has her: the game's own, on her arms, as it moves them; none in the pod |
@@ -44,7 +45,9 @@ What moves is cut out of the game's own model as the level is loaded (`kButtons`
 of the press as it is of a finger on a terminal that is off. A new one needs its shape there, its record in `by_touch` and, if an animation comes with it,
 its links in `terminal.c`.
 
-To see one without the headset: `viewer <level> --at ... --try-moves poke,-20 --live <a recording made there>`; `--try-button MILLIMETRES,GLOW`.
+A button of a strong colour of its own (the fence's is red) would be orange in the green light, so its red is held back as it shines.
+
+To see one without the headset: in the running game the order `poke` (`poke 60`: only to 6 cm before it); else `viewer <level> --at ... --try-moves poke,-20 --live <a recording made there>`; `--try-button MILLIMETRES,GLOW`.
 
 ## Out of the dark
 
@@ -160,7 +163,9 @@ What she carries is chosen at the hand (`viewer/wheel.h`): **B held is the right
 way the hand points, so that the wrist turns as far to each side. The hand points; where its ray meets the wheel is a small cross. **The button let go of on a thing puts it into that hand. The grip closed does the same** and so ends in holding it as ever. In the middle nothing
 happens, and nothing is lit there: what is lit is always what letting go would take. A thing is pointed at by its direction, from a little under half way out, so the cross need not be on it.
 
-- Nothing is behind it. The game lays a dark, lines and a frame over its whole picture while the wheel is up; `quest_ui.c` (`beside_wheel`) then lets only the wheel's own picture onto the finished one.
+- Nothing is behind it, not even as it opens. The game lays a dark, lines and a frame over its whole picture, beginning in the same frame as the wheel. From before the game is told of the button until its wheel has faded, only
+  the wheel's own picture goes onto the finished one (`runtime/wheel_alone.h`), and the wheel is shown only once two whole frames had it so: the headset may still have the picture before the last. That is some 60 ms later than the
+  first it could be seen.
 - It stays where it was opened, in the room: she walks and turns by the sticks and has it with her. If the player walks, it comes along once the head is 20 cm off.
 - It is the game's: we work its pad (B, and the ray's way as the left stick) and look at its picture. The choice is held for 0.1 s after the button, for the game to have seen it.
 - Y for less than 0.15 s is her torch as ever. Where she is not in control (a terminal, a menu, a film) both are the game's buttons.
@@ -192,6 +197,10 @@ once she stands before it again (she is herself 0.8 seconds before that, over a 
 
 - **Two hands on rungs**: the one that gripped last has the player. The other only holds on, is seen on its rung, and takes over from where it then is as the first lets go, so nothing jumps. That is what Meta's
   and Unity's own climbing do by default; the mean of both, the other way in use, moves the player by half of what each hand does. More than 0.6 m from its rung the second hand has let go.
+- **How it is held** (`viewer/rung_grip.h`): the rungs are bars of 57 by 60 mm with cut corners, too thick for a fist. Three ways of holding one (the palm before it, over its edge, on top of it) were fitted to the skin of her
+  hands, as the flare's grip was: 0.7 mm of a hand at most is in the rung at the size it has in play, under 3 mm at any size there is. The nearest to how the hand points is taken, or the same from below; as the arm comes down
+  it goes on to the next. Onto the rung and off it takes 90 ms. The thumb lies along the bar: hers does not reach under it.
+- **An open hand stops** at rungs and rails: it is seen before them (or just over or under a rung), wherever the real one is. Between two rungs it goes through. "Stops a hand" on the panel's Moving tab, `--no-solid-ladders`.
 - **Letting go**, anywhere but at the top: she falls, by the game's own rules, until the floor. A rung can be caught on the way.
 - **At the top**, from the eyes 0.35 m over the upper floor on, the place to step to is shown (docs/RENDERER.md, "The place to step to"): both hands let go, and it is a step up there behind a blink of half a second; or, by choice, a shift: the eyes go there in a straight line at 6 m/s, about 0.3 s, open.
   The choice is on the panel's Moving tab (`--ladder-shift`). For the settings that a player will see: **Ladder Teleport: Shift | Blink**.

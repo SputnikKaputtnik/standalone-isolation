@@ -87,6 +87,7 @@ int main(int argc, char** argv) {
         expect("the chest not taught", [](Display& w) { w.comfort.knows_stash = true; }, [&] { click(709, 398); });
         expect("the wheel on the game's screen", [](Display& w) { w.comfort.wheel = false; }, [&] { click(279, 488); });
         expect("over a ladder's top by a shift", [](Display& w) { w.comfort.ladder_shift = true; }, [&] { click(709, 533); });
+        expect("a ladder that stops no hand", [](Display& w) { w.comfort.ladder_solid = false; }, [&] { click(1007, 533); });
         expect("ladders by the button", [](Display& w) { w.comfort.ladders = false; }, [&] { click(279, 533); });
         expect("effects' tab", [](Display&) {}, [&] { click(896, 76); });
         expect("no water", [](Display& w) { w.effects.particles = false; }, [&] { click(279, 128); });

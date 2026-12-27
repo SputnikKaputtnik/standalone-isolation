@@ -187,3 +187,48 @@ TEST(ladder_finds_where_it_leads) {
     Ladder::find_top(s, solid);
     CHECK(s.lands.z > -0.87f);
 }
+
+// A hand on a thick rung, and one that is open by it (viewer/rung_grip.h).
+#include "viewer/rung_grip.h"
+TEST(rung_is_held_by_the_way_nearest_to_the_hand) {
+    const Ladder::Shape s = shape();
+    for (int h = 0; h < 2; h++) {
+        const V inwards = cross(s.out * -1.0f, V{0, 1, 0}) * (h ? 1.0f : -1.0f);
+        const struct { V ahead; int way; } all[] = {{{0, 1, 0}, 0}, {normalize(V{0, 1, -1}), 1}, {{0, 0, -1}, 2}, {normalize(V{0, -0.4f, -1}), 2}, {normalize(V{0, 1, 0.5f}), 0}};
+        for (const auto& a : all) for (const bool under : {false, true}) {
+            const V ahead{a.ahead.x, a.ahead.y * (under ? -1.0f : 1.0f), a.ahead.z};
+            const RungGrip::Hold is = RungGrip::choose(s, h, ahead, inwards * (under ? -1.0f : 1.0f));
+            CHECK(is.way == a.way && is.under == under);
+            const V rung{0.1f, s.rungs[3], 0};
+            const HandPose to = RungGrip::pose(s, rung, h, is, 1.2f);
+            const V fore = normalize(to.ahead), thumb = normalize(to.thumb), palm = cross(fore, thumb) * (h ? 1.0f : -1.0f), off = rung - to.at;
+            CHECK(near(dot(fore, thumb), 0, 1e-4f) && near(off.x, 0, 0.02f));
+            CHECK(dot(palm, off) > 0.03f && dot(palm, off) < 0.037f); // its palm to the rung,
+            CHECK(dot(thumb, inwards) * (under ? -1.0f : 1.0f) > 0.98f); // the thumb where the hand had it,
+            CHECK(dot(palm, s.out) < 0.1f && to.at.z > -0.02f); // and never from behind
+        }
+        // Not to and fro where two are as near.
+        const float edge = 0.7853982f / 2;
+        const RungGrip::Hold was = RungGrip::choose(s, h, {0, std::cos(edge - 0.05f), -std::sin(edge - 0.05f)}, inwards);
+        CHECK(was.way == 0 && RungGrip::choose(s, h, {0, std::cos(edge + 0.1f), -std::sin(edge + 0.1f)}, inwards, was).way == 0);
+        CHECK(RungGrip::choose(s, h, {0, 0.2f, -1}, inwards, was).way != 0);
+    }
+}
+TEST(open_hand_stops_at_the_bars) {
+    const Ladder::Shape s = shape();
+    const float up = s.rungs[3];
+    const auto hand = [](const V& at) { std::vector<RungGrip::Ball> b; for (int k = -3; k < 4; k++) b.push_back({at + V{0, 0.02f * float(k), 0}, 0.01f}); return b; };
+    CHECK(length(RungGrip::kept_out(s, hand({0, up, 0.1f}))) == 0);             // before it
+    CHECK(length(RungGrip::kept_out(s, hand({0, up + 0.2f, 0}))) == 0);         // through between two
+    CHECK(length(RungGrip::kept_out(s, hand({0.6f, up, 0}))) == 0);             // past its side
+    CHECK(length(RungGrip::kept_out(s, hand({0, up, -0.1f}))) == 0);            // behind it
+    const V out = RungGrip::kept_out(s, hand({0, up, 0.01f}));
+    CHECK(near(out.z, 0.03f, 0.001f) && out.y == 0);                            // in a rung: before it,
+    const V over = RungGrip::kept_out(s, hand({0, up + 0.09f, -0.02f}));
+    CHECK(over.z == 0 && over.y > 0 && over.y < 0.02f);                         // hardly in it, from over it: up again
+    CHECK(near(RungGrip::kept_out(s, hand({0.25f, up + 0.2f, 0})).z, 0.04f, 0.001f)); // in a rail
+    for (float y = 0; y < 0.4f; y += 0.01f) for (float z = -0.03f; z < 0.05f; z += 0.01f) { // wherever: it ends in none
+        const V at{0.05f, up + y, z}, by = RungGrip::kept_out(s, hand(at));
+        CHECK(length(RungGrip::kept_out(s, hand(at + by * 1.02f))) < 0.002f);
+    }
+}

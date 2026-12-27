@@ -185,6 +185,12 @@ static int draws_told(void) { // (and whether it is to be done: draws:N is, for 
             snprintf(to, sizeof to, "%s.%dx%d.rgba", path, wide, high);
             FILE* const f = fopen(to, "wb");
             if (f) fwrite(all, 4, (size_t)(wide * high), f), fclose(f);
+            if (getenv("ISO_DRAWS_KEEP")) { // (each of them, by when it was)
+                snprintf(to, sizeof to, "%s/%05d.%dx%d.rgba", getenv("ISO_DRAWS_KEEP"), told_of, wide, high);
+                FILE* const g = fopen(to, "wb");
+                if (g) fwrite(all, 4, (size_t)(wide * high), g), fclose(g);
+                printf("draw: kept %s\n", to);
+            }
         }
     }
     // Onto the finished picture the wheel alone is drawn; as the next one would be, that goes to a file, too.
@@ -244,7 +250,7 @@ void pc_own_begin(void) {
     }
     if (!steps_begin(guest_around, guest_instead, guest_call) || !guest_around(0xb99a30, frame_begins, NULL) || !guest_around(0xc28c30, own_view_step, NULL)
         || !guest_around(0xb99a60, own_view_look, NULL) || !guest_around(0xbf98f0, own_view_look, NULL) || !guest_around(0xc269f0, own_uses, own_uses_after)
-        || !guest_around(0xd000c0, terminal_roll, terminal_rolled) || !guest_around(0xd06d70, wheel_says, wheel_said) || !guest_instead(0xcd5270, NULL) || !guest_instead(0xcd5660, NULL) || !guest_around(0xb99fa0, NULL, frame_ends) || !guest_around(0x1917e90, film_step, NULL)) { SAY("a step is missing\n"); abort(); } // (as quest_run.c)
+        || !guest_around(0xd000c0, terminal_roll, terminal_rolled) || !guest_around(0xd06d70, wheel_says, wheel_said) || !guest_around(0xcd8aa0, health_shown, health_hidden) || !guest_around(0xcd8ae0, health_shown, health_hidden) || !guest_instead(0xcd5270, NULL) || !guest_instead(0xcd5660, NULL) || !guest_around(0xb99fa0, NULL, frame_ends) || !guest_around(0x1917e90, film_step, NULL)) { SAY("a step is missing\n"); abort(); } // (as quest_run.c)
     terminal_begin(guest_call_with), ladder_begin(guest_call_with), carried_begin(guest_call_with, guest_floats), wheel_begin(guest_first), jump_begin(guest_call_with, saves_aside), sounds_begin(guest_call_with);
     pthread_t t;
     pthread_create(&t, NULL, listens, NULL);

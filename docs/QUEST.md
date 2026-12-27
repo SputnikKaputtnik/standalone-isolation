@@ -156,14 +156,14 @@ Seen working, from the start to the first level by controller presses alone: the
 calibration, the pause menu over the world and back. The menu on Back opens to bars and static; whether that is all it has so
 early is not known.
 
-Prompts and the HUD ("Ⓐ SIGN IN", objectives, health) are first drawn into small textures, and those onto the finished picture
+Prompts and the HUD ("Ⓐ SIGN IN", objectives) are first drawn into small textures, and those onto the finished picture
 by draws without indices. Of such draws only those that show a texture the interface drew into are done: the rest are the game's
 own picture. The buttons shown are the pad's once it has been used.
 
-The prompt (736x64) and the health (480x64) are shown at her hands. The surface has 64 rows more over and under the game's 1080, and these two
-are drawn there instead, by the game's own means; the viewer shows each piece as a layer of its own (`at_hands`, viewer.cpp). They are known
-by their texture's size and by covering the corner where they are known to be, worked out for each draw from its constants. (Not by the texture:
-the game has these from a pool and swaps them about, which had the health flicker between the hand and the picture.)
+The prompt (736x64) is shown at her hand. The surface has 64 rows more over and under the game's 1080, and it is drawn there instead, by the
+game's own means; the viewer shows that piece as a layer of its own (`at_hand`, viewer.cpp). It is known by its texture's size and by covering
+the corner where it is known to be, worked out for each draw from its constants. (Not by the texture: the game has these from a pool and swaps
+them about.) The bar of her health, which was the other such piece, is never drawn: docs/SCENE.md, "Her health".
 
 Monitors in the world show films of the same kind, drawn here too and shown by the level's renderer (docs/SCENE.md).
 

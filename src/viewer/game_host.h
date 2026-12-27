@@ -22,6 +22,8 @@ public:
 
     // Its interface, drawn into `screen` (an ANativeWindow): whether its last frame had any.
     bool interface_shown() const;
+    // Once a frame, before what the controller says: a hand has the game's wheel, and so nothing else is drawn round it. True: it is there by itself, to be shown.
+    bool wheel(bool at_hand);
 
     // The scenes since the last call, in their order: each says only what changed.
     std::vector<Scene> take();

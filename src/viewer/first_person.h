@@ -25,6 +25,7 @@ struct Comfort {
     bool wheel_ray = true;   // the ray from the hand to it is seen
     bool wheel_to_hand = true; // it faces the hand; else the eyes
     bool ladder_shift = false; // off a ladder's top: the eyes go there, quick and straight; off: a blink
+    bool ladder_solid = true; // an open hand stops at a ladder's rungs and rails (viewer/rung_grip.h)
     bool ladders = true;     // ladders climbed hand over hand (viewer/ladder.h); off: by the button, as the game has it
     bool calls = true;       // what goes into her pockets pulses slowly where it lies (glow.h, Call)
     bool knows_flares = false; // she has lit a flare: the player needs no telling how
