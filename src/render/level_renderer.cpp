@@ -1963,7 +1963,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
             Instance& i = out[at];
             std::memset(i.rows, 0, sizeof i.rows);
             i.rows[0] = float(first_bone);
-            i.room = -1;
+            i.room = -1, i.emits = 0; // (as its material says: else what was here before, a lamp's that flickers)
             i.lightmap = around;
             set_constants(i, o.constants);
             const int surface = figure_surfaces_[size_t(p.renderable)];
