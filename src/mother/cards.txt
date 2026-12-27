@@ -8,8 +8,8 @@
 #   @ he / @ she  the people, each with their names: whoever was spoken of last is meant by "he" and "she". The first name is put in its place.
 # It is December 11, 2137, and the Torrens nears Sevastopol. What comes after that, she does not know.
 
-@ he samuels, christopher / connor, william / dallas, arthur / kane, thomas / ash / parker, dennis / brett, samuel / marlow, henry / waits / peter weyland / hideo yutani
-@ she verlaine, diane / taylor, nina / ellen ripley, ellen, my mother, her mother / amanda ripley, amanda, ripley / lambert, joan / foster, catherine
+@ he samuels, christopher / connor, william / dallas, arthur / kane, thomas / ash / parker, dennis / brett, samuel / marlow, henry / waits / peter weyland / hideo yutani / branson, jacob / oram, christopher
+@ she verlaine, diane / taylor, nina / ellen ripley, ellen, my mother, her mother / amanda ripley, amanda, ripley / lambert, joan / foster, catherine / shaw, elizabeth / vickers, meredith / daniels, katherine
 
 == TORRENS | torrens, ship, vessel, msv-7760, starship, boat, craft
 S The name of this ship is USCSS Torrens.
@@ -297,6 +297,7 @@ E The last known location of Ellen Ripley is the Nostromo.
 ? when was my mother born / where was my mother born / when was ellen ripley born / where was ellen ripley born / how old is my mother / how old was my mother / how old is ellen ripley / how old was ellen ripley / when is my mothers birthday
 W Ellen Ripley was born on January 7, 2092 in Olympia on Luna, and was 30 when she went missing.
 ? what did my mother do / what was my mothers job / what did ellen ripley do / what was ellen ripleys job
+? who was the third in command / who was third in command on the nostromo
 = Ellen Ripley was the warrant officer of the Nostromo and third in command.
 ? will i find my mother / can i find my mother / can you find my mother / help me find my mother
 = Insufficient data. The flight recorder may contain an answer.
@@ -617,3 +618,155 @@ F Thedus is a mining world and was the last port of the Nostromo.
 = Saint Clair is a commercial port and the home of the Torrens.
 ? what is olympia / where is olympia / what is luna
 W Olympia is a colony on Luna, the moon of Earth.
+
+== NOSTROMO SHUTTLE | narcissus, shuttle, starcub, shuttlecraft
+? what is the narcissus / what was the narcissus / did the nostromo have a shuttle / did the nostromo have a lifeboat / what is the shuttle of the nostromo / what was the lifeboat of the nostromo / narcissus
+W The Narcissus is the shuttle of the Nostromo and serves as its lifeboat.
+? how many people fit in the narcissus / how many persons fit into the shuttle of the nostromo / how big is the narcissus / what kind of ship is the narcissus / what class is the narcissus / who built the narcissus / could the crew of the nostromo escape in the shuttle
+W The Narcissus is a modified Lockmart Starcub with hypersleep capsules for two persons only.
+? where is the narcissus / what happened to the narcissus / where is the shuttle of the nostromo / was the narcissus found / did anyone find the shuttle / did someone escape from the nostromo / did anyone survive the nostromo / are there survivors of the nostromo / did my mother escape
+E No signal of the Narcissus has been received since 2122. No survivor of the Nostromo is on record.
+? when was the nostromo built / how old is the nostromo / when was the nostromo refitted / what was the nostromo before / when did the nostromo enter service / how old was the nostromo
+W The Nostromo was built in 2101 and refitted in 2116 as a commercial towing vehicle.
+? how many decks does the nostromo have / how many floors did the nostromo have / how many decks did the nostromo have
+W The Nostromo has three pressurized decks.
+? what computer did the nostromo have / did the nostromo have a mother / what was the computer of the nostromo / which computer ran the nostromo / who was the computer of the nostromo
+W The computer of the Nostromo is a MU-TH-UR 6000.
+? who built the nostromo / which company built the nostromo / who made the nostromo / where was the nostromo built
+W The Nostromo was built by Lockmart.
+? what is lockmart / who is lockmart / what does lockmart do / which ships did lockmart build / what does lockmart build
+W Lockmart is a builder of starships. The Torrens, the Nostromo and the Anesidora are Lockmart ships.
+
+== PROMETHEUS | prometheus, shaw, vickers, holloway, lv-223, lv223
+? what is the prometheus / what was the prometheus / what do you know about the prometheus / prometheus / who owned the prometheus / who built the prometheus / tell me about the prometheus
+W The Prometheus was a scientific exploration vessel of Weyland Corp.
+? where did the prometheus go / when did the prometheus fly / where did the prometheus fly / when did the prometheus arrive / how long did the prometheus fly / what was the destination of the prometheus / which moon did the prometheus visit
+W The Prometheus reached the moon LV-223 in 2093 after a voyage of two years.
+? what happened to the prometheus / where is the prometheus / is the prometheus missing / was the prometheus found / who survived the prometheus / did the prometheus come back / when did the prometheus vanish / did anyone survive the prometheus
+E The Prometheus has been missing since 2093. No survivor is on record.
+? how much did the prometheus cost / what did the prometheus cost / was the prometheus expensive / price of the prometheus
+W The Prometheus cost more than one trillion dollars.
+? how many people were on the prometheus / how big was the crew of the prometheus / how many crew members did the prometheus have
+F The Prometheus had seventeen persons aboard.
+? who led the prometheus mission / who is vickers / who was vickers / who is meredith vickers / who was in charge of the prometheus / what was vickers job / was vickers the daughter of peter weyland / who was the daughter of peter weyland / did peter weyland have children
+W Meredith Vickers, the daughter of Peter Weyland, directed the mission of the Prometheus.
+? who is shaw / who is elizabeth shaw / who was elizabeth shaw / who was shaw / who had the idea for the prometheus mission / why did the prometheus go to lv-223 / what was shaws job
+W Elizabeth Shaw was the archaeologist who proposed the expedition of the Prometheus to LV-223.
+? what did the prometheus find / what was found on lv-223 / what did shaw find / what is known about lv-223 / why is the prometheus secret / what was the prometheus looking for / what killed the crew of the prometheus
+E! The findings of the Prometheus on LV-223 are restricted to the company.
+? what is lv-223 / where is lv-223 / is lv-223 a planet / lv-223
+W LV-223 is a moon in the Zeta Reticuli region.
+
+== COVENANT | covenant, origae-6, origae, daniels, branson, oram, colony ship, colonists, embryos
+? what is the covenant / what was the covenant / who is on the covenant / what kind of ship was the covenant / covenant / tell me about the covenant / what do you know about the covenant
+W The Covenant was a colony ship of Weyland-Yutani.
+? where did the covenant go / when did the covenant fly / where was the covenant going / what was the destination of the covenant / where did the covenant fly / when did the covenant leave
+W The Covenant was on its way to the planet Origae-6 in 2104.
+? how many colonists did the covenant carry / how many people were on the covenant / what did the covenant carry / how many embryos were on the covenant / what was the cargo of the covenant
+W The Covenant carried two thousand colonists and more than one thousand embryos.
+? what happened to the covenant / where is the covenant / did the covenant arrive / is the covenant missing / was the covenant found / did the covenant reach origae-6 / who survived the covenant / did the colonists arrive
+E No arrival of the Covenant at Origae-6 is on record. The fate of the ship is unknown.
+? who was the captain of the covenant / who is branson / who was jacob branson / who commanded the covenant / who is jacob branson
+W Jacob Branson was the captain of the Covenant.
+? who is daniels / who was daniels / who was katherine daniels / what was daniels job / who was the terraformer of the covenant
+W Katherine Daniels was the terraforming expert of the Covenant.
+? who is oram / who was oram / who was the first officer of the covenant / what was orams job / who was second in command on the covenant
+W Christopher Oram was the first officer of the Covenant.
+? what is origae-6 / where is origae-6 / is origae-6 a colony / origae-6
+W Origae-6 is a planet that was chosen for a new colony. It is far from the known routes.
+
+== WEYLAND | peter weyland, weyland corp, founder, motto, slogan, building better worlds
+? when was peter weyland born / where was peter weyland born / how old is peter weyland / where did peter weyland come from / birthday of peter weyland
+W Peter Weyland was born on October 1, 1990 in Mumbai.
+? when was weyland corp founded / how old is weyland corp / when did peter weyland start his company / when did weyland corp begin
+W Peter Weyland founded Weyland Corp on October 11, 2012.
+? is peter weyland alive / is peter weyland dead / when did peter weyland die / how did peter weyland die / where is peter weyland / what happened to peter weyland
+E Peter Weyland has been missing since the expedition of the Prometheus in 2093.
+? what is the slogan of the company / what is the motto of weyland-yutani / what is the company motto / what does the company say about itself / building better worlds / what is the slogan of weyland-yutani
+F The motto of Weyland-Yutani is Building Better Worlds.
+? what is the slogan of seegson / what is the motto of seegson / what does seegson say about itself / tomorrow together
+S The motto of Seegson is Tomorrow, Together.
+? is the company evil / is weyland-yutani evil / is the company bad / what is wrong with the company / does the company care about us / do they care about the crew / are we expendable
+E An assessment of Weyland-Yutani is not within the clearance of this interface.
+? how big is weyland-yutani / how many people work for weyland-yutani / is weyland-yutani rich / how powerful is the company / is weyland-yutani the biggest company
+W Weyland-Yutani is among the largest corporations of the known worlds. The number of its employees is not on file.
+
+== WORKING JOE DETAILS | working joe eyes, red eyes, white eyes, joe eyes, joe face
+? what do the eyes of a working joe mean / what color are the eyes of a working joe / why are the eyes red / why do working joes have red eyes / what do red eyes mean / what if the eyes turn red / what do white eyes mean
+W The eyes of a Working Joe glow white in normal operation and red when it uses force.
+? why do working joes look so strange / why do working joes look so plain / why do working joes have no hair / why do the androids look creepy / what do working joes look like / are working joes human / how do i recognize a working joe / do working joes look human
+W Working Joes have plain rubber faces, so that nobody takes them for human. Seegson calls it a safety feature.
+? what is the slogan of the working joes / how are working joes advertised / you always know a working joe
+S Seegson advertises: You always know a Working Joe.
+? what do working joes do / what is the job of a working joe / what work do the androids do on sevastopol / who does the repairs on sevastopol
+S Working Joes do maintenance, cleaning and simple services on Sevastopol station.
+? how do i stop a working joe / how do i fight a working joe / what do i do if a working joe attacks / can i switch off a working joe / how do i kill an android / how do i defend myself against an android
+E Electric current disables a Working Joe. Keep your distance and report to the marshal.
+
+== POWERS | three world empire, empire, union of progressive peoples, upp, progressive peoples, icc, commerce commission, quarantine, nations, states
+? what is the three world empire / who founded the three world empire / when was the three world empire founded / which countries are in the three world empire / three world empire / who runs the empire
+W The Three World Empire was founded in 2088 by the United Kingdom and Japan.
+? why is it called three world empire / which are the three worlds / what are the three worlds / what does three world mean
+W The three worlds of the Three World Empire are Earth, Mars and Titan.
+? what is the upp / what is the union of progressive peoples / when was the upp founded / who are the progressive peoples / when was the union of progressive peoples founded / upp
+W The Union of Progressive Peoples is a bloc of states that was formed in 2108.
+? what is the icc / what is the interstellar commerce commission / what does the icc do / who controls trade in space / who gives out flight licences / icc / who licenses ships
+W The Interstellar Commerce Commission licenses all trade ships and their crews.
+? who enforces quarantine / what is quarantine for / who checks cargo for earth / who inspects the cargo / can i bring something back to earth / can i bring plants to earth / can i bring animals to earth
+W The Interstellar Commerce Commission enforces the quarantine for all cargo that goes to Earth.
+? how long is quarantine / what is the quarantine rule / what is the quarantine procedure / what if someone is infected / may someone infected come aboard / what do we do with an infected person / quarantine
+F Quarantine procedure requires twenty-four hours before an infected person may come aboard.
+? do the marshals work with the icc / who helps the marshals / what is an icc agent / who sends the marshals / who do the marshals work for
+W The Colonial Marshals work for the Colonial Administration, and agents of the Interstellar Commerce Commission assist them.
+? is there a war / are we at war / is there war / who is fighting / which powers are there / who rules the colonies / which governments are there / who are the great powers
+W The great powers are the United Americas, the Three World Empire and the Union of Progressive Peoples.
+
+== COLONIES | first colony, colonies, luna, sea of tranquility, moon, mars, titan, thedus, epsilon reticuli
+? what was the first colony / when was the first colony founded / where was the first colony / when did people first live on the moon / since when do people live on luna / which was the oldest colony
+W The first colony off Earth was founded on Luna on August 10, 2031.
+? is there a colony in the sea of tranquility / what was the second colony on luna / when was the second colony founded / how many colonies are on luna
+W The colony in the Sea of Tranquility on Luna was founded in 2041.
+? how far away is thedus / how far is thedus from earth / in which system is thedus / what is epsilon reticuli
+W Thedus is in the Epsilon Reticuli system, 59 light years from Earth.
+? what is mined on thedus / what comes from thedus / why is thedus important / what do they mine on thedus / which metals come from thedus / what is in the ore of the nostromo
+W Thedus supplies yttrium, niobium, helium-3 and rare earth metals.
+? are there people on mars / do people live on mars / is there a colony on mars / who lives on mars / what is on mars / does mars belong to the empire
+W Mars is settled and belongs to the Three World Empire.
+? do people live on titan / is there a colony on titan / what is titan / where is titan
+W Titan is a moon of Saturn. It is settled and belongs to the Three World Empire.
+
+== WORDS OF SPACE | light year, parsec, gas giant, freeport, jovian, orbit, spaceflight, meaning, mean, definition
+? what is a light year / how long is a light year / how far is a light year / define light year
+H A light year is the distance that light travels in one year, about nine and a half trillion kilometers.
+? what is a parsec / how long is a parsec / how far is a parsec
+H A parsec is a distance of 3.26 light years.
+? what is a gas giant / what is a jovian planet / what does jovian mean / can you land on a gas giant / can we land on kg348 / can you live on a gas giant / does kg348 have a surface
+H A gas giant is a large planet without solid ground, like Jupiter. A landing is not possible.
+? what does freeport mean / why is sevastopol a freeport
+H A freeport is a station where any ship may dock and trade without customs.
+? what does decommissioned mean / what does decommission mean / what is decommissioning / why are people leaving sevastopol / why did the people leave sevastopol
+H Decommissioning means that Sevastopol station is shut down step by step and its people leave.
+? what is an airlock / what is the airlock for / how does the airlock work / where do we leave the ship / how do we get out of the ship / where is the exit
+H The airlock is the way out of the Torrens. One door opens only when the other is closed.
+? what is a fusion reactor / how does the reactor work / what is fusion / how does the engine work / what fuel do we use / what does the ship run on
+H The fusion reactor joins light atoms to heavier ones and turns the heat into power.
+? what does a warrant officer do / what is a warrant officer / what does warrant officer mean / what was my mother responsible for / what are the duties of a warrant officer
+H A warrant officer watches over safety, cargo and regulations aboard a ship.
+? what does an executive officer do / what is an executive officer / what does executive officer mean
+H The executive officer is second in command of a ship after the captain.
+? what does a science officer do / what is a science officer / what are the duties of a science officer / who decides about specimens
+H A science officer handles research, samples and medical questions aboard a ship.
+? what does a navigator do / what is a navigator / what are the duties of a navigator / what does connor do all day
+H A navigator plots the course of a ship and watches its position.
+? what is a clearance level / what does clearance level mean / how do i get a higher clearance level / can you raise my clearance / which clearance level do i need / who has the highest clearance level / who has the highest clearance
+S Clearance levels decide which files may be read. Aboard, Taylor has the highest with level 4.
+? what is salvage / what does a salvage ship do / what does salvage mean / what is a salvage crew
+H A salvage ship recovers wrecks, cargo and lost equipment in space and sells what it finds.
+? what is a tow rig / what is a space tug / what does a tug do / what is an umbilical / what is the umbilical for / what does the umbilical do
+H A tow rig pulls heavy loads through space on an umbilical, a cable with lines for power and data.
+? why do we sleep on long journeys / why hypersleep / do we age in hypersleep / do people age in hypersleep / do you dream in hypersleep / did i get older in hypersleep / does the body age in hypersleep
+H In hypersleep the body hardly ages, and it needs almost no air, water or food.
+? what is a synthetic made of / what is inside an android / do androids bleed / what color is the blood of androids / do synthetics have blood / how do i recognize a synthetic / how can you tell if someone is an android / how do i find out who is a synthetic
+F Synthetics carry a white fluid instead of blood. From the outside they can not be told from humans.
+? do synthetics feel pain / do androids feel something / do androids have feelings / can synthetics feel / do synthetics eat / do androids eat / do androids sleep / do synthetics sleep
+F Synthetics need no sleep and no food. Whether they feel anything is not on file.
