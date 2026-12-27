@@ -160,6 +160,7 @@ public:
     bool in_pod() const { return woke_ && !up_; }
     // Her card is in something, or on its way: the game has its own camera and arms at it, she keeps her eyes and so her hands.
     // Her own eyes are kept while the game already moves her: her hands are the player's until they shut.
+    bool lies() const { return lies_ && blink_.state() != Blink::Dark; } // on the second level's floor, her first look kept: the hands are the player's, though the view is the game's
     bool keeps_hands() const { return keeps_ && !stands_ && blink_.state() != Blink::Dark; }
     bool at_card() const { return stays_; }
     // What the game is to do with its sounds (game_sound), one after the other; null: no more.

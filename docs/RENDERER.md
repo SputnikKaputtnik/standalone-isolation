@@ -80,7 +80,8 @@ palm; from 10 the index finger, 13 the middle, 16 the little, 19 the ring, 22 th
 vertices are that two bones share. The arms are cut
 straight across 12.5 cm behind the grip as the level loads, and the cut is closed with black, lit by nothing: one looks into a void, as VR's
 hands usually have it. A spacesuit's gloves (`FP_GLOVE_STRAP`) end by themselves; their wide cuffs are closed with black 7.5 cm behind the grip.
-While a scene has her the game's own hands are drawn on her arms, as it moves them (`scene_hands`); not in the pod.
+While a scene has her the game's own hands are drawn on her arms, as it moves them (`scene_hands`); not in the pod. On the floor where the second level begins they are the player's own, in the suit's
+gloves, though the view is the game's (`Moments::lies`; `--orders "raise 0.13 -0.1 0.42"` holds both before the eyes).
 
 ## Clothes and gear (family 20, CA_CHARACTER)
 

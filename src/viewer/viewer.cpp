@@ -788,6 +788,7 @@ int run_headset(Options& o) {
     Wheel wheel;
     TryWheel try_wheel;
     TryClimb try_climb;
+    float raised[3] = {}, raised_for = 0; // --orders "raise"
     float try_poke = -1, poke_to = 0; // --orders "poke": seconds since; how far from the button the finger goes
     Ladder ladder;
     const LevelRenderer::Rungs* rungs = nullptr; // the ladder she is near, and climbs by hand,
@@ -918,6 +919,10 @@ int run_headset(Options& o) {
             else if (line == "lever") moments.try_lever();
             else if (line.starts_with("wheel ")) try_wheel = TryWheel(line.substr(6));
             else if (line.starts_with("poke")) try_poke = 0, poke_to = line.size() > 5 ? std::stof(line.substr(5)) / 1000 : -0.012f; // "poke [MILLIMETRES]": the nearest button for a finger, pressed by one; or it stops so far before it
+            else if (line.starts_with("raise ")) { // "raise ACROSS UP AHEAD [SECONDS]": both hands held so far from the head, palms to the eyes
+                raised_for = 10;
+                if (std::sscanf(line.c_str() + 6, "%f %f %f %f", &raised[0], &raised[1], &raised[2], &raised_for) < 3) raised_for = 0;
+            }
             else if (line.starts_with("climb ")) try_climb = TryClimb(line.substr(6));
             else if (line == "flare" || line.starts_with("flare ")) {
                 const auto says = [&](const char* w) { return line.find(w) != line.npos; };
@@ -1166,7 +1171,7 @@ int run_headset(Options& o) {
             person.scene(at->body, FirstPerson::kStanding, person.went());
         }
         if (moments.came_back() && person.on()) person.stay();
-        if (level) level->own_body = display.comfort.body && !moments.falls(), level->scene_hands = game && !moments.in_pod() && !moments.at_card() && !moments.keeps_hands() && (!(live.flags & LIVE_FIRST_PERSON) || moments.stays());
+        if (level) level->own_body = display.comfort.body && !moments.falls(), level->scene_hands = game && !moments.in_pod() && !moments.at_card() && !moments.keeps_hands() && !(moments.lies() && display.comfort.hands) && (!(live.flags & LIVE_FIRST_PERSON) || moments.stays());
         // A film or a wait: the game draws no world, and neither do we.
         const bool interface = game && game->interface_shown(), film = game && interface && !moments.skips() && SDL_GetTicksNS() - last_scene > 500'000'000, dark = film || moments.dark();
         if (interface && screen >= 0) {
@@ -1302,6 +1307,14 @@ int run_headset(Options& o) {
                     held[h] = {true, {{m.at(0, 3), m.at(1, 3), m.at(2, 3)}, axis(0), axis(1), axis(2)}, 0, try_wheel.at > try_wheel.lasts - (try_wheel.grip ? 0.3f : 0.0f) ? 1.0f : 0.0f, {}, {}, false};
                     held[h].from = held[h].at.at, held[h].along = axis(2) * -1.0f;
                 }
+                if (raised_for > 0) for (int h = 0; h < 2; h++) { // (so are both that are raised before the head)
+                    raised_for -= h ? dt : 0;
+                    gt3r::xr::Pose at = session->head();
+                    const gr::Mat4 m = to_game * at.matrix() * gr::translate({h ? raised[0] : -raised[0], raised[1], -raised[2]});
+                    const auto axis = [&](int c, float way) { return gr::normalize(gr::Vec3{m.at(0, c), m.at(1, c), m.at(2, c)}) * way; };
+                    held[h] = {true, {{m.at(0, 3), m.at(1, 3), m.at(2, 3)}, gr::cross(axis(1, 1), axis(0, h ? 1.0f : -1.0f)), axis(1, -1), axis(0, h ? -1.0f : 1.0f)}, 0, 0, {}, {}, false};
+                    held[h].from = held[h].at.at, held[h].along = axis(1, 1);
+                }
                 if (try_climb.at >= 0 && rungs) for (int h = 0; h < 2; h++) if (const auto& b = try_climb.is[h]; b.is) { // (so are both of who tries the ladder)
                     // (over the eyes a hand reaches up, by the chest away; the thumbs inwards)
                     const gr::Vec3 ahead = gr::normalize(b.along + gr::Vec3{0, std::clamp((b.at.y - ladder.eyes().y + 0.5f) * 2, 0.0f, 3.0f), 0}), thumb = gr::normalize(gr::cross(b.along, gr::Vec3{0, 1, 0})) * (h ? 1.0f : -1.0f);
@@ -1324,7 +1337,7 @@ int run_headset(Options& o) {
                 points = {held[1].is, held[1].from, held[1].along};
                 const gr::Mat4 facing = to_game * session->head().matrix();
                 const gr::Vec3 looks{-facing.at(0, 2), -facing.at(1, 2), -facing.at(2, 2)};
-                const Moments::Buzz buzz = moments.hands(*level, dt, held, (views.eye[0] + views.eye[1]) * 0.5f, looks, person.on() && !moments.stays() && !(live.flags & LIVE_PAUSED) && !panel_open, person.on() && !(live.flags & LIVE_PAUSED), comfort);
+                const Moments::Buzz buzz = moments.hands(*level, dt, held, (views.eye[0] + views.eye[1]) * 0.5f, looks, person.on() && !moments.stays() && !(live.flags & LIVE_PAUSED) && !panel_open, (person.on() || moments.lies()) && !(live.flags & LIVE_PAUSED), comfort);
                 if (buzz.hand >= 0) session->vibrate(buzz.hand, buzz.strength, 0, buzz.seconds);
                 if (buzz.sound && game) game->sound(buzz.sound);
                 while (const char* s = moments.sound()) if (game) game->sound(s);
