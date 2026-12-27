@@ -41,7 +41,7 @@ public:
         terminal_ = frame.terminal;
         if (frame.flags & LIVE_SCREEN && own) off_ = 0.3f, off_at_ = {frame.use[0], frame.use[1], frame.use[2]};
         eye_ = {frame.eye[0], frame.eye[1], frame.eye[2]};
-        presses_ = frame.button && own && !(frame.flags & LIVE_FAR), far_ = frame.button && own && (frame.flags & LIVE_FAR), icon_ = {frame.button_at[0], frame.button_at[1], frame.button_at[2]};
+        presses_ = frame.button && own && !(frame.flags & LIVE_FAR), far_ = frame.button && own && (frame.flags & LIVE_FAR), icon_ = frame.button || kept_ <= 0 ? gr::Vec3{frame.button_at[0], frame.button_at[1], frame.button_at[2]} : icon_; // (just pressed, it stays under the finger though the game has it off for a while)
         // Another level, or a save loaded: all of it anew. (Whatever is said of loads: she is in her pod only as the game begins.)
         const bool pod = !own && level.starts_with("Production/BSP_Torrens") && std::hypot(frame.eye[0] - 2.69f, frame.eye[1] - 8.02f, frame.eye[2] - 12.53f) < 0.03f;
         if (changes_) loads_ = frame.loads; // (the game makes her anew for that; it is no load)
@@ -549,6 +549,7 @@ private:
     Buzz button(LevelRenderer& level, float dt, const Hand (&hand)[2], const gr::Vec3& eye, bool free, float size) {
         LevelRenderer::Button* best = nullptr;
         float nearest = 0.5f;
+        kept_ = std::max(kept_ - dt, 0.0f);
         for (auto& b : level.buttons()) {
             b.in = b.glow = 0;
             const gr::Vec3 d = b.at - icon_; // (a switch box's icon is at its foot, under the button)
@@ -566,7 +567,7 @@ private:
         faces_ = best->out;
         button_.frame(dt, free && presses_, best->at, best->out, best->radius, eye, hands);
         best->in = button_.in(), best->glow = button_.glow();
-        if (button_.clicked() >= 0) { touched_++, touched_at_ = icon_; std::printf("moment: a button pressed\n"); return {button_.clicked(), 0.8f, 0.03f}; }
+        if (button_.clicked() >= 0) { touched_++, touched_at_ = icon_, kept_ = 1.5f; std::printf("moment: a button pressed\n"); return {button_.clicked(), 0.8f, 0.03f}; }
         if (button_.refused() >= 0) return {button_.refused(), 0.2f, 0.02f};
         return {};
     }
@@ -1069,6 +1070,7 @@ private:
     gr::Vec3 flare_from_;
     float looks_ = 1;
     TouchButton button_;
+    float kept_ = 0; // seconds that a button just pressed is still hers
     Lever lever_;
     const Ladder* climbs_ = nullptr;
     const std::vector<int>* ladder_places_ = nullptr;

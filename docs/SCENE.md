@@ -165,6 +165,12 @@ is told by +0x5C, made of where it is among the level's scripts (`by_touch`). Tw
 an animation, and the interface is not put away. `own_uses` never offers it, so it has neither a prompt nor the pad's button; `LiveFrame::button` says that it is within 3 m and
 can be pressed, and a press comes back as a terminal's touch does (`LiveHead::presses`). Tried in the original game: on at once, and off again, with her own eyes kept.
 
+**The radios** (`AYZ\_PROPS_\DYNAMIC\HABITATION\BOOMBOX`, 0x083CD07F, one prefab in all levels) are switched on and off by the large key on their top, whose three
+meshes move as one. Nothing of their script is changed: there is no animation, only the sound and the dial's light, and a second of rest before the next press.
+All 65 of the game's are known by their +0x5C (`radios.h`): 56 numbers, as some levels share parts. That number is made of those of the entities from the level
+down to the `USE`'s own instance, the innermost first: h = combine(next one out, h), last with 0x4AF05BFE; combine(a, b) takes a as the low half of 64 bits
+and b as the high one, and is what CathodeLib has as `ShortGuid.Combine`. It gives those of a radio, a door and the fence that were read in the running game.
+
 **The fence of the second level** (HAB_Airport, across from the first ladder) is lowered by the red button on a switch box. The button is `AYZ\CONTROLS\PUSHBUTTON_A`
 (0x77EF54E0) inside a `WALL_CONTROL_PACKAGE`, whose icon is its own (0xA4126B28, +0x5C 0xF0A2581B) and stands at the foot of the box, 1.6 m under the button.
 

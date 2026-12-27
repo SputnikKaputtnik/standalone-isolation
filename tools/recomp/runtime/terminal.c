@@ -4,6 +4,7 @@
 // script is read; and the film is told what the hand does, by its own keys and functions.
 #include "terminal.h"
 #include "own_view.h"
+#include "radios.h"
 #include <math.h>
 #include <string.h>
 
@@ -305,7 +306,7 @@ int by_hand(const LiveHead* h, uint64_t record, int which) {
     return 0;
 }
 int is_locker(uint64_t record) { return AT(uint32_t, record + 0x58) == SUIT_ICON; }
-int by_touch(uint64_t record) { return is_fence(record) || AT(uint32_t, record + 0x58) == SUIT_ICON || (AT(uint32_t, record + 0x58) == BUTTON_ICON && (AT(uint32_t, record + 0x5C) == (uint32_t)SHOWER_WHERE || AT(uint32_t, record + 0x5C) == (uint32_t)DOCUMENTS_WHERE)); }
+int by_touch(uint64_t record) { return is_fence(record) || AT(uint32_t, record + 0x58) == SUIT_ICON || (AT(uint32_t, record + 0x58) == BUTTON_ICON && (AT(uint32_t, record + 0x5C) == (uint32_t)SHOWER_WHERE || AT(uint32_t, record + 0x5C) == (uint32_t)DOCUMENTS_WHERE || is_radio(AT(uint32_t, record + 0x5C)))); }
 // (ARCHETYPES\TRAVERSAL\VENT_Y075: to climb in once its iris is open, and what it says while it has no power or is locked. The game shows the first only
 // as she stands on the floor before it, open; used, a scripted animation takes her in, and until then a barrier keeps her out. Here there is neither: see its links above.)
 enum { VENT_ICON = 0x046A82A5, VENT_POWER = 0x50096612, VENT_LOCK = (int)0xE8767FC5 };

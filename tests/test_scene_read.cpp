@@ -4,6 +4,7 @@
 extern "C" {
 #include "../tools/recomp/runtime/scene.h"
 #include "../tools/recomp/runtime/own_view.h"
+#include "../tools/recomp/runtime/radios.h"
 #include "../tools/recomp/runtime/terminal.h"
 #include "formats/level.h"
 }
@@ -266,6 +267,15 @@ TEST(the_shower_is_used_without_its_animation) {
     const size_t moves = link(0x4183E21A, 0x06D322FB, 0xB27B202F, 1), hides = link(0x4183E21A, 0x06D322FB, 0x5346BA84, 0xED356CAC), sound = link(0x4183E21A, 0x06D322FB, 0xD65740F7, 3);
     CHECK(terminal_script(data.data(), data.size()) == 2);
     CHECK((to(moves) == E{0xD8362560, 0x539D4314}) && (to(hides) == E{0x5346BA84, 0xC9AE9127}) && (to(sound) == E{0xD65740F7, 3}));
+}
+
+// A radio is known by where it is among a level's scripts; no other thing with the same icon is.
+TEST(radios_are_known_among_what_can_be_used) {
+    alignas(8) uint8_t record[0xB0] = {};
+    auto is = [&](uint32_t icon, uint32_t where) { std::memcpy(record + 0x58, &icon, 4), std::memcpy(record + 0x5C, &where, 4); return by_touch(uint64_t(record)) != 0; };
+    for (size_t i = 1; i < sizeof radios / sizeof *radios; i++) CHECK(radios[i - 1] < radios[i]);
+    for (const uint32_t r : radios) CHECK(is(0x447656CD, r) && !is(0x1321FBF7, r));
+    CHECK(is(0x447656CD, 0x8097F0B7) && !is(0x447656CD, 0x4920AD35) && !is(0x447656CD, 0) && !is(0x447656CD, 0xFFFFFFFF)); // the one over the ladder; a door beside it
 }
 
 // The fence's button: pressed at once, without its animation; and only in the level with that fence, the same button being in others.
