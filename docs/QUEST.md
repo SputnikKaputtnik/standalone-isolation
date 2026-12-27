@@ -76,6 +76,10 @@ files. They must be there, not on shared storage.
   | and people far off taking turns | 29% | 26.4 | 23.7 | 6.9 | 54.6 |
 
   With all of it its steps take 17.6 ms (`ISO_STEPS`): software_z_wait 3.4, entity_manager_tick 2.3, entity_manager 2.0, havok_update_world 1.4, havok_process_raycasts 1.2, dynamic_effects_update 1.1; the two of the poses 0.4.
+- **What hides what** (the largest of those, `software_z_wait`) is left out since (`none_hidden`, `steps.c`). Its workers drew the level's occluders in software for the game's own lists of what to draw, and nobody sees
+  that picture. The kick (0x1240070) has a way for when it is switched off: each view is told that nothing is hidden (`view + 0x328`, +0xD0 = 0), no work is given out, and the wait finds nothing to wait for. Only those
+  lists read it (0x129d700, a test of each object); they double as they fill. On the PC, whose workers are quick, the wait was nothing already, but the lists take less without the test: 0.44 to 0.23 ms
+  in TECH_Comms, 0.19 to 0.08 in the shops, 0.07 in the reactor either way. The scene we are handed is the same. Not timed on the headset yet. `ISO_LEAVE_OUT` with the other names has it as before.
 - The game's own drawing is left out (`tools/recomp/runtime/steps.c`): `ISO_STEPS=1` measures its steps, `ISO_LEAVE_OUT=none` does all.
   One of them did more than draw: radiosity_prepare_common empties the buffer that the next level's bounce light streams through. Left out, the second level's load waited for room in it for ever; so
   that emptying (0x1241720) is still done once a frame.
