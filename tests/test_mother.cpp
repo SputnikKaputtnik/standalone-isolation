@@ -151,6 +151,31 @@ TEST(mother_knows_who_he_and_she_are) {
     CHECK(!says("how did he die", "Connor is 34 years old."));
 }
 
+TEST(mother_lets_the_model_choose) {
+    Cards cards;
+    std::istringstream in("== TORRENS | torrens ship\n? how long is the torrens\n~ what size is this vessel\nS The Torrens is about 300 meters long.\nS The Torrens is nineteen years old.\n"
+                          "== CREW | crew\nS There is no doctor aboard.\nS! The payment is restricted.\n");
+    CHECK(cards.read(in));
+    // Without a model a line of ~ leads nowhere, with one it helps to find its sentence.
+    CHECK(!cards.straight("what size is this vessel"));
+    cards.learns(nullptr);
+    CHECK(!cards.near("what size is the vessel").empty() && cards.near("what size is the vessel")[0]->text == "The Torrens is about 300 meters long.");
+    CHECK(cards.near("which size", 1).size() == 1 && cards.near("xyzzy").empty());
+    using Pick = Cards::Pick;
+    const auto says = [&](const char* question, const char* wanted, decltype(Pick::kOpen) is) {
+        return cards.answer(question, [&](const std::string&, const std::vector<const Cards::Fact*>& facts) -> std::optional<Pick> {
+            for (size_t i = 0; i < facts.size(); i++) if (facts[i]->text.starts_with(wanted)) return Pick{int(i), is};
+            return Pick{-1, Pick::kOpen};
+        });
+    };
+    CHECK(says("which size has that ship", "The Torrens is about", Pick::kYes) == "The Torrens is about 300 meters long."); // (no yes to what is no such question)
+    CHECK(says("is the ship of the torrens kind old", "The Torrens is nineteen", Pick::kYes) == "Affirmative. The Torrens is nineteen years old.");
+    CHECK(says("do we have some doctor in our crew", "There is no", Pick::kYes) == "There is no doctor aboard."); // (nor against the sentence)
+    CHECK(says("do we have some doctor in our crew", "There is no", Pick::kNo) == "Negative. There is no doctor aboard.");
+    CHECK(says("how high is that payment", "The payment", Pick::kOpen).starts_with("Unable to clarify"));
+    CHECK(says("which size has that ship", "nothing", Pick::kOpen) != "The Torrens is about 300 meters long.");
+}
+
 TEST(mother_finds_every_question_of_her_own_cards) {
     std::ifstream in(std::filesystem::path(__FILE__).parent_path() / "../src/mother/cards.txt", std::ios::binary);
     if (!in) SKIP("the sources are not here");
@@ -167,7 +192,7 @@ TEST(mother_finds_every_question_of_her_own_cards) {
                 to = std::min(line.find(" / ", from), line.size());
                 if (const std::string q = line.substr(from, to - from); q.find('*') == q.npos) asked.push_back(q);
             }
-        } else if (!asked.empty() && !line.empty()) {
+        } else if (!asked.empty() && !line.empty() && !line.starts_with("~ ")) {
             const size_t text = line.find(' ') + 1;
             for (const std::string& q : asked) {
                 const Cards::Fact* is = cards.straight(q);

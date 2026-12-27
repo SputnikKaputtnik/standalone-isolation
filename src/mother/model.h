@@ -36,10 +36,13 @@ public:
     ~Model();
     // What it says after `prompt`, at most `most` of them, each time the likeliest. kEnd is the last unless it was cut off.
     std::vector<int> answer(const std::vector<int>& prompt, int most, int threads, const std::atomic<bool>& stop);
+    // What some numbers mean, as a direction: two that point the same way are of the same matter.
+    std::vector<float> meaning(const std::vector<int>& numbers) const;
 
 private:
     struct Parts;
     std::unique_ptr<Parts> p_;
+    mutable std::vector<float> middle_;
 };
 
 } // namespace iso

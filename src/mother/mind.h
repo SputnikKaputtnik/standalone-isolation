@@ -22,16 +22,21 @@ namespace iso {
 // The cards, without the model: which sentences fit, what is fixed, and whether an answer holds.
 class Cards {
 public:
-    struct Fact { std::string text; bool secret; int topic; std::set<std::string> words; bool apart = false; }; // apart: only for the questions that stand over it
-    // What the model said, and whether to the end. Nothing: there is no model, or no time.
-    struct Said { std::string text; bool whole = true; };
-    using Asks = std::function<std::optional<Said>(const std::string& question, const std::vector<const Fact*>& facts)>;
+    using Set = std::set<std::string>;
+    struct Fact { std::string text; bool secret; int topic; Set words; bool apart = false; std::vector<std::string> asked = {}; }; // apart: only for the questions that stand over it
+    // Which of the facts the model has picked for the question (-1: none of them), and whether it is a yes or a no. Nothing: there is no model, or no time.
+    struct Pick { int which = -1; enum { kOpen, kYes, kNo } is = kOpen; };
+    using Picks = std::function<std::optional<Pick>(const std::string& question, const std::vector<const Fact*>& facts)>;
+    using Meaning = std::function<std::vector<float>(const std::string& word)>;
 
     bool read(std::istream& in); // false: nothing in it
     std::vector<const Fact*> find(const std::string& question, size_t most = 3) const;
     const Fact* straight(const std::string& question) const; // the one that the cards have for just this question; null: none
-    // Answers a question, in small letters. `asks` has the model say something about the facts.
-    std::string answer(const std::string& question, const Asks& asks);
+    // Those that may fit, the likeliest first: by their words, by the questions that are known for them, and by what the words mean.
+    std::vector<const Fact*> near(const std::string& question, size_t most = 10) const;
+    void learns(const Meaning& meaning); // (needed once, for `near`)
+    // Answers a question, in small letters. `picks` has the model choose from what is near.
+    std::string answer(const std::string& question, const Picks& picks);
     void forget() { topic_ = -1, count_ = 0, secret_.clear(), last_ = {-1, -1}; } // someone else sits there
     static std::string now(); // the time as she says it
 
@@ -44,6 +49,13 @@ private:
     std::vector<std::vector<std::string>> topics_;
     std::vector<Fact> facts_;
     std::map<std::string, double> rare_;
+    // For `near`: the words of each sentence, of each question and of each topic, how rare each is, and what those of a sentence or question mean.
+    struct Line { size_t fact; Set words; std::vector<std::pair<size_t, float>> all; };
+    std::vector<Set> texts_, keys_;
+    std::vector<Line> lines_;
+    std::map<std::string, float> weight_;
+    Meaning meaning_;
+    std::vector<std::vector<float>> means_;
     std::map<std::string, size_t> asked_, begins_; // questions, and what they may begin with: which fact
     std::string secret_; // what was asked for last and must not be told
     int topic_ = -1, count_ = 0;

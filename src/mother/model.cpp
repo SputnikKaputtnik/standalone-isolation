@@ -281,6 +281,25 @@ std::vector<int> Model::answer(const std::vector<int>& prompt, int most, int thr
     return said;
 }
 
+std::vector<float> Model::meaning(const std::vector<int>& numbers) const {
+    const Matrix& e = p_->embed;
+    const auto add = [&](int row, std::vector<float>& to, float times) {
+        const float* const by = e.scales + size_t(row) * size_t(e.columns) / kBlock;
+        const int8_t* const w = e.weights + size_t(row) * size_t(e.columns);
+        for (int i = 0; i < e.columns; i++) to[size_t(i)] += times * by[i / kBlock] * float(w[i]);
+    };
+    if (middle_.empty()) { // (all words lie to one side: what they have in common says nothing)
+        middle_.resize(size_t(e.columns));
+        for (int r = 0; r < e.rows; r++) add(r, middle_, 1 / float(e.rows));
+    }
+    std::vector<float> is(size_t(e.columns));
+    for (const int n : numbers) add(n, is, 1 / float(numbers.size()));
+    float sum = 0;
+    for (size_t i = 0; i < is.size(); i++) is[i] -= middle_[i], sum += is[i] * is[i];
+    for (float& x : is) x /= std::sqrt(std::max(sum, 1e-12f));
+    return is;
+}
+
 Words::Words(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
     const auto number = [&in] { uint32_t x = 0; in.read(reinterpret_cast<char*>(&x), 4); return x; };
