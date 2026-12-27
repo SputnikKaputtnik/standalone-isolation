@@ -140,6 +140,7 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
         std::copy_n(h.rows, 12, r);
         const Move* const with = known ? nullptr : goes_along(r);
         if (with && with->shows == Move::Begins) return;
+        if ((with || known) && !(effects.flare & Effects::FlareGlow)) return;
         if (with && great_ == Move::All && with->held && fogs_.contains(h.renderable) && n[12] >= 0.02f) glows_.push_back({h, gr::Vec3{r[3], r[7], r[11]} - great_at_});
         const gr::Vec3 at{r[3], r[7], r[11]};
         const float away = gr::length(at - middle);
@@ -150,7 +151,9 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
             // It is thinner to the 16th from its middle out: past here there is too little to see.
             const float reach = std::min(std::pow(2 * size * n[5] * std::min(n[4], 1.0f) * std::max(brightest, 1.0f) / kLeast, 1 / 16.0f) - 1, 1.0f);
             if (!(reach > 0)) return;
-            FogNumbers f{{at.x, at.y, at.z, size}, {n[0] * n[3], n[1] * n[3], n[2] * n[3], std::min(n[4], 1.0f)}, {n[5], has & kSoftly && n[7] > 0 ? 1 / n[7] : 0, reach, has & kCutShort ? 1.0f : 0.0f}, {0, 1, 0, 1}};
+            // A flare's glow, held at arm's length, is over nearly all of the view and next to nothing in most of it.
+            const bool shorter = (with || known) && glow_reach < reach;
+            FogNumbers f{{at.x, at.y, at.z, size}, {n[0] * n[3], n[1] * n[3], n[2] * n[3], std::min(n[4], 1.0f)}, {n[5], has & kSoftly && n[7] > 0 ? 1 / n[7] : 0, shorter ? -glow_reach : reach, has & kCutShort ? 1.0f : 0.0f}, {0, 1, 0, 1}};
             bool gone = false;
             const float nearest = std::max(away - size, 0.0f), farthest = away;
             for (int k = 0; k < 2; k++) if (has & (k ? kFadesAgain : kFades)) { // all of it at the first, none at the second, whichever is nearer
@@ -160,7 +163,7 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
                 f.fades[k * 2] = by, f.fades[k * 2 + 1] = -none * by;
                 gone |= by > 0 ? farthest < none : nearest > none;
             }
-            if (!gone && seen(at, size * reach)) shown_fog_.push_back({away, f});
+            if (!gone && seen(at, size * (shorter ? glow_reach : reach))) shown_fog_.push_back({away, f});
         } else { // when it starts, how far, which way, -, -, its colour, how opaque, how softly it meets things, its dust's speed and size
             const Shaft& s = shafts_.at(h.renderable);
             if (!effects.shafts || !(n[8] > 0) || !(s.thickness > 0)) return;
@@ -188,12 +191,11 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
     std::stable_sort(shown_shafts_.begin(), shown_shafts_.end(), [](const ShownShaft& a, const ShownShaft& b) { return a.of < b.of; });
 }
 
-void LevelRenderer::draw_haze(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on) {
-    if (!has_haze()) return;
+void LevelRenderer::make_haze_pipelines(int views) {
     for (const bool fog : {true, false}) {
         SDL_GPUGraphicsPipeline*& made = fog ? fog_pipeline_ : shaft_pipeline_;
         if (made) continue;
-        const auto vertex = [&](const auto& one, const auto& both) { return views.count > 1 ? gpu_.create_shader({both, sizeof both, "", "", "", ""}, true, 1, 2, 0) : gpu_.create_shader({one, sizeof one, "", "", "", ""}, true, 1, 2, 0); };
+        const auto vertex = [&](const auto& one, const auto& both) { return views > 1 ? gpu_.create_shader({both, sizeof both, "", "", "", ""}, true, 1, 2, 0) : gpu_.create_shader({one, sizeof one, "", "", "", ""}, true, 1, 2, 0); };
         SDL_GPUShader* const vs = fog ? vertex(shaders::fog_vert_spv, shaders::fog_vert_multiview_spv) : vertex(shaders::shaft_vert_spv, shaders::shaft_vert_multiview_spv);
         SDL_GPUShader* const fs = fog ? gpu_.create_shader({shaders::fog_frag_spv, sizeof shaders::fog_frag_spv, "", "", "", ""}, false, 1, 1, 0)
                                       : gpu_.create_shader({shaders::shaft_frag_spv, sizeof shaders::shaft_frag_spv, "", "", "", ""}, false, 3, 1, 0);
@@ -214,13 +216,13 @@ void LevelRenderer::draw_haze(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
         info.rasterizer_state.cull_mode = fog ? SDL_GPU_CULLMODE_FRONT : SDL_GPU_CULLMODE_NONE; // (a ball's far side: it asks itself what stands before it)
         info.rasterizer_state.enable_depth_clip = !fog;
         info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
-        info.depth_stencil_state.enable_depth_test = !fog;
+        info.depth_stencil_state.enable_depth_test = true; // (a ball lies before all, fog.vert: it is only kept off what the lenses do not show)
         info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
         info.target_info = {&target, 1, kSmallDepth, true, 0, 0, 0};
 #ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER
-        if (views.count > 1) {
+        if (views > 1) {
             info.props = SDL_CreateProperties();
-            SDL_SetNumberProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER, views.count);
+            SDL_SetNumberProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER, views);
         }
 #endif
         made = SDL_CreateGPUGraphicsPipeline(gpu_.device(), &info);
@@ -228,6 +230,11 @@ void LevelRenderer::draw_haze(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
         SDL_ReleaseGPUShader(gpu_.device(), vs), SDL_ReleaseGPUShader(gpu_.device(), fs);
         if (!made) fail("a pipeline");
     }
+}
+
+void LevelRenderer::draw_haze(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on) {
+    if (!has_haze()) return;
+    make_haze_pipelines(views.count);
     struct { gr::Mat4 view_proj[2]; float eyes[2][4]; } seen{};
     for (int v = 0; v < 2; v++) {
         const int e = v < views.count ? v : 0;

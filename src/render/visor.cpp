@@ -127,11 +127,11 @@ void LevelRenderer::gather_visors() {
 }
 
 // over: as make_particle_pipeline has it, but never in the frame's own pass.
-void LevelRenderer::draw_visors(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, const SDL_GPUTextureSamplerBinding& frame) {
-    if (shown_visors_.empty()) return;
+void LevelRenderer::make_visor_pipeline(int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views) {
+    if (visors_.empty()) return;
     const bool small = over == 3;
     if (SDL_GPUGraphicsPipeline*& made = visor_pipelines_[over]; !made) {
-        SDL_GPUShader* const vs = views.count > 1 ? gpu_.create_shader({shaders::visor_vert_multiview_spv, sizeof shaders::visor_vert_multiview_spv, "", "", "", ""}, true, 1, 2, 3)
+        SDL_GPUShader* const vs = views > 1 ? gpu_.create_shader({shaders::visor_vert_multiview_spv, sizeof shaders::visor_vert_multiview_spv, "", "", "", ""}, true, 1, 2, 3)
                                                   : gpu_.create_shader({shaders::visor_vert_spv, sizeof shaders::visor_vert_spv, "", "", "", ""}, true, 1, 2, 3);
         SDL_GPUShader* const fs = small ? gpu_.create_shader({shaders::visor_frag_spv, sizeof shaders::visor_frag_spv, "", "", "", ""}, false, 6, 2, 0)
                                         : gpu_.create_shader({shaders::visor_frag_over_spv, sizeof shaders::visor_frag_over_spv, "", "", "", ""}, false, 6, 2, 0);
@@ -156,9 +156,9 @@ void LevelRenderer::draw_visors(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pa
         info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
         info.target_info = {targets, small ? 1 : Uint32(over), small ? second : SDL_GPU_TEXTUREFORMAT_INVALID, small, 0, 0, 0};
 #ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER
-        if (views.count > 1) {
+        if (views > 1) {
             info.props = SDL_CreateProperties();
-            SDL_SetNumberProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER, views.count);
+            SDL_SetNumberProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER, views);
         }
 #endif
         made = SDL_CreateGPUGraphicsPipeline(gpu_.device(), &info);
@@ -166,6 +166,11 @@ void LevelRenderer::draw_visors(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pa
         SDL_ReleaseGPUShader(gpu_.device(), vs), SDL_ReleaseGPUShader(gpu_.device(), fs);
         if (!made) fail("a pipeline");
     }
+}
+
+void LevelRenderer::draw_visors(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, const SDL_GPUTextureSamplerBinding& frame) {
+    if (shown_visors_.empty()) return;
+    make_visor_pipeline(over, color, second, views.count);
     SDL_BindGPUGraphicsPipeline(pass, visor_pipelines_[over]);
     const gr::Mat4 matrices[2] = {views.view_proj[0], views.view_proj[views.count > 1 ? 1 : 0]};
     SDL_GPUBuffer* const storage[3] = {lights_, cells_, lists_};

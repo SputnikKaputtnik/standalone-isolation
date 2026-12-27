@@ -6,6 +6,11 @@ namespace iso {
 struct Effects {
     bool particles = true; // water, smoke
     bool smoke_shadows = true; // the lamps' in them
+    bool round_smoke = false; // as soft balls, else as the game's cards, which turn towards the eyes
+    bool smoke_stays = true; // a card of smoke keeps facing where the eyes were as it began; else a whole cloud turns after them
+    bool flare_smoke = false; // what a flare gives off beside its fire
+    enum FlarePart { FlareLight = 1, FlareGlow = 2, FlareFlame = 4, FlareSparks = 8 };
+    int flare = 15; // of these a flare has
     bool fog = true, shafts = true;
     bool clothes = true;   // their dirt, wear, folds and fuzz
     bool probes = true;    // the light that goes round, on what is in no lightmap

@@ -1,5 +1,5 @@
 #pragma once
-// From open-ac (MIT), as it is there.
+// From open-ac (MIT), as it is there but for set_room.
 //
 // Dynamic resolution for a headset: how large the eyes are drawn, of the size chosen, so that frames keep up. Made for a
 // size that may change between two frames at no cost (a part of the same targets drawn: SDL_UseGPURenderPassArea; temporal
@@ -66,6 +66,8 @@ public:
     // Minimum Resolution), never below kLeast of the headset's, in steps of kStep. Another `most` (or share) starts again
     // there. Under a load no size above the floor fits, frames go late at the floor rather than the size lower.
     void set_most(float most, float least_share = 0.5f);
+    // How much of the time between two frames the sizes it goes to leave free. The more, the larger a sudden rise that is taken without a missed frame, and the smaller the picture. (Not in open-ac.)
+    void set_room(double room) { aim_ = 1 - room, full_ = 1 - 0.4 * room; }
     // A frame that has been drawn: its time on the GPU, the size it was drawn at, and whether with TAA (TAA Auto's).
     void drawn(double gpu_ms, float size, bool taa = true);
     // A frame begins: `ms` since the last one, `budget_ms` between two that keep up (two refreshes with space warp or at half
@@ -142,7 +144,7 @@ private:
     double quiet_until_ = 0;                // not judged: after a load or a pause
     double misses_from_ = 0;                // missed frames not counted before (restart)
     double changed_ = -1e9;                 // when the size last moved
-    double fixed_ = kFixed;
+    double fixed_ = kFixed, aim_ = kAim, full_ = kFull;
     float before_size_ = 0;                 // and from where (0: nothing to learn from it)
     double went_up_ = -1e9, wait_ms_ = 0;   // the last step up, and the wait before the next
     double late_[3] = {-1e9, -1e9, -1e9};   // when the last frames were missed

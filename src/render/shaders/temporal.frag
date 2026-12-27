@@ -14,6 +14,7 @@ layout(set = 2, binding = 2) uniform highp sampler2DArray u_movers;  // what mov
 layout(set = 2, binding = 3) uniform highp sampler2DArray u_left;    // and in the last frame
 #ifdef ADDED // particles, drawn small (particles.cpp): onto what is shown, not into the history. Here, as adding them over the whole picture in a draw of its own cost the Quest twice as much
 layout(set = 2, binding = 4) uniform highp sampler2DArray u_added;
+layout(set = 2, binding = 5) uniform highp sampler2DArray u_depths; // the depth the frame has at each of its texels' middles (particles_under.frag, DEPTHS), if `added.w`
 #endif
 #include "movers.glsl"
 
@@ -30,7 +31,7 @@ layout(set = 3, binding = 0) uniform Temporal {
     vec4 up;                 // UPSCALE: the jitter, the frame's pixels; how fast a sample's weight falls; and the new frame's share
     vec4 movers;             // the size of u_movers and one over it; 0: nothing moved
     vec4 left;               // u_left's
-    vec4 added;              // ADDED: the part of u_added that is used; 1: mixed as light
+    vec4 added;              // ADDED: the part of u_added that is used; 1: mixed as light; 1: u_depths is there
 };
 #ifdef HISTORY_ALONE // (temporal_sharpen.frag then writes the target)
 layout(location = 0) out highp vec4 o_history;
@@ -46,9 +47,34 @@ layout(location = 1) out highp vec4 o_history;
 vec3 through(vec3 c, vec4 s) {
     const float y = max(dot(c, BRIGHT), 1e-3), y_s = max(dot(s.rgb, BRIGHT), 1e-4);
     if (added.z < 0.5) return c * (1.0 - s.a) + s.rgb * (curve(y_s) / y_s); // (TemporalOptions::mixed)
-    const float of_c = light_behind(c, y) * (1.0 - s.a);
+    const float behind = light_behind(c, y), of_c = behind * (1.0 - s.a);
     const vec3 both = c * (of_c / y) + s.rgb;
-    return both * (curve(of_c + y_s) / max(dot(both, BRIGHT), 1e-3));
+    // (Where there is next to no smoke the picture stays as it is: its own brightness is not quite what the curve makes of the light it is taken for, and very bright
+    // skin or walls had an edge, there, that came with the faintest glow over them.)
+    const float whole = of_c + y_s, was = curve(behind);
+    return both * (curve(whole) * mix(1.0, y / max(was, 1e-3), of_c / max(whole, 1e-6)) / max(dot(both, BRIGHT), 1e-3));
+}
+// What the small picture has here. Its texels each belong to the depth the frame has at their middle: at an edge only those count that lie as deep as this
+// pixel, or the smoke behind a thing went over its edge, and the thing's shape into the smoke, in steps as large as those texels.
+vec4 added_at(highp vec2 at, highp float own) {
+    const highp vec2 size_ = vec2(textureSize(u_added, 0).xy), p = at * added.xy * size_;
+    const vec4 plain = textureLod(u_added, vec3(p / size_, float(v_layer)), 0.0);
+    if (max(plain.a, max(plain.r, max(plain.g, plain.b))) <= 0.0002) return vec4(0.0);
+    const highp vec2 used = max(floor(added.xy * size_ + 0.5), 1.0), to_frame = (part.zw - part.xy + 1.0) / used;
+    const ivec2 low = ivec2(floor(p - 0.5)), most = ivec2(used) - 1;
+    const vec2 f = p - 0.5 - vec2(low);
+    vec4 depths;
+    if (added.w > 0.5) { // (all four in one look)
+        if (any(lessThan(low, ivec2(0))) || any(greaterThanEqual(low, most))) return plain; // (the picture's rim)
+        depths = textureGather(u_depths, vec3((vec2(low) + 1.0) / size_, float(v_layer)), 0).wzxy;
+    } else for (int k = 0; k < 4; k++) depths[k] = texelFetch(u_color, ivec3(ivec2(part.xy + (vec2(clamp(low + ivec2(k & 1, k >> 1), ivec2(0), most)) + 0.5) * to_frame), v_layer), 0).a;
+    const vec4 off = abs(depths - own) / max(max(depths, vec4(own)), vec4(1e-6));
+    if (all(lessThan(off, vec4(0.08)))) return plain;
+    vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y) + 0.02;
+    w *= 1.0 - smoothstep(0.08, 0.2, off) * 0.999;
+    vec4 sum = vec4(0.0);
+    for (int k = 0; k < 4; k++) sum += texelFetch(u_added, ivec3(clamp(low + ivec2(k & 1, k >> 1), ivec2(0), most), v_layer), 0) * w[k];
+    return sum / dot(w, vec4(1.0));
 }
 #endif
 const mediump float OWN_MOVES = 0.8; // how much of the trust below goes as a thing moves by itself, two pixels a frame: its light changes, too
@@ -157,7 +183,7 @@ void main() {
 #ifndef HISTORY_ALONE
     mediump vec3 light = c * c;
 #ifdef ADDED
-    const highp vec4 before_it = textureLod(u_added, vec3(gl_FragCoord.xy * size.zw * added.xy, float(v_layer)), 0.0);
+    const highp vec4 before_it = added_at(gl_FragCoord.xy * size.zw, own.a);
     if (max(before_it.a, max(before_it.r, max(before_it.g, before_it.b))) > 0.0002) light = through(light, before_it);
 #endif
     o_color = vec4(share.w > 0.5 ? light : pow(light, vec3(1.0 / 2.2)), 1.0);

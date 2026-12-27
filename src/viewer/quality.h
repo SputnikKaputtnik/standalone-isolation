@@ -21,10 +21,11 @@ struct Quality {
     bool coarse_edges; // enlarging, fewer pixels are worked out towards the view's edges, as foveation has it (TemporalOptions')
     float smallest;  // a thing's radius, of how far off it is, under which it is not drawn (Culling's)
     bool movement;   // the pictures of what moved as large as the frame, else half, a side (Temporal's)
+    float glow;      // how far out a flare's glow in a hand is drawn, of the ball it is; 1: to where nothing is left of it (LevelRenderer::glow_reach)
     bool operator==(const Quality&) const = default;
 };
 
-inline constexpr Quality kQuest{0.5f, 8.0f, 0.5f, 0.5f, 4, 48, 512, 5, true, false, 0.002f, false}, kPc{1, 0, 1, 1, 16, 128, 1024, 9, false, false, 0.0005f, true};
+inline constexpr Quality kQuest{0.5f, 8.0f, 1.0f, 0.5f, 4, 48, 512, 5, true, false, 0.002f, false, 0.75f}, kPc{1, 0, 1, 1, 16, 128, 1024, 9, false, false, 0.0005f, true, 1};
 #if defined(__ANDROID__)
 inline constexpr Quality kHere = kQuest;
 #else

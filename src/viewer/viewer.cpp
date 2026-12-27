@@ -36,7 +36,7 @@ using namespace iso;
 namespace {
 constexpr const char* kKept = "display.txt"; // (the Quest app's, in its files)
 
-struct Options { Effects effects; bool missing = false; float exposure = 0; /* 0: as the game finds it */ std::filesystem::path level; std::string shot, live, people, game, player; std::vector<std::string> game_settings; std::string press, go, orders, try_hands, try_moves, try_thing, try_screen, try_use, try_grips; double try_particles = 0, try_stop = 0; float try_button[2] = {}; Quality quality = kHere; int live_at = 0, live_run = 0, try_scroll = 0; std::string shot_motion; bool movers = true; gr::Vec3 at; float heading = 0, pitch = 0; int width = 1600, height = 900, msaa = 4, frames = 0, foveation = 0; float eye_scale = 1; int check = 0; bool xr = false, half_rate = true; bool taa = false, space_warp = false, check_shimmer = false, panel = false, check_display = false, dynamic = false, check_dynamic = false, made_head = false, still = false; float field = 0; bool check_sizes = false; float check_turn = 0; bool upscale = false; float dynamic_least = 0.5f, part = 0; Sharpening sharpening = Sharpening::Off; float rcas = 0.5f; bool qsr_quality = true; std::string trace; Comfort comfort; TemporalOptions temporal; Culling culling; int bounce_parts = 8; Look look; ShadowOptions shadows; bool torch = false; int refresh = 72; };
+struct Options { Effects effects; bool missing = false; float exposure = 0; /* 0: as the game finds it */ std::filesystem::path level; std::string shot, live, people, game, player; std::vector<std::string> game_settings; std::string press, go, orders, try_hands, try_moves, try_thing, try_screen, try_use, try_grips; double try_particles = 0, try_stop = 0; float try_button[2] = {}; Quality quality = kHere; int live_at = 0, live_run = 0, try_scroll = 0; std::string shot_motion; bool movers = true; gr::Vec3 at; float heading = 0, pitch = 0; int width = 1600, height = 900, msaa = 4, frames = 0, foveation = 0; float eye_scale = 1; int check = 0; bool xr = false, half_rate = true; bool taa = false, space_warp = false, check_shimmer = false, panel = false, check_display = false, dynamic = false, check_dynamic = false, made_head = false, still = false; float field = 0; bool check_sizes = false; float check_turn = 0; bool upscale = false; float dynamic_room = 0.1f, dynamic_least = 0.5f, part = 0; Sharpening sharpening = Sharpening::Off; float rcas = 0.5f; bool qsr_quality = true; std::string trace; Comfort comfort; TemporalOptions temporal; Culling culling; int bounce_parts = 8; Look look; ShadowOptions shadows; bool torch = false, lenses = true; float try_lenses = 0; int refresh = 72; };
 
 // What a quality says, where it is used.
 void use(Options& o) {
@@ -163,6 +163,9 @@ Options read_options(int argc, char** argv) {
         else if (a == "--coarse-edges") o.quality.coarse_edges = std::atoi(next()) != 0;
         else if (a == "--smallest") o.quality.smallest = std::clamp(std::strtof(next(), nullptr), 0.0f, 0.1f);
         else if (a == "--movement") { const std::string to = next(); if (to != "half" && to != "whole") throw std::runtime_error("--movement half or whole"); o.quality.movement = to == "whole"; }
+        else if (a == "--glow") o.quality.glow = std::clamp(std::strtof(next(), nullptr), 0.1f, 1.0f); // (a flare's in the hand: how far out it is drawn, of its ball)
+        else if (a == "--no-lenses") o.lenses = false; // (what no lens shows is drawn too)
+        else if (a == "--try-lenses") o.try_lenses = std::strtof(next(), nullptr); // (as if they showed a circle, of this tangent, and no more)
         else if (a == "--quality") { const std::string to = next(); if (to != "quest" && to != "pc") throw std::runtime_error("--quality quest or pc"); o.quality = to == "pc" ? kPc : kQuest; }
         else if (a == "--bounce") o.look.bounce = std::strtof(next(), nullptr);
         else if (a == "--bounce-ambient") o.look.bounce_ambient = std::strtof(next(), nullptr);
@@ -172,11 +175,18 @@ Options read_options(int argc, char** argv) {
         else if (a == "--shadow-filter") { const std::string how = next(); if (how != "sharp" && how != "soft") throw std::runtime_error("--shadow-filter sharp or soft"); o.shadows.filter = how == "soft"; }
         else if (a == "--no-particles") o.effects.particles = false;
         else if (a == "--no-smoke-shadows") o.effects.smoke_shadows = false;
+        else if (a == "--round-smoke") o.effects.round_smoke = true;
+        else if (a == "--flare-smoke") o.effects.flare_smoke = true;
+        else if (a == "--flare-parts") o.effects.flare = std::stoi(next()); // (Effects::FlarePart)
         else if (a == "--no-fog") o.effects.fog = false;
         else if (a == "--no-shafts") o.effects.shafts = false;
         else if (a == "--no-clothes") o.effects.clothes = false;
         else if (a == "--no-probes") o.effects.probes = false;
         else if (a == "--no-mixed") o.temporal.mixed = false;
+        else if (a == "--sparks") o.temporal.sparks = std::clamp(std::atoi(next()), 0, 2);
+        else if (a == "--dynamic-room") o.dynamic_room = std::clamp(float(std::atof(next())), 0.02f, 0.4f);
+        else if (a == "--smoke-depths") o.temporal.depths = std::clamp(std::atoi(next()), 0, 2);
+        else if (a == "--no-smoke-stays") o.effects.smoke_stays = false;
         else if (a == "--bounce-parts") o.bounce_parts = std::atoi(next());
         else if (a == "--reflections") {
             const std::string how = next();
@@ -414,8 +424,8 @@ void write_picture(gr::GpuContext& gpu, const Target& t, const std::string& path
 // What the options ask of the picture, as the debug panel has it.
 Display display_of(const Options& o) {
     Display d;
-    d.msaa = o.msaa, d.taa = o.taa, d.fall = o.temporal.fall, d.blend = o.temporal.blend, d.scale = o.eye_scale, d.upscale = o.upscale, d.dynamic = o.dynamic, d.least = o.dynamic_least;
-    d.sharpening = o.sharpening, d.rcas = o.rcas, d.qsr_quality = o.qsr_quality, d.space_warp = o.space_warp, d.foveation = o.foveation, d.reflections = int(o.look.reflections), d.quality = o.quality, d.effects = o.effects, d.mixed = o.temporal.mixed, d.graded = o.look.graded, d.bounce = o.look.bounce > 0, d.shadows = o.shadows, d.torch = o.torch, d.refresh = o.refresh, d.comfort = o.comfort;
+    d.msaa = o.msaa, d.taa = o.taa, d.fall = o.temporal.fall, d.blend = o.temporal.blend, d.scale = o.eye_scale, d.upscale = o.upscale, d.dynamic = o.dynamic, d.room = o.dynamic_room, d.sparks = o.temporal.sparks, d.least = o.dynamic_least;
+    d.sharpening = o.sharpening, d.rcas = o.rcas, d.qsr_quality = o.qsr_quality, d.space_warp = o.space_warp, d.foveation = o.foveation, d.reflections = int(o.look.reflections), d.quality = o.quality, d.effects = o.effects, d.mixed = o.temporal.mixed, d.lenses = o.lenses, d.depths = o.temporal.depths, d.graded = o.look.graded, d.bounce = o.look.bounce > 0, d.shadows = o.shadows, d.torch = o.torch, d.refresh = o.refresh, d.comfort = o.comfort;
     return d;
 }
 
@@ -504,7 +514,7 @@ int run_headset(Options& o) {
         const Uint64 began = SDL_GetTicksNS();
         level.reset();
         level = std::make_unique<LevelRenderer>(*gpu, folder, Temporal::kColor, gpu->depth_format(), gpu->sample_count(), 2, session->foveated(), !o.game.empty() || !o.live.empty() || !o.people.empty(), o.shadows);
-        level->culling = o.culling, level->shadows = o.shadows, level->thin = {o.quality.smoke, o.quality.puffs}, level->try_torch = display.torch, level->cards = display.comfort.cards, level->effects = o.effects;  level->bounce_parts = o.look.bounce > 0 ? o.bounce_parts : 0;
+        level->culling = o.culling, level->shadows = o.shadows, level->thin = {o.quality.smoke, o.quality.puffs}, level->glow_reach = o.quality.glow, level->try_torch = display.torch, level->cards = display.comfort.cards, level->effects = o.effects;  level->bounce_parts = o.look.bounce > 0 ? o.bounce_parts : 0;
         std::printf("%s in %.1f s: %s\n", folder.filename().c_str(), double(SDL_GetTicksNS() - began) / 1e9, level->summary().c_str());
     };
     std::printf("%s; eyes %d x %d\n", session->runtime_name().c_str(), facts.width, facts.height);
@@ -602,8 +612,8 @@ int run_headset(Options& o) {
         o.look.reflections = Reflections(display.reflections), o.look.graded = display.graded;
         o.look.bounce = display.bounce ? o.look.bounce > 0 ? o.look.bounce : 1 : 0;
         o.quality = display.quality, o.shadows = display.shadows, use(o);
-        if (level) level->culling = o.culling, level->shadows = o.shadows, level->thin = {o.quality.smoke, o.quality.puffs}, level->try_torch = display.torch, level->cards = display.comfort.cards, level->effects = o.effects = display.effects;
-        o.temporal.mixed = display.mixed;
+        if (level) level->culling = o.culling, level->shadows = o.shadows, level->thin = {o.quality.smoke, o.quality.puffs}, level->glow_reach = o.quality.glow, level->try_torch = display.torch, level->cards = display.comfort.cards, level->effects = o.effects = display.effects;
+        o.temporal.mixed = display.mixed, o.temporal.depths = display.depths, o.temporal.sparks = display.sparks;
         if (level) level->bounce_parts = display.bounce ? o.bounce_parts : 0;
         session->set_settings(settings);
         std::printf("display: %d x %d", w, h);
@@ -613,6 +623,9 @@ int run_headset(Options& o) {
     apply();
     DebugPanel panel(gpu->renderer2d());
     bool panel_open = o.panel;
+    Lenses lenses;
+    int lens_changes = -1;
+    constexpr float kLensMargin = 0.04f; // (tangents: some two degrees; at its sides the picture has none to spare at all)
     UseRay ray;
     const gr::Vec3 kBeam{0.93f, 0.95f, 0.98f};
     // --check-display: every kind of change while it runs, a few frames each.
@@ -666,6 +679,8 @@ int run_headset(Options& o) {
         moments.unseen(seen ? "" : std::string("Production/") + to.level), game->jump(to.level, to.start);
     };
     std::string shot_next;
+    int chart = -1;
+    SDL_GPUTexture* charted = nullptr;
     bool shot_taken = false;
     const auto pictures = [&](const std::string& name) {
         if (shot) for (int eye = 0; eye < 2; eye++) {
@@ -698,6 +713,7 @@ int run_headset(Options& o) {
                 Options as = read_options(int(given.size()), given.data());
                 wanted = display_of(as);
             }
+            else if (line.starts_with("chart ")) chart = std::stoi(line.substr(6)); // (stripes in place of the picture, by which tools/lens_area.py finds what the lenses show; -1: none)
             else if (line == "card") moments.try_card();
             else if (line == "documents") moments.try_documents();
             else if (line == "lever") moments.try_lever();
@@ -745,7 +761,7 @@ int run_headset(Options& o) {
         { // The part drawn this frame.
             const Uint64 now = SDL_GetTicksNS();
             const double budget = 1000 * session->frame_interval() * session->refreshes_per_frame();
-            dynamic.set_most(full, std::min(display.least / full, 1.0f));
+            dynamic.set_most(full, std::min(display.least / full, 1.0f)), dynamic.set_room(display.room);
             const float before_size = dynamic.size();
             for (const GpuFrame& f : timer.take(device)) dynamic.drawn(f.ms, f.size, f.taa), gpu_ms += f.ms, timed++;
             const float share = last_frame ? dynamic.frame(double(now - last_frame) / 1e6, budget, last_cpu_ms) : dynamic.share();
@@ -952,6 +968,7 @@ int run_headset(Options& o) {
                 seated = room * seated;
             }
             const gr::Mat4 to_game = gr::inverse(seated);
+            gr::Mat4 projection[2];
             for (int i = 0; i < 2; i++) {
                 gt3r::xr::Eye eye = session->eye(i);
                 if (o.still) eye.pose = {}, eye.pose.pos = {i ? 0.032f : -0.032f, 0, 0}, eye.pose.qw = 1;
@@ -960,10 +977,22 @@ int run_headset(Options& o) {
                     eye.pose = {};
                     eye.pose.pos = {i ? 0.032f : -0.032f, 0, 0.002f * float(drawn)}, eye.pose.qy = std::sin(half), eye.pose.qw = std::cos(half);
                 }
-                views.view_proj[i] = eye.projection(0.05f, 2000) * gr::inverse(eye.pose.matrix()) * seated;
+                projection[i] = eye.projection(0.05f, 2000);
+                views.view_proj[i] = projection[i] * gr::inverse(eye.pose.matrix()) * seated;
                 const gr::Vec3 p = eye.pose.pos;
                 views.eye[i] = {to_game.at(0, 0) * p.x + to_game.at(0, 1) * p.y + to_game.at(0, 2) * p.z + to_game.at(0, 3), to_game.at(1, 0) * p.x + to_game.at(1, 1) * p.y + to_game.at(1, 2) * p.z + to_game.at(1, 3),
                                 to_game.at(2, 0) * p.x + to_game.at(2, 1) * p.y + to_game.at(2, 2) * p.z + to_game.at(2, 3)};
+            }
+            { // What the lenses show; a little more, as by the time it is shown the head has turned on.
+                const bool anew = lens_changes != session->lens_changes();
+                if (anew) for (int i = 0; i < 2; i++) lenses.eyes[i] = o.try_lenses > 0 ? Lenses::round(o.try_lenses) : Lenses::around(session->lens_area(i));
+                if (anew && !lenses.known()) lenses = Lenses::measured(session->eye(0).tan_left, session->eye(0).tan_right, session->eye(0).tan_down, session->eye(0).tan_up);
+                lens_changes = session->lens_changes();
+                const Lenses use = display.lenses ? lenses : Lenses{};
+                temporal->lenses = use.numbers(projection, kLensMargin, 0), temporal->wider = use.numbers(projection, kLensMargin + 0.03f, 0);
+                if (level) level->hidden = use.numbers(projection, kLensMargin + 0.02f, 1);
+                if (anew) std::printf("lenses: %s; %.1f%% of the view with nothing to spare, %.1f%% as it is drawn\n", lenses.known() ? "known" : "the headset does not say", double(Lenses::share(lenses.numbers(projection, 0, 0))) * 100, double(Lenses::share(lenses.numbers(projection, kLensMargin, 0))) * 100);
+                if (anew) for (int i = 0; i < 2; i++) std::printf("eye %d sees %.4f %.4f %.4f %.4f (left, right, down, up)\n", i, double(session->eye(i).tan_left), double(session->eye(i).tan_right), double(session->eye(i).tan_down), double(session->eye(i).tan_up));
             }
             if (level) {
                 Moments::Hand held[2];
@@ -1057,10 +1086,15 @@ int run_headset(Options& o) {
             SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device);
             timer.time(cmd, facts.now);
             const Views drawn_views = temporal->jittered(views, o.temporal);
+            Uint64 at_step[5] = {began};
+            if (level) temporal->make_ready(*level, o.temporal);
+            at_step[1] = SDL_GetTicksNS();
             if (level && !game) level->try_particles = o.try_particles > 0 ? o.try_particles + double(drawn) / 36 : 0;
             if (level && !dark) level->prepare(cmd, views);
+            at_step[2] = SDL_GetTicksNS();
             const bool last = shot && (drawn + 1 == most || !shot_next.empty());
             pass_into(cmd, drawn_views, temporal->color());
+            at_step[3] = SDL_GetTicksNS();
             if (measured) meter.look(cmd, temporal->color(), w, h, temporal->part(), drawn_views.view_proj[0], seen.exposure);
             if (level && !dark && o.movers) temporal->movers(cmd, *level, views);
             if (session->space_warp()) {
@@ -1070,9 +1104,34 @@ int run_headset(Options& o) {
             }
             if (!display.taa) temporal->restart(); // (no history: each frame as it is)
             shot_taken = last && !shot_next.empty();
+            at_step[4] = SDL_GetTicksNS();
             temporal->resolve(cmd, views, last ? shot : target, o.temporal, dark ? nullptr : level.get());
+            if (chart >= 0) { // 128 x 128 fields; one bit of each one's column (0 to 6) or row (7 to 13), as Gray counts them; from 14 on the same the other way round
+                constexpr Uint32 kSide = 128;
+                const SDL_GPUTextureCreateInfo ti{SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_SAMPLER, kSide, kSide, 1, 1, SDL_GPU_SAMPLECOUNT_1, 0};
+                if (!charted) charted = SDL_CreateGPUTexture(device, &ti);
+                const SDL_GPUTransferBufferCreateInfo bi{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, kSide * kSide * 4, 0};
+                SDL_GPUTransferBuffer* const up = SDL_CreateGPUTransferBuffer(device, &bi);
+                auto* const px = static_cast<Uint32*>(SDL_MapGPUTransferBuffer(device, up, false));
+                for (Uint32 k = 0; k < kSide * kSide; k++) { const Uint32 n = chart % 14 < 7 ? k % kSide : k / kSide; px[k] = (((n ^ n >> 1) >> (chart % 7) & 1) != 0) != (chart >= 14) ? 0xFFFFFFFFu : 0xFF000000u; }
+                SDL_UnmapGPUTransferBuffer(device, up);
+                SDL_GPUCopyPass* const copy = SDL_BeginGPUCopyPass(cmd);
+                const SDL_GPUTextureTransferInfo from{up, 0, 0, 0};
+                const SDL_GPUTextureRegion to{charted, 0, 0, 0, 0, 0, kSide, kSide, 1};
+                SDL_UploadToGPUTexture(copy, &from, &to, true);
+                SDL_EndGPUCopyPass(copy), SDL_ReleaseGPUTransferBuffer(device, up);
+                for (Uint32 eye = 0; eye < 2; eye++) {
+                    SDL_GPUBlitInfo b{};
+                    b.source.texture = charted, b.source.w = b.source.h = kSide;
+                    b.destination.texture = target, b.destination.layer_or_depth_plane = eye, b.destination.w = Uint32(temporal->shown_width()), b.destination.h = Uint32(temporal->shown_height());
+                    b.load_op = SDL_GPU_LOADOP_DONT_CARE, b.filter = SDL_GPU_FILTER_NEAREST;
+                    SDL_BlitGPUTexture(cmd, &b);
+                }
+            }
             last_cpu_ms = double(SDL_GetTicksNS() - began) / 1e6;
             record_ms += last_cpu_ms;
+            if (last_cpu_ms > 50) std::printf("a slow frame: %.0f ms to record: pipelines %.0f, what is drawn %.0f, the room %.0f, what moves %.0f, over it %.0f\n", last_cpu_ms, double(at_step[1] - at_step[0]) / 1e6, double(at_step[2] - at_step[1]) / 1e6,
+                                               double(at_step[3] - at_step[2]) / 1e6, double(at_step[4] - at_step[3]) / 1e6, last_cpu_ms - double(at_step[4] - began) / 1e6);
             drawn++;
             SDL_SubmitGPUCommandBuffer(cmd);
             session->submit_stereo();
@@ -1545,7 +1604,7 @@ int main(int argc, char** argv) try {
         LevelRenderer& level = *level_held;
         std::printf("read in %.1f s: %s\n", double(SDL_GetTicksNS() - began) / 1e9, level.summary().c_str());
         if (!o.people.empty()) put_people(level, o.level, o.people, o.live_at);
-        level.culling = o.culling, level.shadows = o.shadows, level.thin = {o.quality.smoke, o.quality.puffs}, level.try_torch = o.torch, level.cards = o.comfort.cards, level.effects = o.effects;  level.bounce_parts = o.look.bounce > 0 ? o.bounce_parts : 0;
+        level.culling = o.culling, level.shadows = o.shadows, level.thin = {o.quality.smoke, o.quality.puffs}, level.glow_reach = o.quality.glow, level.try_torch = o.torch, level.cards = o.comfort.cards, level.effects = o.effects;  level.bounce_parts = o.look.bounce > 0 ? o.bounce_parts : 0;
         if (o.missing) return tell_missing(level, o);
         Target target;
         std::unique_ptr<Temporal> temporal;
@@ -1571,6 +1630,13 @@ int main(int argc, char** argv) try {
         Exposure eyes; // (a picture is of eyes long used to what they see)
         Meter meter(*gpu);
         auto frame = [&](SDL_GPUCommandBuffer* cmd, const Views& views) {
+            if (o.try_lenses > 0 && temporal) {
+                const float aspect = float(o.width) / float(o.height);
+                const gr::Mat4 through = gr::perspective(g_field > 0 ? g_field : 1.22f, aspect, 0.05f, 2000);
+                Lenses l;
+                l.eyes[0] = l.eyes[1] = Lenses::round(o.try_lenses);
+                temporal->lenses = l.numbers({through, through}, 0, 0), temporal->wider = l.numbers({through, through}, 0.03f, 0), level.hidden = l.numbers({through, through}, 0.02f, 1);
+            }
             if (float mean; meter.read(mean)) eyes.look(mean), eyes.settle();
             o.look.exposure = o.exposure > 0 ? o.exposure : o.look.graded ? eyes.now() : Exposure::kPlain;
             const SDL_Rect at = temporal ? temporal->part() : SDL_Rect{};

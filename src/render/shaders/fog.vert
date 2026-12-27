@@ -8,7 +8,7 @@
 struct Ball {
     vec4 place;  // its middle and its size
     vec4 light;  // its colour times how strong; how opaque
-    vec4 thick;  // how dense; one over how softly it meets what stands in it (0: hard); how much of its size there is anything to see in; 1: what stands in it cuts it short
+    vec4 thick;  // how dense; one over how softly it meets what stands in it (0: hard); how much of its size there is anything to see in (below 0: that is less than there is, and it fades out towards it); 1: what stands in it cuts it short
     vec4 fades;  // times the distance, and this: twice
 };
 layout(location = 0) in vec3 a_way;
@@ -32,8 +32,9 @@ void main() {
     const int view = 0;
 #endif
     const Ball b = balls[gl_InstanceIndex];
-    const vec3 at = b.place.xyz + a_way * (b.place.w * b.thick.z);
+    const vec3 at = b.place.xyz + a_way * (b.place.w * abs(b.thick.z));
     gl_Position = view_proj[view] * vec4(at, 1.0);
+    gl_Position.z = 0.9999 * gl_Position.w; // (before all there is but what the lenses do not show, LevelRenderer::hide: what stands in it the shader asks itself)
     v_ray = at - eyes[view].xyz, v_from = vec4(eyes[view].xyz - b.place.xyz, b.place.w), v_view = view;
     v_light = vec4(as_light(b.light.rgb * eyes[0].w), b.light.a), v_thick = b.thick, v_fades = b.fades;
 }

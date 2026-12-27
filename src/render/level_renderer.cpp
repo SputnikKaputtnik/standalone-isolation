@@ -11,7 +11,10 @@
 #include "render/shaders/spirv/level_frag_whole_cutout.h"
 #include "render/shaders/spirv/level_frag_whole_cutout_multiview.h"
 #include "render/shaders/spirv/level_frag_whole_multiview.h"
+#include "render/shaders/spirv/lenses_vert.h"
+#include "render/shaders/spirv/lenses_vert_multiview.h"
 #include "render/shaders/spirv/level_vert.h"
+#include "render/shaders/spirv/nothing_frag.h"
 #include "render/shaders/spirv/level_vert_multiview.h"
 #include "render/shaders/spirv/level_vert_skinned.h"
 #include "render/shaders/spirv/level_vert_skinned_multiview.h"
@@ -1540,6 +1543,30 @@ void LevelRenderer::make_pipelines(SDL_GPUTextureFormat color, SDL_GPUTextureFor
         if (info.props) SDL_DestroyProperties(info.props);
         if (!pipelines_[whole][skinned][k][front]) fail("a pipeline");
     }
+    { // what the lenses do not show: a depth nearer than all, and no colour
+        SDL_GPUShader* const around = views > 1 ? gpu_.create_shader({shaders::lenses_vert_multiview_spv, sizeof shaders::lenses_vert_multiview_spv, "", "", "", ""}, true, 0, 1)
+                                                : gpu_.create_shader({shaders::lenses_vert_spv, sizeof shaders::lenses_vert_spv, "", "", "", ""}, true, 0, 1);
+        SDL_GPUShader* const nothing = gpu_.create_shader({shaders::nothing_frag_spv, sizeof shaders::nothing_frag_spv, "", "", "", ""}, false, 0, 0);
+        if (!around || !nothing) fail("a shader");
+        SDL_GPUColorTargetDescription target{};
+        target.format = color, target.blend_state.enable_color_write_mask = true; // (none of it)
+        SDL_GPUGraphicsPipelineCreateInfo info{};
+        info.vertex_shader = around, info.fragment_shader = nothing, info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        info.multisample_state.sample_count = samples;
+        info.depth_stencil_state.enable_depth_test = info.depth_stencil_state.enable_depth_write = true;
+        info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL; // (as the surfaces': another way round and the GPU's coarse depths would be of no use after it)
+        info.target_info = {&target, 1, depth, true, 0, 0, 0};
+#ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER
+        if (views > 1) info.props = SDL_CreateProperties(), SDL_SetNumberProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER, views);
+#endif
+#ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_FRAGMENT_DENSITY_MAP_BOOLEAN
+        if (foveated && info.props) SDL_SetBooleanProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_FRAGMENT_DENSITY_MAP_BOOLEAN, true);
+#endif
+        hide_pipeline_ = SDL_CreateGPUGraphicsPipeline(gpu_.device(), &info);
+        if (info.props) SDL_DestroyProperties(info.props);
+        SDL_ReleaseGPUShader(gpu_.device(), around), SDL_ReleaseGPUShader(gpu_.device(), nothing);
+        if (!hide_pipeline_) fail("a pipeline");
+    }
     for (SDL_GPUShader* s : {vs, bent, fs[0][0], fs[0][1], fs[1][0], fs[1][1]}) SDL_ReleaseGPUShader(gpu_.device(), s);
     make_particle_pipeline(0, color, depth, samples, views, foveated);
     if (live_ && !mover_pipelines_[0]) make_mover_pipelines(views);
@@ -1610,6 +1637,7 @@ void LevelRenderer::set_samples(SDL_GPUSampleCount samples) {
     SDL_WaitForGPUIdle(gpu_.device());
     for (auto& form : pipelines_) for (auto& skinned : form) for (auto& kind : skinned) for (auto*& p : kind) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
     for (auto*& p : particle_pipelines_[0]) if (p) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
+    SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), hide_pipeline_), hide_pipeline_ = nullptr;
     make_pipelines(made_.color, made_.depth, samples, made_.views, made_.foveated);
 }
 
@@ -1617,12 +1645,14 @@ LevelRenderer::~LevelRenderer() {
     SDL_GPUDevice* d = gpu_.device();
     for (auto& form : pipelines_) for (auto& skinned : form) for (auto& kind : skinned) for (auto* p : kind) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (auto* p : mover_pipelines_) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
+    if (hide_pipeline_) SDL_ReleaseGPUGraphicsPipeline(d, hide_pipeline_);
     for (auto& kind : particle_pipelines_) for (auto* p : kind) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (auto* p : visor_pipelines_) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (const Visor& v : visors_) SDL_ReleaseGPUBuffer(d, v.corners), SDL_ReleaseGPUBuffer(d, v.indices);
     if (puff_buffer_) SDL_ReleaseGPUBuffer(d, puff_buffer_);
     if (puff_staging_) SDL_ReleaseGPUTransferBuffer(d, puff_staging_);
     if (seeds_) SDL_ReleaseGPUBuffer(d, seeds_);
+    if (wisps_) SDL_ReleaseGPUTexture(d, wisps_);
     release_haze();
     for (auto& skinned : shadow_pipelines_) for (auto& cut : skinned) for (auto* p : cut) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     if (caster_buffer_) SDL_ReleaseGPUBuffer(d, caster_buffer_);
@@ -1669,6 +1699,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
                 l.color[0] = burns_.x * by, l.color[1] = burns_.y * by, l.color[2] = burns_.z * by, l.visibility = 1;
             } else if (with->shows == Move::Goes) { if (l.end > 0.5f) l.visibility = 0; }
             else if (with->held && great && l.color[0] > 1.5f) burns_ = burns_ + (gr::Vec3{l.color[0], l.color[1], l.color[2]} * l.visibility - burns_) * 0.03f;
+            if (!(effects.flare & Effects::FlareLight)) l.visibility = 0;
         }
         if (try_torch && torch_first_ >= 0) { // (else as if held low, to the right)
             Light l = torch_light_;
@@ -1926,6 +1957,11 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     stats.cull_ms = cull_ms_;
     look_ = look;
     if (drawn_.empty()) return stats;
+    if (hidden.how[0] > 0) {
+        SDL_BindGPUGraphicsPipeline(pass, hide_pipeline_);
+        SDL_PushGPUVertexUniformData(cmd, 0, &hidden, sizeof hidden);
+        SDL_DrawGPUPrimitives(pass, Lenses::kOutside, 1, Lenses::kInside, 0);
+    }
     struct { float eye[2][4]; float grid[4]; Sint32 size[4]; float look[4], round[4], button[4], cue[4]; } frame{};
     for (int v = 0; v < 2; v++) { const gr::Vec3 e = views.eye[v < views.count ? v : 0]; frame.eye[v][0] = e.x; frame.eye[v][1] = e.y; frame.eye[v][2] = e.z; }
     frame.eye[0][3] = look.bias; frame.eye[1][3] = look.depth_in_alpha;

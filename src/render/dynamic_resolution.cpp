@@ -26,8 +26,9 @@ double median(std::array<double, 64>& v, int n) {
 void DynamicResolution::set_most(float most, float least_share) {
     if (most == most_ && least_share == least_share_) return;
     const Valve valve = valve_;
-    const double now = now_;
+    const double now = now_, aim = aim_, full = full_;
     *this = DynamicResolution{};
+    aim_ = aim, full_ = full;
     most_ = size_ = most, least_share_ = least_share;
     least_ = std::min(most, std::max(kLeast, most * least_share));
     now_ = now, valve_ = valve, valve_.room_since = valve_.before_cost = -1;
@@ -36,9 +37,10 @@ void DynamicResolution::set_most(float most, float least_share) {
 void DynamicResolution::restart() {
     if (most_ <= 0) return;
     const float most = most_, size = size_, least_share = least_share_;
-    const double now = now_;
+    const double now = now_, aim = aim_, full = full_;
     const Valve valve = valve_;
     *this = DynamicResolution{};
+    aim_ = aim, full_ = full;
     set_most(most, least_share); // (the same, or the next set_most would start again from the size chosen)
     size_ = size, now_ = now, misses_from_ = now + kQuietMs;
     valve_ = valve, valve_.room_since = valve_.before_cost = -1;
@@ -57,14 +59,14 @@ const DynamicResolution::Reading& DynamicResolution::reading(int ago) const {
 }
 
 float DynamicResolution::fitting(double cost) const {
-    const double left = kAim * budget_ms_ / cost - fixed_; // the pixels
+    const double left = aim_ * budget_ms_ / cost - fixed_; // the pixels
     if (left <= 0) return least_;
     return std::clamp(most_ - kStep * std::ceil((most_ - float(std::sqrt(left))) / kStep - 1e-3f), least_, most_);
 }
 
 // cost * (fixed + s^2) + taa_ms * s^2 = kAim * budget
 float DynamicResolution::taa_fitting(double cost) const {
-    const double left = (kAim * budget_ms_ - cost * fixed_) / (cost + valve_.taa_ms); // the pixels
+    const double left = (aim_ * budget_ms_ - cost * fixed_) / (cost + valve_.taa_ms); // the pixels
     if (left <= 0) return least_;
     return std::clamp(most_ - kStep * std::ceil((most_ - float(std::sqrt(left))) / kStep - 1e-3f), least_, most_);
 }
@@ -176,7 +178,7 @@ void DynamicResolution::drawn(double gpu_ms, float size, bool taa) {
     learn();
     taa_measure();
     // The last five drawn as frames are drawn now, at the size now.
-    const double full = kFull * budget_ms_ / pixels(size_);
+    const double full = full_ * budget_ms_ / pixels(size_);
     std::array<double, 5> over;
     int n = 0;
     for (int i = 1, seen = 0; i <= count_ && seen < 5; ++i)

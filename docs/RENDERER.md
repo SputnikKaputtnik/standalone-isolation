@@ -195,7 +195,10 @@ The original's picture is what is aimed at, not a limit. What is kept though the
 - No glare of the lens, grain or darkened corners: they belong to a camera, not to eyes.
 - Particles that hang before the camera wherever it looks are not drawn: not for a headset.
 - Smoke that is stopped finishes: what is in the air lives out its time and no more comes. The original takes all of it away at once, as under a sliding door that has opened.
-- A flare's smoke, while a hand has it: each of its cards faces the eyes by itself. All of them facing one way, as elsewhere, they were seen edge on from the hand that holds it. Out of the hand it turns as all smoke does.
+- A card of smoke keeps the way it faced as it began (`--no-smoke-stays`: without; "How cards face" below). The original turns every card to the camera all the time, which on a screen nobody sees.
+- A flare's smoke, while a hand has it, where cards do not stay so: each of its cards faces the eyes by itself. All of them facing one way, as elsewhere, they were seen edge on from the hand that holds it. Out of the hand it turns as all smoke does.
+- That smoke is off to begin with (`--flare-smoke`, the panel's Effects tab): white and at arm's length it took most of the view. Its flame, sparks and glow are always there.
+- A flare's flame burns as strong as `kFlame` says, by eye. In its material it has a strength of 0, by which the game's own shader multiplies.
 - A flare's smoke and flames rise. The game has them go along the flare, whichever way that points, and swing with it. Here each puff leaves the way the burning end points, bends up and stays in the world
   where it is (`LevelRenderer::set_free`); sparks fly from where they were struck.
 
@@ -217,6 +220,15 @@ of its own); 40% 2.6. With dynamic resolution, from within the water: whole 50% 
 
 The systems that the game's processor moves (feature 27: nearly all smoke and steam) come laid out from the running game (SCENE.md, "Smoke and steam"): each
 particle's place, way, random number and age; size, turning, picture and fading follow from those by the same rules (`particles.vert`, LAID).
+
+**How cards face.** A card that turns to the eyes is seen to turn as soon as the head moves, and a cloud whose cards all lie one way turns like a blind. So each card of what the
+processor moves faces where the eyes were as it began (`Effects::smoke_stays`, `stays_facing` in `particles.vert`; the renderer keeps the eyes' places of the last two minutes, a system is
+told eight of them over its longest life): while it is looked at it lies still in the world, as a thing does; the cards of a cloud, begun at different times, lie each a little otherwise; and
+what comes new faces the eyes as they are now. Only one that the eyes have gone far round comes after them, and stays aside by up to 0.8 rad (`kAside`; little by little, by a tanh, so nothing
+begins to turn at a line); nearer than 0.6 m by up to 1.35, and what is seen nearly from its edge fades out. Right over the head a card stands about an upright of its own, where the
+world's would have it spin. Cards along their way turn about that way by the same rule. What the GPU moves by itself (water, drips) and the beams of light go on as before: all of a
+system one way, towards a place that follows the eyes on a leash of 0.35 m, at most 0.9 rad/s, not at all nearer than 0.6 m. Seen on the PC with the game running, standing and
+walking, a flare's flame and smoke in the hand among them; what a moving head sees of it is to be judged in the headset.
 
 Two ways to blend: what adds its light (feature 20, water), and what hides what is behind it (feature 18, smoke). So the small picture's alpha says how much is hidden,
 and the systems are drawn the farthest first; within one, in the game's order. Smoke also gets the light that goes round, at its system's place: with lamps alone it
@@ -252,6 +264,20 @@ Two hard edges in strong light had other causes. How bright the frame is behind 
 red had just passed 1 was taken for one, twelve times too bright, in speckled patches; it now goes over little by little. And smoke under 0.4% was left out, which next to a flare is seen: it now begins from nothing there.
 
 The small picture holds light, not yet toned: what lies in it is mixed with the frame as light and toned once, together (`curve.glsl`, `temporal.frag`).
+
+### Smoke as soft balls
+
+An option (`--round-smoke`, the panel's Effects tab), off: cards are what is drawn.
+
+A card turns towards the eyes, which on a screen nobody sees; with a head that moves it is seen to turn. So a puff of smoke is a ball here (`ROUND` in `particles.vert`, `.frag`): each pixel
+works out how much of its sight lies in it, cut short by what stands in it, and one look into a 64^3 picture of noise (`make_wisps`), which lies still in the world, eats its edges away.
+Its color and how much it hides are its card's, from about the middle of the picture. What is long along its way is a long ball; what lies beside its place does so by the world, not by the view.
+
+Which: by the names of their pictures (`smoke`, `dust_explosion`), 8 cm and over, facing the eyes or along their way. Drops, glass, paper and insects are cards still, and so are
+flames, what lies flat (it does not turn), and what has feature 19, 21, 53, 55 to 58 or 60. The balls of fog below were ones already.
+
+What only adds light and is under 8 cm (sparks) is drawn onto the whole picture, not the small one, where it was in steps. And where the small picture is laid over the frame,
+of its four nearest pixels those count whose depth is like the frame's there (`added_at`, `temporal.frag`): no steps around what stands in smoke.
 
 ## Fog and beams of light
 
@@ -317,6 +343,67 @@ A flare in that room, on the Quest at 0.75 a side (million cycles a frame, give 
 drawn anew each frame (1.1 for shadows without, 1.75 with it, 2 lit); its smoke and fire are about 0.8. A smaller picture for the smoke saves 0.1 to 0.5 of it: the layers are many, but they are not what costs most.
 The flame and the corridor were measured without the game running (`--try-particles` starts every system at once).
 
+### The heavy room, pass by pass
+
+The second level's first room with the gas flame, before the vent (2026-12-26, Quest 3, 599 MHz; the GPU's own count by `ovrgpuprofiler`, a pass at a time, the compositor's interruptions left out).
+All of it drawn at 1.0 of the headset's own size (`--dynamic-least 1.0`: 1680 x 1760 of the 2016 x 2112 that is shown), so that every setting is compared at one size; million cycles a frame.
+In play about 13 to 14 of them fit into a frame at 36 a second, and dynamic resolution makes the room's pass as small as that takes: only the room's pass, less its binning, shrinks with it.
+
+| | empty hands | a flare lit in the hand |
+|---|---|---|
+| The room (a part of 0.46 to 0.5 is binning, which does not shrink) | 8.0 | 8.9 |
+| Enlarging to what is shown, nothing laid over it | 3.8 | 3.9 |
+| - smoke, fog and sparks laid over it | 0.1 to 0.9, by how much of the view they cover | 1.8 |
+| Smoke, fog and beams, their own pass (binning 0.35) | 1.8 to 2.0 | 2.6 |
+| Bounce light | 0.67 | 0.67 |
+| The lamps' shadows | 0.3 | 0.33 |
+| What moved, the meter, space warp's motion | 0.6 | 0.6 |
+| All | 15.4 | 18.8 |
+| In play it settles at, of the headset's size a side | 0.77 to 0.85 | 0.53 |
+
+Of the flare's 3.4, about: its light on all of the room 0.85; its flame, sparks and the rest 0.7; the rest is the ball of glow about its end (0.4 m, and the hand holds it 0.45 m from the eyes,
+so it is over nearly all of the view), half in its own pass and half where it is laid over the frame. The ball's share depends on what else is there: without particles all fog gone saves 1.7, with
+them only 0.7 to 0.8 (two runs), as they cover the same pixels. So 0.7 to 0.8 is the most that a smaller ball can give back in play. Without any fog or particles the same room is 13.7, and 14.9 with
+the flare.
+
+What was found, and what follows from it:
+
+- The smoke's pass is not held up by how many pixels it has: at 706 x 740 it took as long as at 1008 x 1056 (3.5 ms each). Nor by its lamps (one a cell: the same) or their shadows.
+  What it waits for is the look into the frame for what is behind a pixel, layer over layer: the frame is four times its pixels, of four numbers each, and such a look is a miss
+  each time. With that look made only where a card's own picture shows something (`--smoke-depths 1`), 0 against 1, four pairs and three: 15.65 to 15.39 with empty hands, 19.24 to
+  18.81 with the flare, and every pair the same way. So a smaller picture for smoke buys next to nothing here, as `--least-smoke` had shown already, and is no way to go.
+- A small picture of the depths alone (`--smoke-depths 2`) takes a third off the smoke's pass again (2.4 to 1.8 ms) but making it costs 0.7 ms, a pass of one look a pixel: all in
+  all the same as 1 (15.48, and 18.77). Off. What lays the smoke over the frame was no faster for reading its four depths in one look there.
+- Lamps: from 48 a cell down to 16 or 8 changes next to nothing (one run each). Fewer takes lamps away that are seen: with the flare 4 a cell saves about 0.6 of the room's pass and 2 about 1.2 (one run
+  each). With one a cell the room's pass goes from 8.0 to 6.8 and 8.4 to 7.6 with empty hands, from 9.0 to 6.3 and 8.9 to 7.1 with the flare (two traces of each; why they differ is not known). So
+  tighter lists are no way to go, but lamps are 0.7 to 1.2 of that pass, and 1.8 to 2.6 with the flare: what one lamp costs a pixel is worth a look, as is the rest, which is the larger part.
+- The same room measured in another run of the game differs by up to a tenth in the passes that depend on where exactly the eyes are (the laying over: 5.7 and 6.5 ms); only
+  settings alternated within one run are compared here. And in play the size wanders by 0.04 for one setting: what is under that is given in cycles, not in size.
+- The clock was 599 MHz in all of this, the headset on its charger at 42 degrees; 640 has been seen (above), which is 7% more of everything.
+
+### A flare, and frames that are missed
+
+What a lit flare did to the frame rate in that room was three things (2026-12-26, builds 67 to 69, the headset at 599 MHz, walks of 14 s to and fro):
+
+- Lighting it stood still for about a third of a second (22 to 26 frames a second over the two seconds about it, three runs of three). The pipeline that draws sparks onto the finished picture was made with the first
+  spark there was. All those for smoke, sparks, fog and visors are now made as a level begins (`Temporal::make_ready`; half a second to one), and lighting a flare stayed at 35.6 and 36.0 (two builds, once each). A frame that
+  takes over 50 ms to record says so in `viewer.log`, and which part of it did.
+- Its sparks, few and small, cost 1.3 ms in every frame. The pass that enlarges the frame is drawn straight into memory by the Quest's driver as long as it is one triangle; with anything drawn over that, it goes by
+  tiles, 35 of them, each copied out at the end. In a pass of their own after it (`--sparks 1`) they take 0.1 ms, as sharp as before; into the smoke's small picture (`--sparks 2`) would be no cheaper. All passes together,
+  million cycles: 16.93 before, 16.25 (two alternations). This goes for drops of water, too.
+- Dynamic resolution filled 95% of the time there is, so whatever came at once, a turn towards the fire with the flare in hand, missed frames before it could answer. It now leaves a tenth free (`--dynamic-room 0.1`, before
+  0.05). With the sparks' pass that is 1.4 and 1.8 frames missed in a walk where it was 8 and 6.4 (0.4 to 3.4 in three more with build 70), at about the same size of picture (0.5 to 0.65 both ways): the one pays for the other.
+
+What a lit flare still has over empty hands, by leaving out one part at a time (`--flare-parts`, three alternations, before the sparks' own pass): its sparks 0.6 of 16.8, its light 0.25 (0.65 of the room's pass, less what else
+moved), its glow 0.2, its flame nothing that could be told from chance; all four together 2.0. The rest is the thing in the hand itself: its shadows are drawn anew in every frame.
+
+Two savings on what is not seen, for all rooms:
+
+- A flare's glow in the hand is cut short at 0.75 of its ball (`--glow`, below): 17.74 to 17.39, four alternations; 0.6 gave nothing more, and no fog at all 16.89.
+- What the lenses do not show is not drawn (`--no-lenses`): the corners of each eye's picture, 8% of it with a margin. 14.28 to 13.99 with empty hands, 17.38 to 17.09 with a flare, four alternations each. The runtime is asked
+  for their shape (XR_KHR_visibility_mask), but the Quest 3's gives an empty one, so for its eyes the shape is measured: striped pictures (`chart K`) as the headset's own screenshots show them, read by
+  `tools/lens_area.py`. It is used only if the eyes' angles are the ones it was measured at; for any other headset without a mask all is drawn.
+
 ## What can be turned off
 
 The panel's Effects tab, to see what each costs (`render/effects.h`):
@@ -329,6 +416,15 @@ The panel's Effects tab, to see what each costs (`render/effects.h`):
 | All three mixed as light, else as the display has them | `--no-mixed` |
 | Clothes: their dirt, wear, folds and fuzz | `--no-clothes` |
 | Things and people lit by the walls about them | `--no-probes` |
+| A card of smoke keeps the way it faced as it began; without, a cloud turns after the eyes | `--no-smoke-stays` |
+| Smoke of a flare in the hand (off to begin with) | `--flare-smoke` |
+| Parts of a burning flare: the sum of 1 its light, 2 its glow, 4 its flame, 8 its sparks (not in the panel) | `--flare-parts 15` |
+| The part of the view the lenses show, alone | `--no-lenses`: all of it |
+| Smoke as soft balls (off to begin with) | `--round-smoke` |
+
+Where smoke and fog find what is behind them (`--smoke-depths`, `TemporalOptions::depths`; the same picture each way, to the pixel for 0 and 1): 0 in the frame, before all else, as it was;
+1, what is used, there too, but only once a card's own picture has something to show at that pixel; 2 in a picture of the frame's depths alone that is as small as the smoke's ("Small depths" in the
+panel). "The heavy room, pass by pass" has what each takes.
 
 ## The visor
 
@@ -491,8 +587,9 @@ chooses the other's. The panel's Light tab changes between the two as it runs (a
 |---|---|---|---|
 | Water and the like: their picture's size, a side | `--particles` | 0.5 | 1 |
 | Smoke: how many times over it may cover the view before the two below begin (the second level's first room: 26 by its steam and flame, 28 with a flare lit) | `--smoke-cover` | 8 | 0: never |
-| - that picture made smaller, to so much a side at the least | `--least-smoke` | 0.5 | 1 |
-| - so many of its puffs drawn at the least, each the stronger for it; one keeps its place all its life, so none goes out before its time | `--puffs` | 0.5 | 1: all |
+| - that picture made smaller, to so much a side at the least | `--least-smoke` | 1: never, it was seen in fire and beams | 1 |
+| - so many of its puffs drawn at the least (flames and soft balls; never cards of smoke, nor a flare's), each the stronger for it; one keeps its place all its life, so none goes out before its time | `--puffs` | 0.5 | 1: all |
+| How far out a flare's glow in a hand is drawn, of its ball | `--glow` | 0.75 | 1 |
 | Lamps' shadows with something moving in them, drawn anew every other frame, half of them in each | `--lamp-turns` | 1 | 0 |
 | Enlarging, fewer pixels worked out towards the view's edges, as the foveation of the frame itself has it. Off: the shading falls from 3.7 to 2.7 ms, but it is then done in tiles, whose copying out takes 0.9, and dynamic resolution settled lower with it, twice of two | `--coarse-edges` | 0 | 0 |
 | Anisotropy | `--anisotropy` | 4 | 16 |

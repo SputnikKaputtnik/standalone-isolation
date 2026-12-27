@@ -30,6 +30,12 @@ struct TemporalOptions {
     float particles = 1;  // water and the like (LevelRenderer::draw_over): their picture's size, of what is shown, a side; 1: right onto it
     float least_smoke = 0.6f;
     bool coarse_edges = false; // resolve() shades fewer pixels towards the view's edges, as the frame's pass does (`density`)
+    // Where smoke and fog find what is behind them, the same picture each way. 0: in the frame, before all else (as it was). 1: there, but only where a card's own picture shows
+    // something. 2: as 1, in a picture of the depths alone that is as small as theirs, made first; what lays theirs over the frame reads it too.
+    int depths = 1;
+    // Where sparks and drops go (LevelRenderer::draw_sparks). 0: onto what is shown in the pass that makes it, 1: in a pass of their own after it, 2: into the smoke's small picture. The Quest's driver draws
+    // the pass that makes what is shown straight into memory, but in tiles, each copied out after it, once anything is drawn over it: 1.3 ms, however few the sparks.
+    int sparks = 1;
     bool mixed = true;    // and mixed with it as light, as in the game; else as the display has both
     bool corners = false; // enlarging: nine of the frame's samples for each pixel, not five
     bool sharp = true;    // the history read with a Catmull-Rom filter, else bilinear
@@ -59,6 +65,7 @@ public:
     Views jittered(const Views& views, const TemporalOptions& options);
     // color() blended into the history (or, after restart(), taken as it is) and written to `target`. `views`: the frame's, without the jitter.
     // `level`: what of it is drawn over that (LevelRenderer::draw_over).
+    void make_ready(LevelRenderer& level, const TemporalOptions& options); // what resolve would else make with the first smoke or spark there is
     void resolve(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTexture* target, const TemporalOptions& options, LevelRenderer* level = nullptr);
     // Has the next pass shaded by a density map for all of resolve()'s target (Session::use_foveation), if it can: set after the constructor was told `foveated`.
     std::function<bool(SDL_GPUCommandBuffer*)> density;
@@ -69,6 +76,9 @@ public:
     void motion(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTexture* motion, SDL_GPUTexture* depth, SDL_GPUTextureFormat motion_format, SDL_GPUTextureFormat depth_format, int width, int height);
     // Clip space of `now` -> of `last`, for what stands still (from the eye of `now`).
     static gr::Mat4 between(const gr::Mat4& now, const gr::Mat4& last, const gr::Vec3& eye);
+    // What of the view the lenses show: only so much is worked out in resolve(), the rest is black. `lenses` for what is shown, `wider` for what that is made of
+    // (the smoke's small picture), a little more, as it looks at what is beside a pixel. (Not with RCAS, which has a pass of its own.)
+    Lenses::Numbers lenses, wider;
     void restart() { valid_ = false; } // the history is of no use any more
 
 private:
@@ -84,7 +94,8 @@ private:
     SDL_GPUTexture *color_ = nullptr, *history_[2] = {};
     SDL_GPUTexture *moved_[2] = {}, *moved_depth_ = nullptr;
     // Particles drawn smaller: their picture, made when it is first wanted, what fills its depths, and what adds it to a sharpened target.
-    SDL_GPUTexture *small_ = nullptr, *small_depth_ = nullptr;
+    SDL_GPUTexture *small_ = nullptr, *small_depth_ = nullptr, *small_depths_ = nullptr; // (the last: the frame's depths to read, TemporalOptions::small_depths)
+    SDL_GPUGraphicsPipeline* small_depths_fill_ = nullptr;
     SDL_GPUGraphicsPipeline *small_fill_ = nullptr, *small_add_ = nullptr, *with_small_[2][3] = {}; // (as pipeline_, adding it)
     int small_w_ = 0, small_h_ = 0;
     void make_small(float share);

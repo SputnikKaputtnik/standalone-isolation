@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <deque>
 #include <functional>
 #include <tuple>
@@ -81,6 +82,18 @@ TEST(dynamic_resolution_leaves_a_single_slow_frame_alone) {
     int n = 0;
     const Run r = run(d, 60, [&](double) { return ++n % 50 == 0 ? 18.1 : 14.0; });
     CHECK(r.changes == 0);
+}
+
+TEST(dynamic_resolution_takes_a_sudden_rise_with_room_left) {
+    // A flare lit, held nearer, a turn towards the fire: 2 ms more, at once, every five seconds.
+    const auto load = [](double t) { return std::fmod(t, 5) < 2 ? 20.0 : 18.0; };
+    DynamicResolution tight, roomy;
+    tight.set_most(1.2f), roomy.set_most(1.2f), roomy.set_room(0.1);
+    const Run a = run(tight, 60, load), b = run(roomy, 60, load);
+    std::printf("a sudden rise: %d late at %.3f a side, with room %d at %.3f\n", a.late, a.size, b.late, b.size);
+    CHECK(b.late * 3 <= a.late && b.size > a.size - 0.12);
+    roomy.restart(), roomy.set_most(1.0f);
+    CHECK(run(roomy, 60, load).late * 3 <= a.late);
 }
 
 TEST(dynamic_resolution_comes_back_up_when_there_is_room) {

@@ -26,6 +26,7 @@ struct Display {
     bool dynamic = true;             // smaller when the GPU is short of time (render/dynamic_resolution.h)
     bool upscale = true;             // what is shown stays that size then, TAA filling it from the smaller frames (else it is stretched)
     float least = 0.5f;              // never below this
+    float room = 0.1f;               // and so much of the time for a frame left free (DynamicResolution::set_room)
     Sharpening sharpening = Sharpening::Off;
     float rcas = 0.5f;       // its strength, 0..1
     bool qsr_quality = true; // else its fast filter
@@ -37,7 +38,10 @@ struct Display {
     Quality quality = kHere;         // what a PC has better than the headset (viewer/quality.h)
     bool bounce = true;              // light that goes round (render/bounce_light.h)
     Effects effects;                 // what is drawn at all, to see what it costs (render/level_renderer.h)
+    bool lenses = true;              // only what the lenses show is drawn (render/lenses.h)
     bool mixed = true;               // smoke and fog mixed as light (render/temporal.h)
+    int sparks = 1;                  // TemporalOptions::sparks
+    int depths = 1;                  // and where they find what is behind them (TemporalOptions::depths)
     ShadowOptions shadows;           // the lamps' and the torch's
     bool torch = false;              // the player's torch lit in the right hand, until the game's own is there
     Comfort comfort;         // turning and walking, in the running game

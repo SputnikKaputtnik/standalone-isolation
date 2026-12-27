@@ -95,6 +95,12 @@ int main(int argc, char** argv) {
         expect("the edges coarse or not", [](Display& w) { w.quality.coarse_edges = !w.quality.coarse_edges; }, [&] { click(279, 443); });
         expect("moving shadows by turns or not", [](Display& w) { w.quality.lamp_turns = !w.quality.lamp_turns; }, [&] { click(279, 488); });
         expect("smoke thinner", [](Display& w) { w.quality.smoke = kQuest.smoke, w.quality.puffs = kQuest.puffs, w.quality.least_smoke = kQuest.least_smoke; }, [&] { click(279, 533); });
+        expect("round smoke", [](Display& w) { w.effects.round_smoke = true; }, [&] { click(279, 578); });
+        expect("smoke of flares", [](Display& w) { w.effects.flare_smoke = true; }, [&] { click(279, 623); });
+        expect("the depths small", [](Display& w) { w.depths = 2; }, [&] { click(352, 128); });
+        expect("a flare's glow whole or not", [](Display& w) { w.quality.glow = w.quality.glow < 1 ? 1 : kQuest.glow; }, [&] { click(352, 218); });
+        expect("all that no lens shows", [](Display& w) { w.lenses = false; }, [&] { click(352, 263); });
+        expect("smoke that turns after you", [](Display& w) { w.effects.smoke_stays = false; }, [&] { click(352, 623); });
         expect("defaults", [](Display& w) { w = {}; }, [&] { click(80, 676); });
     }
     SDL_DestroyRenderer(renderer);

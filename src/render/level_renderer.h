@@ -8,6 +8,7 @@
 #include "formats/lights.h"
 #include "formats/rooms.h"
 #include "render/bounce_light.h"
+#include "render/lenses.h"
 #include "render/effects.h"
 #include "render/gpu_context.h"
 #include "render/hand_rig.h"
@@ -19,6 +20,7 @@
 #include <tuple>
 #include <string>
 #include <set>
+#include <deque>
 #include <map>
 #include <functional>
 #include <unordered_map>
@@ -84,8 +86,14 @@ public:
     void draw_movers(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& now, const Views& last);
     // What the smoothing over time would only make a haze of (falling drops), drawn onto what it has made, if draw() was to leave the depth
     // in the frame's alpha. part, size: movers.frag's; history: the format of a second target, which gets nothing.
-    struct Over { SDL_GPUTextureFormat format, history; bool srgb; SDL_GPUTexture* frame; SDL_GPUSampler* point; float part[4], size[4]; };
+    struct Over { SDL_GPUTextureFormat format, history; bool srgb; SDL_GPUTexture* frame; SDL_GPUSampler* point; float part[4], size[4]; // (size's last, for draw_small: 1: smoke looks for what is behind it before all else)
+                  SDL_GPUTexture* depths = nullptr; float used[2] = {}; }; // depths: for draw_small, the frame's depths alone, as small as its target, of which so much is used
     void draw_over(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);
+    // Sparks and drops, small things that only add their light, are left out of the small picture (they were squares, there): these onto what is shown.
+    void draw_sparks(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);
+    bool has_sparks() const;
+    bool sparks_small = false; // they go into the small picture all the same
+    void make_ready(int views, SDL_GPUTextureFormat color, SDL_GPUTextureFormat history); // color, history: Over's format and history
     // The same into a small picture of its own: `depth` holds the frame's depths already (kSmallDepth, a fresh kSmall).
     static constexpr SDL_GPUTextureFormat kSmall = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT /* (alpha: how much it hides) */, kSmallDepth = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     float covered() const { return covered_; }
@@ -97,6 +105,10 @@ public:
     std::string summary() const { return summary_; }
     Culling culling;
     Effects effects;
+    // What the lenses do not show is hidden first thing in the frame's pass and costs no light then: this outline's outside (in both eyes'
+    // clip space; how[0] 0: all is shown).
+    Lenses::Numbers hidden;
+    float glow_reach = 1; // how far out a flare's glow in a hand is drawn, of its ball's size
     ShadowOptions shadows;
     bool cards = true; // her card is put in by hand: the phones that take it never glow as something to press a button at
     bool try_torch = false; // the player's torch lit, for a look at it (of a running game's level): as it is held, or else at the eye
@@ -205,8 +217,8 @@ private:
     void swap_parts(const LivePart* parts, uint32_t count);
 
     // A system of particles (particles.cpp): what its shaders are told (particles.glsl), and one of them in the level.
-    struct ParticleSystem { float rows[12], time[4], life[4], size[4], shape[4], area[4], launch[4], fall[4], turn[4], near[4], frames[4], wind[4], middle[4], across[4], upward[4], grid[4]; Sint32 cells[4]; float look[4], tint[4], more[4], around[4], flow[4], tint_mid[4], tint_end[4], speeds[4], sway[4], swing[4], bounds[4], ramp[4], far[4], kind[4]; };
-    struct Particles { ParticleSystem is; SDL_GPUTexture *picture, *flow, *ramp; Uint32 count; bool laid, upright; }; // laid: moved by the processor; upright: faces the eyes, but only about the vertical
+    struct ParticleSystem { float rows[12], time[4], life[4], size[4], shape[4], area[4], launch[4], fall[4], turn[4], near[4], frames[4], wind[4], middle[4], across[4], upward[4], grid[4]; Sint32 cells[4]; float look[4], tint[4], more[4], around[4], flow[4], tint_mid[4], tint_end[4], speeds[4], sway[4], swing[4], bounds[4], ramp[4], far[4], kind[4], stay[4], stood[8][4]; };
+    struct Particles { ParticleSystem is; SDL_GPUTexture *picture, *flow, *ramp; Uint32 count; bool laid, upright, round; }; // laid: moved by the processor; upright: faces the eyes, but only about the vertical
     struct Born { float number, age; gr::Vec3 at, x, y, z; }; // a puff, and how what it comes from stood then
     struct Emitter { int renderable; float rows[12], numbers[24]; Uint32 first = 0, count = 0; std::vector<LivePuff> puffs; mutable gr::Vec3 faces{}; // (which of puffs_; those of the frame before)
                      bool placed = false, were_placed = false, stays = false; float stood[12]; std::vector<Born> born; }; // of a flare (set_free): these, and those before, are where they are in the world; it stays where it began, `stood`
@@ -220,12 +232,15 @@ private:
     std::vector<Ending> endings_;
     gr::Vec3 faced_{1e9f, 0, 0}; // what the cards of particles and of beams face (gather_particles);
     double turned_at_ = 0;        // as of when
+    std::deque<std::pair<double, gr::Vec3>> stood_; // where the eyes were, by the game's clock: a card of smoke faces where they were as it began (Effects::smoke_stays)
     void find_particles(gr::Uploader& up, const Level& level);
     bool follow_particles(const LiveObject& object);
     void make_particle_pipeline(int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat depth, SDL_GPUSampleCount samples, int views, bool foveated);
+    void make_haze_pipelines(int views);
+    void make_visor_pipeline(int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views);
     void gather_particles(SDL_GPUCommandBuffer* cmd, const Views& views);
-    void draw_particles(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, DrawStats* stats);
-    struct ShownParticles { const Particles* of; ParticleSystem is; Uint32 first, count; float away; };
+    void draw_particles(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, DrawStats* stats, bool sparks = false);
+    struct ShownParticles { const Particles* of; ParticleSystem is; Uint32 first, count; float away; enum As { Cards, Round, Sparks } as = Cards; };
     std::vector<ShownParticles> shown_particles_; // this frame's, the farthest first
     std::vector<LivePuff> puffs_;                 // those the processor moves
     SDL_GPUBuffer* puff_buffer_ = nullptr;
@@ -273,12 +288,15 @@ private:
     void find_helmets(gr::Uploader& up, const Level& level);
     void gather_visors();
     void draw_visors(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, const SDL_GPUTextureSamplerBinding& frame);
-    SDL_GPUGraphicsPipeline* particle_pipelines_[4][2] = {}; // by make_particle_pipeline's `over`; those the GPU moves, those that are laid out
+    SDL_GPUGraphicsPipeline* particle_pipelines_[4][4] = {}; // by make_particle_pipeline's `over`; those the GPU moves, those that are laid out, and both as soft balls
+    SDL_GPUTexture* wisps_ = nullptr; // noise for those, the same at each end as at the other
+    void make_wisps();
     double clock_was_ = 0;                 // and in the frame before
     double clock_ = 0;                      // the game's
 
     gr::GpuContext& gpu_;
     struct { SDL_GPUTextureFormat color, depth; int views; bool foveated; } made_{}; // what the pipelines are for
+    SDL_GPUGraphicsPipeline* hide_pipeline_ = nullptr; // `hidden`
     SDL_GPUGraphicsPipeline* pipelines_[2][2][Kinds][2] = {}; // everyday surfaces, panes and eyes (WHOLE); placed, skinned; both faces, the front alone
     SDL_GPUBuffer *vertices_ = nullptr, *indices_ = nullptr, *instances_ = nullptr;
     SDL_GPUBuffer *skin_ = nullptr, *bones_ = nullptr; // the first vertices' bones and weights; the frame's bones
