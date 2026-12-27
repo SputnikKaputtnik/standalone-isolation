@@ -149,7 +149,6 @@ S The current date is December 11, 2137.
 E Ship time follows the clock of the home port Saint Clair.
 
 == CREW | crew, people, aboard, board, passengers, passenger, manifest, who is here, everyone, persons, staff, team, how many
-? who is the crew / who are the crew / who is in the crew / how many crew members are there / how big is the crew
 S The crew of the Torrens is Captain Diane Verlaine and Navigator William Connor.
 ? who are the passengers
 S The passengers are Christopher Samuels, Amanda Ripley and Nina Taylor.
@@ -157,8 +156,12 @@ S The passengers are Christopher Samuels, Amanda Ripley and Nina Taylor.
 S There are five persons aboard the Torrens.
 S All three passengers are employees of Weyland-Yutani.
 E All persons aboard are awake and out of hypersleep.
-? who is aboard / who else is aboard / who is here / who is with me
-= Verlaine and Connor are the crew. Samuels, Taylor and Ripley are passengers.
+? who is aboard / who else is aboard / who is here / who is with me / who is on the ship / list all persons / name all persons
+? who is the crew / who are the crew / who is in the crew / who belongs to the crew / how many crew members are there / how big is the crew / tell me about the crew / what about the crew
+? crew / crew list / crew manifest / list crew / list the crew / list all crew members / name the crew / name the crew members / name all crew members / show the crew / show me the crew / who are the crew members
+= The crew is Captain Verlaine and Navigator Connor. The passengers are Samuels, Taylor and Ripley.
+? crew status / what is the status of the crew / how is the crew / is the crew ok / is the crew awake / is everyone awake
+= All five persons aboard are awake. Taylor reports nausea after hypersleep.
 ? how many passengers are there / how many passengers are aboard
 = There are three passengers: Samuels, Taylor and Ripley.
 ? where is everybody / where is everyone / where are the others / where is the crew / where are they
@@ -290,6 +293,7 @@ W Ellen Ripley was born on January 7, 2092 in Olympia on Luna, and was 30 when s
 ? what was the nostromo
 S The Nostromo was a commercial towing vehicle of Weyland-Yutani.
 S The Nostromo went missing in 2122, fifteen years ago.
+? how many people were on the nostromo / how many people were aboard the nostromo / how big was the crew of the nostromo / how many crew members did the nostromo have
 S The Nostromo had a crew of seven.
 ? what class was the nostromo / what kind of ship was the nostromo / what type of ship was the nostromo
 W The Nostromo is a star freighter of the class Lockmart CM-88B Bison.
@@ -317,7 +321,7 @@ S The Weyland-Yutani file on the Nostromo incident is number DS9398476.
 = The position of the Nostromo has been unknown since 2122.
 
 == NOSTROMO CREW | nostromo crew, dallas, kane, lambert, parker, brett, ash, science officer, jones, cat
-? who was on the nostromo / who was aboard the nostromo / who was the crew of the nostromo / who were the crew of the nostromo
+? nostromo crew / list the crew of the nostromo / name the crew of the nostromo / name the crew members of the nostromo / tell me about the crew of the nostromo / who was on the nostromo / who was aboard the nostromo / who was the crew of the nostromo / who were the crew of the nostromo
 S The crew of the Nostromo was Dallas, Kane, Ripley, Ash, Lambert, Parker and Brett.
 ? who was the captain of the nostromo / who commanded the nostromo / who is dallas / who was dallas / tell me about dallas / what do you know about dallas
 S Dallas was the captain of the Nostromo.
