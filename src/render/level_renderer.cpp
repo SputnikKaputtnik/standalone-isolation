@@ -289,7 +289,8 @@ int LevelRenderer::surface(gr::Uploader& up, int material) {
     if (feature(f.plastic) || !feature(f.specular) || (f.family >= 21 && f.family <= 23)) flags |= Dielectric;
     if (feature(f.metal)) flags |= MetalMask;
     if (alpha && f.family != 23) flags |= AlphaMap;
-    if (feature(f.alpha_red)) flags |= AlphaRed; // (CathodeLib calls it the green channel; the shaders read red)
+    // (CathodeLib calls it the green channel; the shaders read red. A decal's picture has an alpha for each thing it covers: red its color, green the normal, blue the shine; but with 14 it is one, in the fourth.)
+    if (feature(f.alpha_red) || (f.family == 17 && feature(43) && !feature(14))) flags |= AlphaRed;
     if (feature(f.glass)) flags |= Glass;
     const bool layered = f.family == 17 ? feature(52) || feature(34) : f.family == 20 && (feature(18) || feature(21));
     const bool colored = feature(f.vertex_color) && !feature(f.no_vertex_color); // (elsewhere it weighs layers)
@@ -446,6 +447,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
         }
         for (const Chosen& q : c.parts) {
             const Renderable& r = level.renderables[size_t(q.renderable)];
+            if (only_dents(mats.shaders[size_t(mats.materials[size_t(r.material)].shader)].features)) continue; // (it would cover what it only bends the light of)
             placed.push_back({r.material, r.model, q.head < 0 ? -1 : group + q.head, q.renderable, q.from, q.to, &p});
             needed[size_t(r.model)] = 1;
         }
@@ -1719,7 +1721,7 @@ LevelRenderer::~LevelRenderer() {
     if (hide_pipeline_) SDL_ReleaseGPUGraphicsPipeline(d, hide_pipeline_);
     for (auto& kind : particle_pipelines_) for (auto* p : kind) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (auto* p : visor_pipelines_) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
-    for (auto* p : landing_pipelines_) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
+    for (auto& kind : mark_pipelines_) for (auto* p : kind) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (const Visor& v : visors_) SDL_ReleaseGPUBuffer(d, v.corners), SDL_ReleaseGPUBuffer(d, v.indices);
     if (puff_buffer_) SDL_ReleaseGPUBuffer(d, puff_buffer_);
     if (puff_staging_) SDL_ReleaseGPUTransferBuffer(d, puff_staging_);
@@ -1905,7 +1907,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
             Part p = parts_[size_t(k)];
             if (p.group >= 0 && p.from > 0) continue; // (its nearest shape)
             std::copy_n(e.rows, 12, p.instance.rows);
-            p.instance.room = room_of(p.instance.room) + (e.cued ? 4 * kGlows : e.glows ? (e.keeps ? 5 : 2) * kGlows : e.calls ? 6 * kGlows : 0);
+            p.instance.room = room_of(p.instance.room) + (e.cued ? 4 * kGlows : e.glows ? (e.keeps ? 5 : 2) * kGlows : e.calls ? 6 * kGlows : e.tells ? 7 * kGlows : 0);
             put(p);
             if (!in_view(p.center, p.half, p.radius)) continue;
             int as = p.other >= 0 ? p.other : batch_surface_[size_t(k)];

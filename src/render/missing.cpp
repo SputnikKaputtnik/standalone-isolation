@@ -14,11 +14,13 @@ namespace {
 // What was looked at. Anything else is news. (The names are CathodeLib's, ShaderTypes.cs.)
 struct Known { int family; Missing::State state; const char* what; uint64_t with = 0; }; // with: only if its shader has one of these features; the first that fits counts
 constexpr uint64_t kBlack = uint64_t(1) << 63; // (of family 61, no feature of its shader: the color it is given)
+constexpr uint64_t kDents = uint64_t(1) << 62; // (of family 17: LevelRenderer::only_dents)
 constexpr Known kKnown[] = {
     {12, Missing::Settled, "PARTICLE that hangs before the camera, wherever it looks: not in a headset", uint64_t(1) << 9},
     {12, Missing::ToDo, "PARTICLE that bends what is behind it", uint64_t(1) << 22},
     {12, Missing::ToDo, "PARTICLE with a feature particles.cpp does not know"},
     {13, Missing::ToDo, "RIBBON"},
+    {17, Missing::Settled, "ENVIRONMENT decal that only bends the light on what is under it", kDents},
     {24, Missing::ToDo, "SKIN_OCCLUSION, on characters' heads"},
     {30, Missing::ToDo, "DECAL: blood, burns, acid, cracks"},
     {31, Missing::ToDo, "FOGPLANE without a picture"},
@@ -68,6 +70,7 @@ void LevelRenderer::note(const LiveObject& o) {
             std::memcpy(color, o.constants, sizeof color);
             if (std::max({color[0], color[1], color[2]}) < 0.01f) has |= kBlack;
         }
+        if (family == 17 && only_dents(has)) has |= kDents;
         const Known* const known = placeless ? std::end(kKnown) : std::find_if(std::begin(kKnown), std::end(kKnown), [&](const Known& k) { return k.family == family && (!k.with || has & k.with); });
         Missing& m = missing_[{family, placeless ? -1 : int(known - std::begin(kKnown))}];
         if (m.at.empty()) {

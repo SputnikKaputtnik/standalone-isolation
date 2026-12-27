@@ -457,7 +457,7 @@ void LevelRenderer::draw_over(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     SDL_PushGPUFragmentUniformData(cmd, 1, on.part, sizeof on.part + sizeof on.size);
     look_.srgb_target = on.srgb;
     draw_particles(cmd, pass, views, over, nullptr);
-    draw_landing(cmd, pass, views, over, on.format, on.history, frame);
+    draw_marks(cmd, pass, views, over, on.format, on.history, frame);
     draw_visors(cmd, pass, views, over, on.format, on.history, frame);
 }
 
@@ -469,7 +469,7 @@ void LevelRenderer::make_ready(int views, SDL_GPUTextureFormat color, SDL_GPUTex
     make_particle_pipeline(over, color, history, SDL_GPU_SAMPLECOUNT_1, views, false);
     make_particle_pipeline(3, kSmall, kSmallDepth, SDL_GPU_SAMPLECOUNT_1, views, false);
     make_visor_pipeline(over, color, history, views), make_visor_pipeline(3, kSmall, kSmallDepth, views);
-    if (!ladders_.empty()) make_landing_pipeline(over, color, history, views), make_landing_pipeline(3, kSmall, kSmallDepth, views);
+    for (const Mark m : {Mark::Landing, Mark::Stash}) if (m != Mark::Landing || !ladders_.empty()) make_mark_pipeline(m, over, color, history, views), make_mark_pipeline(m, 3, kSmall, kSmallDepth, views);
     if (!fogs_.empty() || !shafts_.empty()) make_haze_pipelines(views);
     if (const double ms = double(SDL_GetTicksNS() - began) / 1e6; ms > 1) std::printf("the pipelines for smoke, fog and visors: %.0f ms\n", ms);
 }
@@ -545,7 +545,7 @@ void LevelRenderer::draw_small(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
     look_.srgb_target = true; // (kept as light; what adds it to the picture sees to the rest)
     draw_particles(cmd, pass, views, 3, nullptr);
     SDL_PushGPUFragmentUniformData(cmd, 1, on.part, sizeof on.part + sizeof on.size); // (the visor shows the frame itself)
-    draw_landing(cmd, pass, views, 3, kSmall, kSmallDepth, frame);
+    draw_marks(cmd, pass, views, 3, kSmall, kSmallDepth, frame);
     draw_visors(cmd, pass, views, 3, kSmall, kSmallDepth, frame);
 }
 

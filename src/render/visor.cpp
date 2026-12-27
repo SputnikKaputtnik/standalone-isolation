@@ -17,6 +17,51 @@ namespace {
 constexpr int kFamily = 64;
 constexpr float kDirt = 0.8f; // how much of the light its dirt sends on: by eye, against the original
 struct Corner { float at[3], uv[2], much; };
+// How far a ray goes until it meets a triangle; 0: never.
+float meets(const gr::Vec3& way, const gr::Vec3& a, const gr::Vec3& b, const gr::Vec3& c) { // (from the origin)
+    const gr::Vec3 u = b - a, v = c - a, p = gr::cross(way, v);
+    const float d = gr::dot(u, p);
+    if (std::abs(d) < 1e-12f) return 0;
+    const float x = -gr::dot(a, p) / d;
+    if (x < 0 || x > 1) return 0;
+    const gr::Vec3 q = gr::cross(a * -1.0f, u);
+    const float y = gr::dot(way, q) / d;
+    return y < 0 || x + y > 1 ? 0 : std::max(gr::dot(v, q) / d, 0.0f);
+}
+// A helmet's shell is a band about its opening; past that band, over the brow and to its sides, the game's narrower view never came. Black behind the shell, from the middle of the band outwards
+// all the way round: the band hides where it begins, for either eye. shell: its triangles, about the eyes; ahead is -z.
+void close_round(const std::vector<std::array<gr::Vec3, 3>>& shell, const gr::Vec3& eye, std::vector<Corner>& corners, std::vector<uint16_t>& indices) {
+    constexpr int kRound = 48, kRings = 9, kSteps = 44;
+    constexpr float kStep = 2.5f * 0.0174533f, kBand = 16 * 0.0174533f, kEnd = 105 * 0.0174533f, kBehind = 1.03f;
+    const auto way = [](int k, float out) { const float a = (float(k) + 0.5f) * 6.2831853f / kRound; return gr::Vec3{std::cos(a) * std::sin(out), std::sin(a) * std::sin(out), -std::cos(out)}; };
+    std::array<std::array<float, kSteps>, kRound> far{};
+    for (int k = 0; k < kRound; k++) for (int s = 0; s < kSteps; s++) {
+        const gr::Vec3 w = way(k, float(s) * kStep);
+        for (const auto& t : shell) if (const float d = meets(w, t[0], t[1], t[2]); d > 0 && (far[size_t(k)][size_t(s)] == 0 || d < far[size_t(k)][size_t(s)])) far[size_t(k)][size_t(s)] = d;
+    }
+    std::array<float, kRound> begins;
+    for (int k = 0; k < kRound; k++) {
+        auto& f = far[size_t(k)];
+        int first = 0;
+        while (first < kSteps && f[size_t(first)] == 0) first++;
+        if (first == 0 || first == kSteps) return; // (no opening ahead, or no shell about it: not like the ones this is for)
+        int last = first;
+        while (last + 1 < kSteps && f[size_t(last + 1)] > 0) last++;
+        begins[size_t(k)] = (float(first) * kStep + std::min(float(last) * kStep, float(first) * kStep + kBand)) / 2;
+        for (int s = first + 1; s < kSteps; s++) if (f[size_t(s)] == 0) f[size_t(s)] = f[size_t(s - 1)]; // (where there is none, as far off as it was last)
+        for (int s = 0; s < first; s++) f[size_t(s)] = f[size_t(first)];
+    }
+    for (int k = 0; k < kRound; k++) for (int r = 0; r < kRings; r++) {
+        const float out = begins[size_t(k)] + (kEnd - begins[size_t(k)]) * float(r) / (kRings - 1);
+        float d = 0; // (behind all of it that is near there, for no part of it to be cut off)
+        for (int o = -1; o <= 1; o++) for (int s = -2; s <= 2; s++) d = std::max(d, far[size_t((k + o + kRound) % kRound)][size_t(std::clamp(int(out / kStep + 0.5f) + s, 0, kSteps - 1))]);
+        const gr::Vec3 at = eye + way(k, out) * (d * kBehind);
+        corners.push_back({{at.x, at.y, at.z}, {0, 0}, 0});
+        if (r + 1 == kRings) continue;
+        const int a = k * kRings + r, b = (k + 1) % kRound * kRings + r;
+        for (const int c : {a, a + 1, b, b, a + 1, b + 1}) indices.push_back(uint16_t(c));
+    }
+}
 void fail(const char* what) { throw std::runtime_error(std::string("a visor: ") + what + ": " + SDL_GetError()); }
 } // namespace
 
@@ -67,11 +112,19 @@ void LevelRenderer::find_helmets(gr::Uploader& up, const Level& level) {
         std::array<gr::Vec3, kRound> edge;
         std::array<float, kRound> nearest;
         nearest.fill(1e9f);
+        std::vector<std::array<gr::Vec3, 3>> shell;
         for (int k = p.first; k < p.first + p.count; k++) {
             const Renderable& x = level.renderables[size_t(k)];
             if (x.material_source || x.model_source || x.model < 0) continue;
             const Submesh& s = level.submeshes[size_t(x.model)];
-            for (const auto& c : decode(s, level.formats[size_t(s.format)]).positions) {
+            const Mesh mesh = decode(s, level.formats[size_t(s.format)]);
+            if (!x.material_source && x.material >= 0 && materials_.shaders[size_t(materials_.materials[size_t(x.material)].shader)].family != kFamily)
+                for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
+                    std::array<gr::Vec3, 3> one;
+                    for (size_t c = 0; c < 3; c++) { const auto& q = mesh.positions[mesh.indices[t + c]]; one[c] = gr::Vec3{q[0], q[1], q[2]} - eye; }
+                    shell.push_back(one);
+                }
+            for (const auto& c : mesh.positions) {
                 const gr::Vec3 d = gr::Vec3{c[0], c[1], c[2]} - eye;
                 if (d.y > -0.08f) continue;
                 const float out = std::hypot(d.x, d.z) / -d.y;
@@ -97,9 +150,14 @@ void LevelRenderer::find_helmets(gr::Uploader& up, const Level& level) {
             for (const int c : {0, 1 + k, 1 + (k + 1) % kRound}) indices.push_back(uint16_t(c));
         }
         SDL_GPUTexture* const white = gpu_.white_texture();
-        Visor v{int(i), nullptr, nullptr, Uint32(indices.size()), {white, white, nullptr, white, white}, 1, 1, true};
-        v.corners = up.buffer(SDL_GPU_BUFFERUSAGE_VERTEX, corners.data(), Uint32(corners.size() * sizeof(Corner))), v.indices = up.buffer(SDL_GPU_BUFFERUSAGE_INDEX, indices.data(), Uint32(indices.size() * 2));
-        visors_.push_back(v);
+        const auto black = [&] {
+            Visor v{int(i), nullptr, nullptr, Uint32(indices.size()), {white, white, nullptr, white, white}, 1, 1, true};
+            v.corners = up.buffer(SDL_GPU_BUFFERUSAGE_VERTEX, corners.data(), Uint32(corners.size() * sizeof(Corner))), v.indices = up.buffer(SDL_GPU_BUFFERUSAGE_INDEX, indices.data(), Uint32(indices.size() * 2));
+            visors_.push_back(v);
+        };
+        black();
+        corners.clear(), indices.clear(), close_round(shell, eye, corners, indices);
+        if (!indices.empty()) black();
     }
     std::stable_partition(visors_.begin(), visors_.end(), [](const Visor& v) { return v.black; }); // (behind the glass)
 }

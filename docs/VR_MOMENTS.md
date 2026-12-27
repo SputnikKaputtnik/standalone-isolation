@@ -80,6 +80,7 @@ It is fixed to the head. For a while it had a little freedom of its own (2 degre
 breathing (2 mm) are left out. They are gone as the game hides them. No lamp has their shadow: they would be in the way of all light. Gas masks go the same way.
 
 A suit's helmet is open at the neck, 52 degrees below straight ahead, and a headset sees past that. It is closed with black there, along the edge as the eyes see it (`render/visor.cpp`).
+Its shell is a band about the opening, some 18 degrees wide; past that, in the upper corners and over the brow, there is nothing of it either. All round, from the middle of the band outwards, black lies right behind the shell.
 
 ## The documents
 
@@ -112,6 +113,11 @@ and it is where it was after the level is loaded again.
 Scrap, batteries, flares, ammunition: small things that the game has her point at and press a button for. They shine violet for a hand and are taken like any loose thing.
 Let go of at her chest (within 16 cm of a place 38 cm under the eyes) a thing is hers: the hand feels it come there, a strong buzz of a tenth of a second, and it pulses in the same violet for as long as it is there, and then the game is told that it
 was used, which puts it in her pockets. Let go of anywhere else it falls, and can be picked up again. What the game does not take is where it was after 1.5 seconds.
+
+**How that is taught** (`viewer/stash.h`). With the first of them in the hand, a flare aside: violet sparks, hard slivers with a white tip, fly off it in bursts and are drawn to an angular violet frame at her chest, 38 cm under the eyes and 14 before them. That beats as what lies about
+does, and is brighter and closes in as the hand comes near; the thing itself beats faintly with it. After four seconds in the hand there are words beside it, too, "STASH AT CHEST"; at the chest they are "LET GO" (at once if there were
+words before, else after 0.8 s: who is quick sees none). Let go of elsewhere, it is told anew with the next. Once anything was put away there, a flare as well, it is not told again: kept with the viewer's own
+settings (`--knows-stash`). "Teach the chest" in the debug menu has it back, or off. On the PC: "put" to where some lie, "flare take back 9"; "nod -60" has the pictures look down.
 
 The game names the six nearest of them (`LiveFrame::pickups`: their icon is the same one, REQUIRED_ASSETS\PICKUPS\PICKUP_COMMON); the renderer looks for what is seen there
 (`LevelRenderer::pickup_at`); and what is found is told back (`LiveHead::picks`), so only that has no prompt and no button. An icon with nothing to be seen at it stays as the game has it.

@@ -49,7 +49,9 @@ None of that code is here: the shaders in `src/render/shaders` are ours, written
 - **Alpha test** (feature 7): alpha under 0.5 is dropped.
 - **Glass** (feature 27 with 6): tint (22), density (20), lightness (21). Light through it is
   `tint ^ (density / (0.255 cos^2 + 0.745))`; blended premultiplied.
-- **Decals** (feature 43) blend by alpha and do not write depth.
+- **Decals** (feature 43) blend by alpha and do not write depth. What of the surface under them they cover: its color with feature 44, its normal with 45, its shine with 46. A separate alpha
+  (12) has a channel for each: **red** for the color, green for the normal, blue for the shine, with or without feature 13; with feature 14 (a distance to the edge) one for all, its fourth. (Traced through the
+  shaders of all 34 levels.) Taken for the fourth, which is solid, the graffiti were plain rectangles. Ours covers all by red. Those without 44 only dent what they lie on: not drawn, as the normals there are drawn by then.
 - **A placement's constants**: 0 vertex color scale, 16 diffuse scale, 48 atlas offset and scale, 72 an offset before it.
 
 

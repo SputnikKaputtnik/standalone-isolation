@@ -151,6 +151,7 @@ Options read_options(int argc, char** argv) {
         else if (a == "--no-calls") o.comfort.calls = false;
         else if (a == "--no-wheel-ray") o.comfort.wheel_ray = false;
         else if (a == "--knows-flares") o.comfort.knows_flares = true;
+        else if (a == "--knows-stash") o.comfort.knows_stash = true;
         else if (a == "--flares") o.comfort.flares = true;
         else if (a == "--no-flares") o.comfort.flares = false;
         else if (a == "--hand-size") o.comfort.hand_size = std::clamp(std::strtof(next(), nullptr), 0.8f, 1.5f);
@@ -773,7 +774,12 @@ int run_headset(Options& o) {
     Presses ordered("");
     Hint hint;
     int hint_hand = 1;
-    const int hint_is[2] = {session->add_picture(Hint::picture(false).data(), Hint::kWide, Hint::kHigh), session->add_picture(Hint::picture(true).data(), Hint::kWide, Hint::kHigh)};
+    Hint stash_hint;
+    int stash_hand = 1;
+    struct Words { int is; float wide; }; // a picture of the session's; metres
+    const auto words = [&](const Hint::Picture& p) { return Words{session->add_picture(p.rgba.data(), p.wide, p.high), p.metres()}; };
+    const Words hint_is[2] = {words(Hint::picture("LT", false, {"IGNITE"})), words(Hint::picture("RT", true, {"IGNITE"}))};
+    const Words stash_is[2] = {words(Hint::picture(nullptr, false, {"STASH", "AT CHEST"}, Hint::kViolet)), words(Hint::picture(nullptr, false, {"LET GO"}, Hint::kViolet))};
     const auto keep_display = [&] {
 #ifdef SDL_PLATFORM_ANDROID
         std::ofstream kept(kKept);
@@ -859,6 +865,7 @@ int run_headset(Options& o) {
     uint32_t wheel_at = 0; // LiveFrame::wheel, while the hand points at something in it
     double ordered_since = 0, orders_next = 0;
     float look_up = 10; // (none: as the head is)
+    float nod = 0;      // --orders nod, radians: the pictures look so much further up than the headset, as one without a head on a PC does not
     std::filesystem::file_time_type orders_at{};
     const auto jump_to = [&](int which, bool seen) { // (the panel's Levels tab)
         if (!game || which < 0 || which >= int(std::size(kLevelStarts))) return;
@@ -889,6 +896,7 @@ int run_headset(Options& o) {
         for (std::string line; std::getline(in, line);) try {
             if (line.starts_with("go ")) walk_to(line.substr(3));
             else if (line.starts_with("put ")) puts = std::sscanf(line.c_str() + 4, "%f %f %f", &put[0], &put[1], &put[2]) == 3 ? 10 : 0; // "put X Y Z": her feet there, through whatever is between, and then let go of
+            else if (line.starts_with("nod ")) nod = std::stof(line.substr(4)) * 0.0174533f;
             else if (line.starts_with("look ")) look_up = std::stof(line.substr(5)) * 0.0174533f;
             else if (line.starts_with("water ")) o.try_particles = std::stod(line.substr(6)); // (as --try-particles)
             else if (line.starts_with("movers ")) o.movers = line.substr(7) == "1";
@@ -1181,13 +1189,28 @@ int run_headset(Options& o) {
             if (moments.lit_flare() && !wanted.comfort.knows_flares) wanted.comfort.knows_flares = true, keep_display(), std::printf("a flare was lit: no more telling how\n");
             const int h = display.comfort.knows_flares || wheel.shown() || panel_open ? -1 : moments.unlit_flare();
             if (h >= 0) hint_hand = h;
-            const float much = hint.frame(dt, h >= 0);
-            if (gt3r::xr::Pose at; much > 0 && hint_is[hint_hand] >= 0 && session->hand(hint_hand, at)) {
-                const gr::Vec3 to = session->head().pos - at.pos;
+            const auto beside = [&](int hand, const Words& w, float much) {
+                gt3r::xr::Pose at;
+                if (much <= 0 || w.is < 0 || !session->hand(hand, at)) return;
+                const gt3r::xr::Pose head = session->head();
+                const gr::Vec3 to = head.pos - at.pos;
                 const float far = std::max(std::hypot(to.x, to.z), 0.05f);
-                const gr::Vec3 right{to.z / far, 0, -to.x / far}, middle = at.pos + right * (hint_hand ? -0.1f : 0.1f) + gr::Vec3{0, 0.03f, 0}, face = gr::normalize(session->head().pos - middle), across = gr::normalize(gr::cross({0, 1, 0}, face));
-                session->show_picture(hint_is[hint_hand], facing_pose(middle, across, gr::cross(face, across), face), Hint::kWidth, much * moments.light());
-            }
+                const gr::Vec3 right{to.z / far, 0, -to.x / far}, middle = at.pos + right * (hand ? -0.1f : 0.1f) + gr::Vec3{0, 0.03f, 0}, face = gr::normalize(head.pos - middle), level_across = gr::cross({0, 1, 0}, face);
+                // (Level; but right under the eyes that says little, and it is as the head is turned.)
+                gr::Vec3 own = head.matrix().transform_point({1, 0, 0}) - head.pos;
+                own.y = 0;
+                const gr::Vec3 across = gr::normalize(level_across + (own - face * gr::dot(own, face)) * std::clamp((0.6f - gr::length(level_across)) / 0.25f, 0.0f, 1.0f));
+                session->show_picture(w.is, facing_pose(middle, across, gr::cross(face, across), face), w.wide, much * moments.light());
+            };
+            beside(hint_hand, hint_is[hint_hand], hint.frame(dt, h >= 0 ? hint_hand : -1));
+            // And that what shines violet goes to the chest, until something was put away there.
+            if (moments.stashed() && !wanted.comfort.knows_stash) wanted.comfort.knows_stash = true, keep_display(), std::printf("something was put away: no more telling how\n");
+            const auto says = wheel.shown() || panel_open ? StashLesson::Says::Nothing : moments.lesson().says();
+            if (moments.lesson_hand() >= 0) stash_hand = moments.lesson_hand();
+            const int before = stash_hint.what();
+            const float told = stash_hint.frame(dt, int(says) - 1);
+            if (stash_hint.what() != before) std::printf("the chest, in words: %s\n", stash_hint.what() ? "let go" : "stash");
+            beside(stash_hand, stash_is[std::max(stash_hint.what(), 0)], told);
         }
         if (trace) {
             float from[3] = {};
@@ -1238,7 +1261,7 @@ int run_headset(Options& o) {
                     eye.pose.pos = {i ? 0.032f : -0.032f, 0, 0.002f * float(drawn)}, eye.pose.qy = std::sin(half), eye.pose.qw = std::cos(half);
                 }
                 projection[i] = eye.projection(0.05f, 2000);
-                views.view_proj[i] = projection[i] * gr::inverse(eye.pose.matrix()) * seated;
+                views.view_proj[i] = projection[i] * gr::inverse(nod == 0 ? eye.pose.matrix() : head * gr::rotate_x(nod) * gr::inverse(head) * eye.pose.matrix()) * seated;
                 const gr::Vec3 p = eye.pose.pos;
                 views.eye[i] = {to_game.at(0, 0) * p.x + to_game.at(0, 1) * p.y + to_game.at(0, 2) * p.z + to_game.at(0, 3), to_game.at(1, 0) * p.x + to_game.at(1, 1) * p.y + to_game.at(1, 2) * p.z + to_game.at(1, 3),
                                 to_game.at(2, 0) * p.x + to_game.at(2, 1) * p.y + to_game.at(2, 2) * p.z + to_game.at(2, 3)};
@@ -1328,6 +1351,7 @@ int run_headset(Options& o) {
             const float light = game ? moments.light() : 1, shown = Exposure::faded(light); // (a level without the game has nobody whose eyes are shut)
             seen.exposure = (o.exposure > 0 ? o.exposure : seen.graded ? eyes.now() : Exposure::kPlain) * (seen.graded ? shown : light);
             const bool measured = level && !dark && seen.graded && shown > 0.3f;
+            if (level) level->stash = game && !panel_open ? moments.lesson().drawn(light) : LevelRenderer::Stash{};
             seen.cue = seen.glow * light * (game ? moments.cue() : 1);
             seen.calls = game ? seen.glow * light * moments.calls(dt) : 0;
             seen.glow *= light * (game ? moments.glow(dt, live.flags & LIVE_SCREEN ? 0 : live.flags >> LIVE_USES) : Glow::course(float(SDL_GetTicksNS() % 1800000000) / 1e9f));

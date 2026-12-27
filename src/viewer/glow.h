@@ -53,7 +53,8 @@ class Call {
 public:
     static constexpr float kBeat = 2.6f, kLeast = 0.12f, kMost = 0.7f; // seconds; of what is pointed at
     void frame(float dt) { if ((at_ += dt) > kBeat) at_ -= kBeat; }
-    float now() const { return kLeast + (kMost - kLeast) * (0.5f - 0.5f * std::cos(at_ / kBeat * 6.2831853f)); }
+    float beat() const { return 0.5f - 0.5f * std::cos(at_ / kBeat * 6.2831853f); }
+    float now() const { return kLeast + (kMost - kLeast) * beat(); }
 private:
     float at_ = 0;
 };

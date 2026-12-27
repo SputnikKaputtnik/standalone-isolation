@@ -103,7 +103,7 @@ public:
     // The same into a small picture of its own: `depth` holds the frame's depths already (kSmallDepth, a fresh kSmall).
     static constexpr SDL_GPUTextureFormat kSmall = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT /* (alpha: how much it hides) */, kSmallDepth = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     float covered() const { return covered_; }
-    bool has_over() const { return (!shown_particles_.empty() || !shown_visors_.empty() || landing.much > 0 || has_haze()) && !look_.albedo; }
+    bool has_over() const { return (!shown_particles_.empty() || !shown_visors_.empty() || landing.much > 0 || stash.much > 0 || has_haze()) && !look_.albedo; }
     bool has_haze() const { return !shown_fog_.empty() || !shown_shafts_.empty(); }
     void draw_small(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);
     // Another number of samples for the passes from here on (none being drawn): the pipelines made again.
@@ -127,7 +127,7 @@ public:
     bool own_hands = true; // else the hands the game itself shows of her are drawn with own_body
     bool scene_hands = false; // a scene has her: her hands are on her arms, as the game moves them, not the player's
     // A thing of the level's drawn elsewhere than the game has it, and how opaque (0: not at all); by its placement. The game's is not shown.
-    struct Elsewhere { int place = -1; float rows[12]; float opacity = 1; bool glows = false, carried = false, worn = false, cued = false, keeps = false, calls = false; }; // (cued: blue and from afar, by Look::cue and cue_at; glows: blue, as something to be taken; keeps: in the other colour, what goes into her pockets; calls: in that one, by Look::calls, as it lies there; carried: by the hand that has the torch; worn: on her head, and no lamp has its shadow)
+    struct Elsewhere { int place = -1; float rows[12]; float opacity = 1; bool glows = false, carried = false, worn = false, cued = false, keeps = false, calls = false, tells = false; }; // (cued: blue and from afar, by Look::cue and cue_at; glows: blue, as something to be taken; keeps: in the other colour, what goes into her pockets; calls: in that one, by Look::calls, as it lies there; tells: faintly so, in the hand; carried: by the hand that has the torch; worn: on her head, and no lamp has its shadow)
     std::vector<Elsewhere> elsewhere;
     // The placements that are what she wears on her head, if she does and it is shown; `eye`: the game's.
     std::vector<int> helmets(const gr::Vec3& eye) const;
@@ -181,6 +181,8 @@ public:
     const std::vector<Rungs>& ladders() const { return ladders_; }
     // A place on a floor to step to (viewer/ladder.h): a ring there, lines from it up towards `roof` (a height in the world). much: 0..1, 0: none.
     struct Landing { gr::Vec3 at; float roof = 0, much = 0; } landing;
+    // Where at her chest a thing is put away, and the sparks on their way there (viewer/stash.h): the spot and how bright it is; of each spark its tip and how bright, and its tail. eye: they face it. much: 0..1, 0: none.
+    struct Stash { static constexpr int kSparks = 24; gr::Vec3 eye; std::array<float, 4> spot{}; std::array<std::array<float, 4>, size_t(kSparks)> tip{}, tail{}; float much = 0; } stash;
     // The suit lockers' doors (viewer/swing.h): what moves of each; from its hinge, at half its height, to its latches; along: from there to its free edge; in: into the locker.
     struct Door { std::vector<int> places; gr::Vec3 hinge, latch, up, along, in; float way = 1; };
     const std::vector<Door>& doors() const { return doors_; }
@@ -220,6 +222,8 @@ private:
     void draw_shadows(SDL_GPUCommandBuffer* cmd);
     void make_shadow_pipelines();
     static void set_part(Instance& instance, const uint8_t* constants); // its tints, from a placement's constants
+    // A decal (family 17, feature 43) that covers no color (44) and gives no light (35): it changes the normals under it alone, which are drawn by then.
+    static bool only_dents(uint64_t features) { return features >> 43 & 1 && !(features >> 44 & 1) && !(features >> 35 & 1); }
     static constexpr Uint32 kVertexBytes = 36, kAlphaMap = 16, kAlphaRed = 32; // (level_renderer.cpp's)
     void light_around(SDL_GPUCommandBuffer* cmd, gr::Vec3 eye); // the running game's lights, about the eye
     SDL_GPUTexture* texture(gr::Uploader& up, const TexturePack& pack, const Texture& t);
@@ -376,9 +380,10 @@ private:
     int as_loose(const std::vector<int>& places, const std::string& name);
     void find_levers(const Level& level);
     void find_ladders(const Level& level);
-    void make_landing_pipeline(int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views); // landing.cpp
-    void draw_landing(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, const SDL_GPUTextureSamplerBinding& frame);
-    SDL_GPUGraphicsPipeline* landing_pipelines_[4] = {};
+    enum class Mark { Landing, Stash };
+    void make_mark_pipeline(Mark mark, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views); // landing.cpp
+    void draw_marks(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, const SDL_GPUTextureSamplerBinding& frame);
+    SDL_GPUGraphicsPipeline* mark_pipelines_[2][4] = {};
     std::vector<Rungs> ladders_;
     void add_spares(Level& level);
     void note(const LiveObject& o); // into missing_, if there is something of it that is not drawn

@@ -12,6 +12,7 @@
 #include "viewer/ladder.h"
 #include "viewer/lever.h"
 #include "viewer/screen.h"
+#include "viewer/stash.h"
 #include "viewer/swing.h"
 #include "viewer/things.h"
 #include "viewer/touch_button.h"
@@ -200,6 +201,10 @@ public:
     // The hand that has a flare which could be lit (-1: none).
     int unlit_flare() const { return unlit_; }
     bool lit_flare() const { return carries_.is && carries_.lit; }
+    // The telling that violet goes to the chest; the hand that has what tells it; and once something was put away there.
+    const StashLesson& lesson() const { return lesson_; }
+    int lesson_hand() const { return lesson_hand_; }
+    bool stashed() { return std::exchange(stashed_, false); }
     void give_flare() { asks(ASK_GIVE), asks(ASK_HOLD); }
 // --orders "flare": the right hand lights the one it has, and throws it. "drop": lets it fall; "unlit": throws it as it is; "back": brings it to her chest; "take": first picks up the nearest one that lies about; a number: holds it for so many seconds.
     void try_flare(bool lit, float until, bool back, bool take, bool drop, float tilts = 0) { flare_tilts_ = tilts; flare_acts_ = 0, flare_drops_ = drop, flare_lights_ = lit, flare_until_ = until, flare_back_ = back, flare_takes_ = take, flare_catch_ = 0; }
@@ -261,7 +266,7 @@ public:
             card_.slot({s.at, s.up, s.left, s.into});
         }
         if (acts_ >= 0) act(hand, dt);
-        flares_ = comfort.flares && comfort.things && comfort.hands, calls_ = comfort.calls;
+        flares_ = comfort.flares && comfort.things && comfort.hands, calls_ = comfort.calls, teaches_ = !comfort.knows_stash;
         if (flare_acts_ >= 0) act_flare(hand, dt, eye, level_look);
         CardReader::Hand holds[2];
         aimed_ = false;
@@ -543,7 +548,7 @@ private:
         return {};
     }
     void begin() {
-        pickups_.clear(), picked_.fill(0), near_her_ = {}, at_belt_[0] = at_belt_[1] = false, lever_.clear(), door_.clear(), pulled_ = 0, changes_ = skips_ = fades_ = false, off_ = 0, button_.clear(), presses_ = false;
+        pickups_.clear(), picked_.fill(0), near_her_ = {}, at_belt_[0] = at_belt_[1] = false, lesson_.clear(), lesson_hand_ = -1, lever_.clear(), door_.clear(), pulled_ = 0, changes_ = skips_ = fades_ = false, off_ = 0, button_.clear(), presses_ = false;
         veil_.begin(), given_ = false, gives_ = 0;
         blink_.reset(), lid_.reset(), used_.clear(), first_ = {};
         falls_ = fell_ = landed_ = false, sounds_.clear();
@@ -580,6 +585,10 @@ private:
         for (int h = 0; h < 2 && !given_; h++) if (const int t = things_.held(h); t >= 0 && t != flare_ && things_.all[size_t(t)].kept) given_ = true, gives_ = 1, std::printf("moment: the documents taken\n");
         if (given_ && veil_.shade() <= 0 && (gives_ -= dt) <= 0) gives_ = 1, touched_++, touched_at_ = kDocuments, std::printf("moment: the documents used\n"); // (again, if it did not hear)
         at_chest_ = keep(had, hand, eye - gr::Vec3{0, kChest, 0} + ahead * 0.02f);
+        lesson_hand_ = -1;
+        for (int h = 0; h < 2; h++) if (const auto it = pickups_.find(things_.held(h)); teaches_ && free && it != pickups_.end() && !it->second.flare && (lesson_hand_ < 0 || at_belt_[h])) lesson_hand_ = h;
+        const int teacher = lesson_hand_ < 0 ? -1 : things_.held(lesson_hand_);
+        lesson_.frame(dt, teacher, teacher < 0 ? eye : things_.all[size_t(teacher)].at().at, eye, eye - gr::Vec3{0, kChest, 0} + ahead * 0.14f, teacher >= 0 && at_belt_[lesson_hand_], call_.beat()); // (the spot: before her, not in her)
         flare(level, shown, hand, dt);
         for (size_t i = 0; i < loose.size(); i++) {
             const Things::Thing& t = things_.all[i];
@@ -612,7 +621,7 @@ private:
                     const gr::Vec3 v{r[c], r[4 + c], r[8 + c]}, to = !t.out ? v : c < 3 ? by.way(v) : by.point(v);
                     e.rows[c] = to.x, e.rows[4 + c] = to.y, e.rows[8 + c] = to.z;
                 }
-                e.place = loose[i].places[k], e.glows = things_.shows(int(i)) || (t.hand >= 0 && at_belt_[t.hand]), e.keeps = keeps(int(i)), e.calls = calls_ && e.keeps && t.hand < 0, e.carried = t.hand == 1;
+                e.place = loose[i].places[k], e.glows = things_.shows(int(i)) || (t.hand >= 0 && at_belt_[t.hand]), e.keeps = keeps(int(i)), e.calls = calls_ && e.keeps && t.hand < 0, e.tells = int(i) == teacher, e.carried = t.hand == 1;
                 if (e.glows && glowed_ != int(i) * 2 + e.keeps) glowed_ = int(i) * 2 + e.keeps, std::printf("thing: %s glows %s\n", loose[i].name.c_str() + loose[i].name.rfind('\\') + 1, e.keeps ? "violet" : "blue");
                 level.elsewhere.push_back(e);
             }
@@ -894,7 +903,7 @@ private:
                 if (thing < 0) continue; // (nothing to be seen there: the game's own button does it)
                 if (pickups_.contains(thing)) continue; // (two lie in one place: one after the other)
                 std::printf("thing: a pickup, %s\n", level.loose()[size_t(thing)].name.c_str());
-                it = pickups_.emplace(thing, Pickup{near_her_[k].number, at}).first;
+                it = pickups_.emplace(thing, Pickup{near_her_[k].number, at, level.loose()[size_t(thing)].name.ends_with("FLARE\\BASE_TP")}).first;
             }
             it->second.listed = true, picked_[k] = near_her_[k].number;
         }
@@ -910,9 +919,10 @@ private:
             if (!there) continue;
             if (things_.held(h) == had[h]) { at_belt_[h] = true, felt |= int(!was) << h; continue; }
             if (things_.held(h ^ 1) == had[h]) continue; // (into the other hand)
-            if (had[h] == flare_) { stowing_ = true, felt |= 1 << h; continue; } // (flare() does it)
+            if (had[h] == flare_) { stowing_ = stashed_ = true, felt |= 1 << h; continue; } // (flare() does it)
             if (dropped_.contains(had[h])) {
                 if (stows_ > 0) continue; // (one after the other)
+                stashed_ = true;
                 stowed_ = had[h], stows_ = 1.5f, counted_ = carries_.count, asks(ASK_GIVE), sounds_.push_back(kCollects), things_.forget(had[h]), felt |= 1 << h;
                 std::printf("moment: a flare back in her pockets\n");
                 continue;
@@ -920,7 +930,7 @@ private:
             Things::Thing& t = things_.all[size_t(had[h])];
             t.out = t.awake = false, t.speed = t.spin = {};
             it->second.gone = 1.5f; // (if the game does not take it, it is where it was again)
-            touched_++, touched_at_ = it->second.at, felt |= 1 << h;
+            touched_++, touched_at_ = it->second.at, felt |= 1 << h, stashed_ = true;
             std::printf("moment: a pickup kept\n");
         }
         return felt;
@@ -997,11 +1007,14 @@ private:
     Moved lid_;
     LiveFrame first_{};
     static constexpr float kChest = 0.38f, kNear = 0.16f; // metres under the eyes; from there, where what goes into her pockets is let go of
-    struct Pickup { uint32_t number; gr::Vec3 at; bool listed = false; float gone = 0; }; // the game's number of it and 1, its icon's place; the game would have it taken now; seconds more that it is not seen
+    struct Pickup { uint32_t number; gr::Vec3 at; bool flare = false, listed = false; float gone = 0; }; // the game's number of it and 1, its icon's place; the game would have it taken now; seconds more that it is not seen
     std::map<int, Pickup> pickups_; // by which of the loose things
     std::array<LivePickup, LIVE_PICKUPS> near_her_{};
     std::array<uint32_t, LIVE_PICKUPS> picked_{};
     bool at_belt_[2] = {};
+    StashLesson lesson_;
+    int lesson_hand_ = -1;
+    bool teaches_ = true, stashed_ = false;
     int at_chest_ = 0; // the hands (1, 2) that have just come there with it, or let go of it there
     // One thrown: the thing it is; the number the game threw it by; where that has its own, and had it before it was put elsewhere, for how long that still counts; since when it is not seen any more.
     struct Burning { int thing; uint32_t of; Stand at, was; float jumped = 0, gone = 0; };
