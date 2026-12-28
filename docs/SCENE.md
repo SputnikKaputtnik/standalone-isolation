@@ -304,6 +304,14 @@ hand's (docs/VR_MOMENTS.md, "Flares", "The wheel"). The functions were found wit
     light where she is. `HeldItem_AINotifier`, for all its name, only writes the seconds left into the item (+0xAC, +0xB0).
   - Thrown: 2 s after `place_item` its `SUSPICIOUSITEMACTIVEFLARE` begins, a thing worth a look for whoever is within 20 m (up to 3 of them, who then search), at the place of the game's own model of it. It ends as the flare does.
   - So they go to where the game's flare lies, not to where ours is seen. Six thrown at 2 m/s on the PC, in one place: the five that were read lay 0.24, 0.67, 0.74, 1.11 and 1.43 m from ours, two of them 0.65 m lower.
+- **A flare's fire, our own** (`src/render/flare_fire.h`; `LevelRenderer::fires`; not in play yet). What the game draws of one is a dozen systems of particles, balls of fog and lamps, each a surface of
+  the level (`reds.bin`). Which ones the levels' scripts say: `commands.pak` lists, for each script, what it shows, 40 bytes each, with the surface's number (`src/formats/flare.h` reads them on the player's
+  machine). The scripts `FLARE_VFX\FX_EMERGENCY_FLARE_HELD` (16), `FLARE_SPARK_VFX` (5), `FLARE_STRIKE` (4) and `WEAPONS\FLARE\BASE` (3) have theirs in the same order in all 36 levels, under other numbers.
+  - How they move and shine was written down frame by frame from one of the game's, from being struck to being thrown (2026-12-28). Struck: 3 s of sparks (200 a second) and a weak light. Then flame: 48 puffs a
+    second for half a second each, 0.4 to 0.95 m/s; sparks 24 a second, up to 2.3 m/s; the glow, two balls of 0.4 and 0.05 m, there within 0.2 s; the great light, 2 to 3.6 times (1, 0.027, 0.003), 4 m.
+  - Ours are records of the same kinds in the same lists, so they are drawn by the same shaders. `--live RECORDING --own-fire` shows one in place of the game's: of a recorded flare the two could hardly be told
+    apart, struck, burning and by the glow alone.
+  - Sparks are the world's as soon as they are struck; the game's go along with the flare.
 - **Seen in the hand.** The held flare is `WEAPONS\FLARE\BASE\BASE_DISPLAY`, two things of five and four surfaces that no level places: how many belong together is in the
   surfaces themselves (`Submesh::next_model`). The one of four is its cap (named CAP), which the game leaves out of the one that is thrown. Its light, haze, sparks and the bits that fall from it (`FLARE_VFX\FLARE_DEBRIS`) are made anew all the time under new names, all within 0.15 m
   of the burning end where the game believes her hand to be. The renderer moves whatever is so near to it to the real hand (`LevelRenderer::along`).

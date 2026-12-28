@@ -40,7 +40,7 @@ using namespace iso;
 namespace {
 constexpr const char* kKept = "display.txt"; // (the Quest app's, in its files)
 
-struct Options { Effects effects; bool missing = false, late = false; float exposure = 0; /* 0: as the game finds it */ std::filesystem::path level; std::string shot, live, people, game, player; std::vector<std::string> game_settings; std::string press, go, orders, try_hands, try_moves, try_thing, try_screen, try_use, try_grips; double try_particles = 0, try_stop = 0; float try_button[2] = {}; Quality quality = kHere; int live_at = 0, live_run = 0, try_scroll = 0; std::string shot_motion; bool movers = true; gr::Vec3 at; float heading = 0, pitch = 0; int width = 1600, height = 900, msaa = 4, frames = 0, foveation = 0; float eye_scale = 1; int check = 0; bool xr = false, half_rate = true; bool taa = false, space_warp = false, check_shimmer = false, panel = false, check_display = false, dynamic = false, check_dynamic = false, made_head = false, still = false; float field = 0; bool check_sizes = false; float check_turn = 0; bool upscale = false; float dynamic_room = 0.1f, dynamic_least = 0.5f, part = 0, shown = 1; Sharpening sharpening = Sharpening::Off; float rcas = 0.5f; bool qsr_quality = true; std::string trace; Comfort comfort; TemporalOptions temporal; Culling culling; int bounce_parts = 8; Look look; ShadowOptions shadows; bool torch = false, lenses = true; float try_lenses = 0; int refresh = 72; };
+struct Options { Effects effects; bool own_fire = false, missing = false, late = false; float exposure = 0; /* 0: as the game finds it */ std::filesystem::path level; std::string shot, live, people, game, player; std::vector<std::string> game_settings; std::string press, go, orders, try_hands, try_moves, try_thing, try_screen, try_use, try_grips; double try_particles = 0, try_stop = 0; float try_button[2] = {}; Quality quality = kHere; int live_at = 0, live_run = 0, try_scroll = 0; std::string shot_motion; bool movers = true; gr::Vec3 at; float heading = 0, pitch = 0; int width = 1600, height = 900, msaa = 4, frames = 0, foveation = 0; float eye_scale = 1; int check = 0; bool xr = false, half_rate = true; bool taa = false, space_warp = false, check_shimmer = false, panel = false, check_display = false, dynamic = false, check_dynamic = false, made_head = false, still = false; float field = 0; bool check_sizes = false; float check_turn = 0; bool upscale = false; float dynamic_room = 0.1f, dynamic_least = 0.5f, part = 0, shown = 1; Sharpening sharpening = Sharpening::Off; float rcas = 0.5f; bool qsr_quality = true; std::string trace; Comfort comfort; TemporalOptions temporal; Culling culling; int bounce_parts = 8; Look look; ShadowOptions shadows; bool torch = false, lenses = true; float try_lenses = 0; int refresh = 72; };
 
 // What a quality says, where it is used.
 void use(Options& o) {
@@ -62,6 +62,7 @@ Options read_options(int argc, char** argv) {
         else if (a == "--go") o.go = next(); // walks by itself while the player has control, with --turn smooth: "4.3,10.4 5.6,10.2*8" (x and z, seconds to stay)
         else if (a == "--orders") o.orders = next(); // a file looked at while it runs: a line "go <as --go>" "press <as --press, own+ from now>", "look <degrees up, for the game>" or "movers 0" does that next
         else if (a == "--live") o.live = next();
+        else if (a == "--own-fire") o.own_fire = true; // (with --live)
         else if (a == "--live-run") o.live_run = std::atoi(next()); // so many of its last frames drawn one after another
         else if (a == "--missing") o.missing = true; // lists what the game shows and we do not draw: in a recording (--live), else of all that the level's files place
         else if (a == "--no-movers") o.movers = false;
@@ -2137,13 +2138,32 @@ int main(int argc, char** argv) try {
             if (!o.try_hands.empty() || !o.try_moves.empty()) pose_hands(0);
             if (!o.live.empty()) {
                 Recording r(o.live);
-                double spent = 0;
+                double spent = 0, fire_began = 0;
                 int read = 0;
                 while (r.frame.number < uint32_t(o.live_at) && r.next()) {
                     const Uint64 t = SDL_GetTicksNS();
                     level.follow(r.frame, r.lists()), level.scene_hands = !(r.frame.flags & LIVE_FIRST_PERSON);
                     spent += double(SDL_GetTicksNS() - t) / 1e6, read++;
+                    if (r.frame.held.lit) fire_began = r.frame.clock - double(FlareFire::kBurns - r.frame.held.left);
                     if (r.frame.number + uint32_t(o.live_run) <= uint32_t(o.live_at)) continue;
+                    level.fires.clear(), level.own_flares = o.own_fire;
+                    level.along.clear();
+                    if (const int is = o.own_fire ? -1 : level.held_flare() >= 0 ? level.held_flare() : level.one_of(level.flares()); is >= 0) { // (else its own as a player's hand has it)
+                        const auto& l = level.loose()[size_t(is)];
+                        const float* const q = level.place_rows(l.places[0]);
+                        level.along.push_back({gr::Vec3{q[3], q[7], q[11]} + l.middle, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}, level.held_flare() >= 0});
+                    }
+                    if (o.own_fire) { // --own-fire: our flares' fire in place of the game's, where its flare is
+                        const int held = level.held_flare(), lies = held < 0 ? level.one_of(level.flares()) : -1;
+                        if (const int is = held >= 0 ? held : lies; is >= 0 && fire_began > 0) {
+                            const auto& l = level.loose()[size_t(is)];
+                            const float* const q = level.place_rows(l.places[0]);
+                            LevelRenderer::Fire f{1, {}, float(r.frame.clock - fire_began), held >= 0};
+                            std::copy_n(q, 12, f.rows), f.rows[3] += l.middle.x, f.rows[7] += l.middle.y, f.rows[11] += l.middle.z;
+                            level.fires.push_back(f);
+                            if (r.frame.number + 1 >= uint32_t(o.live_at)) std::printf("own fire: %.2f s, at %.3f %.3f %.3f, its y %.2f %.2f %.2f; the game: lit %u, left %.2f, begins %.2f\n", double(f.age), double(f.rows[3]), double(f.rows[7]), double(f.rows[11]), double(q[1]), double(q[5]), double(q[9]), r.frame.held.lit, double(r.frame.held.left), double(r.frame.held.begins));
+                        }
+                    }
                     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu->device());
                     frame(cmd, o.at.x == 0 && o.at.y == 0 && o.at.z == 0 ? view_from(r.frame, float(o.width) / float(o.height)) : views);
                     SDL_SubmitGPUCommandBuffer(cmd);

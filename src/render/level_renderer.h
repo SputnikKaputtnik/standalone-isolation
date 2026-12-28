@@ -11,6 +11,7 @@
 #include "render/bounce_light.h"
 #include "render/lenses.h"
 #include "render/effects.h"
+#include "render/flare_fire.h"
 #include "render/gpu_context.h"
 #include "render/hand_rig.h"
 #include "render/math3d.h"
@@ -151,6 +152,12 @@ public:
     // What the game shows about a flare, its light, its haze and its sparks, goes with it to where the player has it: a move, of all that is so near to a place, by the nearest of them.
     struct Move { gr::Vec3 at; float by[12]; bool held; enum Shows { All, Begins, Goes } shows = All; }; // held: in a hand. Begins: one taken up burning, that the game strikes anew: only its great light, as bright as it was; Goes: the one it was, whose fire is seen for so long, but not its great light
     std::vector<Move> along;
+    // Flares of ours that burn: a number for each that stays its own, how it is (its middle; its y the way its burning end points), how long since it was struck, and if in a hand. What it
+    // is drawn with is the level's, what it does our own (flare_fire.h). One that is out is still told of for a moment: what it gave off goes on.
+    struct Fire { int id; float rows[12], age; bool held; };
+    std::vector<Fire> fires;
+    bool has_fire() const { return flare_.any(); }
+    bool own_flares = false; // the fire and light of the game's flares are not drawn
     const Move* goes_along(float (&rows)[12]) const; // moves them, if so: by which
     // The thrown flares that the game has in the world, or one that lies there: their places. And places as one of loose().
     std::vector<int> flares() const;
@@ -229,7 +236,7 @@ private:
     void shape_beam(LightRecord& to, const Light& light) const;
     void find_strips(const Grid& grid);
     void fill_grid(Grid& grid) const; // over grid_ and grid_size_
-    struct Lit { uint64_t id; Light light; bool torch = false; }; // a light there is; the torch: the player's
+    struct Lit { uint64_t id; Light light; bool torch = false, flare = false; }; // a light there is; the torch: the player's
     Beam beam_of(const Light& light) const;
     void plan_shadows(gr::Vec3 eye, const float (&planes)[2][4][4], int views); // which lamps have maps, and which are drawn now
     void gather_casters();                 // what is in those' beams
@@ -257,6 +264,14 @@ private:
     void end(const Emitter& e);
     void go_on(double now);
     void set_free();
+    void let_out(Emitter& e, const Particles& p, const float (&r)[12]);
+    struct Burning { FlareFire fire; Fire is; double began; std::array<Emitter, size_t(FlareFire::kJets) + 1> of; }; // began: as shown_clock() has it; the last of them: the sparks that the GPU moves
+    std::map<int, Burning> burning_;
+    FlareSurfaces flare_;
+    bool left_out(int renderable) const { return own_flares && flare_.game.contains(renderable); }
+    void burn(); // each frame, before all else: how `fires` go on
+    void light_fires(); // into lit_
+    void puff_fires();  // into puffs_, and burning_'s own
     float covered_ = 0; // how many times over the view is covered by smoke (about)
     gr::Vec3 burns_{2.8f, 0.075f, 0.01f}; // the great light of a flare in a hand, once it burns
     std::vector<Ending> endings_;
@@ -294,6 +309,7 @@ private:
     SDL_GPUGraphicsPipeline* visor_pipelines_[5] = {}; // by make_particle_pipeline's `over`
     // Fog and beams of light (haze.cpp).
     struct Haze { int renderable; float rows[12], numbers[13]; };
+    std::array<Haze, 4> glow_of(const Burning& b, size_t& count) const;
     struct Sheet { SDL_GPUBuffer *corners, *indices; Uint32 count; float reach; };
     struct Shaft { int sheet; SDL_GPUTexture *dust, *beam; float distance, angle, start, softness, thickness, speed, scale; bool turns; }; // turns: about its length, to the eye
     struct FogNumbers { float place[4], light[4], thick[4], fades[4]; };   // fog.vert's Ball

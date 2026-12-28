@@ -648,6 +648,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
     keep_solid(meshes);
     find_particles(up, level);
     find_haze(up, level);
+    if (live) flare_ = find_flare(folder);
     if (live) find_helmets(up, level);
     if (bounce_) for (Place& p : places_) { // what is in no lightmap: one texel for all its parts
         int loose = 0;
@@ -1286,7 +1287,7 @@ void LevelRenderer::follow(const LiveFrame& frame, const LiveLists& lists) {
             if (o.hidden) live_lights_.erase(o.id);
             else {
                 const int m = o.first < level_.renderables.size() ? level_.renderables[o.first].material : -1;
-                live_lights_[o.id] = {o.id, make_light(t, o.constants, m < 0 ? nullptr : &materials_.materials[size_t(m)]), int(o.first) == torch_first_};
+                live_lights_[o.id] = {o.id, make_light(t, o.constants, m < 0 ? nullptr : &materials_.materials[size_t(m)]), int(o.first) == torch_first_, flare_.game.contains(int(o.first))};
             }
             continue;
         }
@@ -1792,6 +1793,30 @@ LevelRenderer::~LevelRenderer() {
     for (auto* t : grades_) SDL_ReleaseGPUTexture(d, t);
 }
 
+// The lights of our flares: the great one, that lights the room, and small bright ones about their burning ends. The numbers are the game's, of one of its own.
+void LevelRenderer::light_fires() {
+    using S = FlareSurfaces;
+    if (!(effects.flare & Effects::FlareLight)) return;
+    for (const auto& [id, b] : burning_) {
+        const auto put = [&, id = id](S::Part part, float along, gr::Vec3 color, float end, float near) {
+            if (flare_.of[size_t(part)] < 0 || !(color.x > 1e-4f)) return;
+            const float* const r = b.is.rows;
+            const bool great = part == S::Great;
+            Light l{};
+            for (size_t a = 0; a < 3; a++) { for (size_t k = 0; k < 3; k++) l.axis[k][a] = r[a * 4 + k]; l.position[a] = r[a * 4 + 3] + r[a * 4 + 1] * along; }
+            l.color = {color.x, color.y, color.z}, l.end = end, l.near = near, l.visibility = 1, l.type = Light::Point, l.radius = l.aspect = l.gloss = 1;
+            if (great) l.defocus = 0.36f, l.begin = 1, l.outer = 0.9239f, l.inner = 0.9813f, l.bounce = 4, l.features = Light::Specular | Light::Area;
+            else l.defocus = 1, l.begin = 1e-5f, l.outer = 0, l.inner = 0.999f, l.bounce = 0.2f, l.features = Light::Specular | Light::Physical | 0x60;
+            lit_.push_back({~(uint64_t(1) << 40 | uint64_t(uint32_t(id)) << 4 | uint64_t(part)), l});
+        };
+        const float age = b.is.age;
+        put(S::Great, 0.1263f, gr::Vec3{1, 0.0273f, 0.003f} * FlareFire::great(age), 4, 0.1f);
+        put(S::Bright, 0.1133f, gr::Vec3{100, 47.932f, 23.455f} * (FlareFire::burns(age) ? FlareFire::strength(age) : 0), 0.1f, 0.1f);
+        put(S::StrikesBright, 0.1f, gr::Vec3{3, 1.475f, 0.864f} * FlareFire::struck(age), 0.1f, 0.1f);
+        put(S::Flash, 0.1f, gr::Vec3{4.6f, 2.26f, 1.33f} * FlareFire::flash(age), 0.3f, 0.13f);
+    }
+}
+
 void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
     // The four side planes of each view, from its matrix's rows; a part is drawn when a view may see it.
     float planes[2][4][4];
@@ -1806,9 +1831,11 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
     moved_.clear();
     const Uint64 began = SDL_GetTicksNS();
     const gr::Vec3 eye = views.count > 1 ? (views.eye[0] + views.eye[1]) * 0.5f : views.eye[0];
+    burn();
     if (live_) {
         lit_.clear(), great_ = -1;
         for (const auto& [id, light] : live_lights_) {
+            if (own_flares && light.flare) continue;
             lit_.push_back(light);
             if (const auto& p = light.light.position; !dark.empty() && darkened({p[0], p[1], p[2]})) lit_.back().light.visibility = 0;
             if (along.empty()) continue;
@@ -1827,6 +1854,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
             else if (with->held && great && l.color[0] > 1.5f) burns_ = burns_ + (gr::Vec3{l.color[0], l.color[1], l.color[2]} * l.visibility - burns_) * 0.03f;
             if (!(effects.flare & Effects::FlareLight)) l.visibility = 0;
         }
+        light_fires();
         if (try_torch && torch_first_ >= 0) { // (else as if held low, to the right)
             Light l = torch_light_;
             const gr::Mat4& m = views.view_proj[0];

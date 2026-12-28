@@ -260,7 +260,6 @@ void LevelRenderer::make_particle_pipeline(int over, SDL_GPUTextureFormat color,
 // it tilted and swung with that, like a feather on a stick. So each puff keeps how the flare stood as it came out: it leaves the way the burning end points and bends up,
 // as warm air does, to go on upwards by what the game would have it go along the flare. Upright that is the game's own way. And sparks fly from where they were struck.
 void LevelRenderer::set_free() {
-    const gr::Vec3 up{0, 1, 0};
     for (auto& [id, e] : emitters_) {
         const Particles& p = particles_.at(e.renderable);
         float r[12];
@@ -271,8 +270,15 @@ void LevelRenderer::set_free() {
             if (!e.stays && std::fmod(p.is.swing[3], 2.0f) > 0.5f) e.stays = true, std::copy_n(r, 12, e.stood);
             continue;
         }
+        let_out(e, p, r);
+    }
+}
+
+void LevelRenderer::let_out(Emitter& e, const Particles& p, const float (&r)[12]) {
+    const gr::Vec3 up{0, 1, 0};
+    {
         std::copy_n(r, 12, e.stood);
-        if (!e.count || e.first + e.count > puffs_.size()) continue;
+        if (!e.count || e.first + e.count > puffs_.size()) return;
         const Born now{0, 0, {r[3], r[7], r[11]}, {r[0], r[4], r[8]}, {r[1], r[5], r[9]}, {r[2], r[6], r[10]}};
         const bool smoke = p.is.tint[3] > 0;
         const float bends = smoke ? 0.05f : 0.10f, along = smoke ? 0 : 0.7f; // metres; how much of its way fire goes with the flare
@@ -301,6 +307,47 @@ void LevelRenderer::set_free() {
     }
 }
 
+void LevelRenderer::burn() {
+    std::erase_if(burning_, [&](const auto& b) { return std::none_of(fires.begin(), fires.end(), [&](const Fire& f) { return f.id == b.first; }); });
+    if (!flare_.any()) return;
+    const double now = shown_clock();
+    for (const Fire& f : fires) {
+        const auto [it, first] = burning_.try_emplace(f.id, Burning{FlareFire(uint32_t(f.id) + 1), f, 0, {}});
+        Burning& b = it->second;
+        if (first || f.age < b.is.age || std::abs(now - double(f.age) - b.began) > 0.5) b.began = now - double(f.age); // (the game's clock stood, or is another)
+        b.is = f;
+        b.fire.step(f.age, f.rows, effects.flare_smoke);
+    }
+}
+
+void LevelRenderer::puff_fires() {
+    const auto put = [&](Emitter& e, FlareSurfaces::Part part, const float (&rows)[12], float along, bool back) { // (its z along the flare, or back)
+        e.renderable = flare_.of[size_t(part)];
+        if (e.renderable >= 0 && !particles_.contains(e.renderable)) e.renderable = -1;
+        const float to = back ? -1.0f : 1.0f;
+        for (int r = 0; r < 3; r++) { const float* const m = rows + r * 4; e.rows[r * 4] = m[0], e.rows[r * 4 + 1] = m[2] * -to, e.rows[r * 4 + 2] = m[1] * to, e.rows[r * 4 + 3] = m[3] + m[1] * along; }
+        return e.renderable >= 0;
+    };
+    for (auto& [id, b] : burning_) {
+        for (int j = 0; j < FlareFire::kJets; j++) {
+            const FlareFire::Jet& jet = FlareFire::jets()[size_t(j)];
+            Emitter& e = b.of[size_t(j)];
+            if (!put(e, jet.part, b.is.rows, jet.along, jet.part == FlareSurfaces::Tail)) continue;
+            const auto& puffs = b.fire.puffs(j);
+            std::fill_n(e.numbers, 24, 0.0f), e.numbers[0] = 1e6f, e.placed = false;
+            e.first = Uint32(puffs_.size()), e.count = Uint32(puffs.size());
+            puffs_.insert(puffs_.end(), puffs.begin(), puffs.end());
+            if (jet.kind == FlareFire::Flies) std::copy_n(e.rows, 12, e.stood), e.placed = true;
+            else let_out(e, particles_.at(e.renderable), e.rows);
+        }
+        Emitter& e = b.of.back(); // the fine sparks, all by the GPU: from when it burns for as long as it does
+        if (!put(e, FlareSurfaces::Bursts, b.is.rows, 0.114f, false)) continue;
+        constexpr float kSparks[24] = {0, 0, 0, 0, 0.03f, 30, 0.001f, 0.5f, 0.02f, 0.03f, 0.005f, 0.005f, 0, 1, 0.5f, 0.5f, 0.2f, 1, 50, 1};
+        std::copy_n(kSparks, 24, e.numbers);
+        e.numbers[1] = float(b.began + double(FlareFire::kStrikes)), e.numbers[0] = e.numbers[1] + 1e5f, e.numbers[2] = float(uint32_t(id) * 2654435761u >> 8) / 16777216.0f;
+    }
+}
+
 // Before the pass: which there are to draw, and what their shaders are told but for the look.
 void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& views) {
     shown_particles_.clear();
@@ -308,6 +355,7 @@ void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& vie
     const double clock = shown_clock();
     go_on(clock);
     set_free();
+    puff_fires();
     for (auto& [id, e] : emitters_) if (particles_.at(e.renderable).laid && e.first + e.count <= puffs_.size()) e.puffs.assign(puffs_.begin() + e.first, puffs_.begin() + e.first + e.count), e.were_placed = e.placed;
     const Uint32 puffs = std::min(Uint32(puffs_.size()), kMostPuffs);
     if (puffs) {
@@ -358,14 +406,16 @@ void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& vie
         return a.second + (next->second - a.second) * float((when - a.first) / std::max(next->first - a.first, 1e-6));
     };
     float covered = 0;
-    const auto show = [&](uint64_t id, const Emitter& e, double stopped) {
+    static const Move kInHand{{}, {}, true}, kLies{{}, {}, false}; // (ours are where they are)
+    const auto show = [&](uint64_t id, const Emitter& e, double stopped, const Move* ours = nullptr) {
+        if (!ours && left_out(e.renderable)) return;
         const Particles& p = particles_.at(e.renderable);
         const float* const n = e.numbers; // PARTICLE_GPU_CONSTANTS: its end, its start, its random number, -, width over height, ...
         const double now = live_ ? clock : try_particles, since = now - double(n[1]), whole = double(n[0]) - double(n[1]);
         if (p.laid ? !e.count || e.first + e.count > puffs : !(since > 0 && (since < whole || stopped > 0)) || (!live_ && try_particles <= 0)) return; // (at its end each of its particles has ended)
         float rows[12];
         std::copy_n(e.rows, 12, rows);
-        const Move* const with = goes_along(rows);
+        const Move* const with = ours ? ours : goes_along(rows);
         if (with && (with->shows == Move::Begins || ((p.is.tint[3] > 0 || p.is.more[0] > 0) && !effects.flare_smoke))) return; // (smoke: what hides, or is lit by the lamps)
         if (e.placed || e.stays) std::copy_n(e.stood, 12, rows);
         const gr::Vec3 at{rows[3], rows[7], rows[11]};
@@ -423,6 +473,8 @@ void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& vie
     };
     for (const auto& [id, e] : emitters_) show(id, e, live_ || try_stop <= 0 ? 0 : try_stop);
     for (size_t k = 0; k < endings_.size(); k++) show(~uint64_t(k), endings_[k].of, endings_[k].at);
+    for (const auto& [id, b] : burning_) for (size_t j = 0; j < b.of.size(); j++)
+        if (const Emitter& e = b.of[j]; e.renderable >= 0) show(~(uint64_t(1) << 32 | uint64_t(uint32_t(id)) << 4 | j), e, b.is.age >= FlareFire::kBurns ? b.began + double(FlareFire::kBurns) : 0, b.is.held ? &kInHand : &kLies);
     covered_ += (covered - covered_) * std::min(passed * 4, 1.0f);
     std::stable_sort(shown_particles_.begin(), shown_particles_.end(), [](const ShownParticles& a, const ShownParticles& b) { return a.away > b.away; });
 }

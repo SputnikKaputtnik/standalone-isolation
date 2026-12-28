@@ -126,6 +126,29 @@ bool LevelRenderer::follow_haze(const LiveObject& o) {
     return true;
 }
 
+// The glow about a flare of ours, a great faint ball and a small bright one: as it is struck, and as it burns.
+std::array<LevelRenderer::Haze, 4> LevelRenderer::glow_of(const Burning& b, size_t& count) const {
+    using S = FlareSurfaces;
+    std::array<Haze, 4> out;
+    const auto put = [&](S::Part part, float along, const float (&numbers)[13], int by, float much) {
+        const int is = flare_.of[size_t(part)];
+        if (is < 0 || !(much > 0)) return;
+        Haze& h = out[count++];
+        h.renderable = is;
+        std::copy_n(b.is.rows, 12, h.rows), std::copy_n(numbers, 13, h.numbers);
+        for (int r = 0; r < 3; r++) h.rows[r * 4 + 3] += b.is.rows[r * 4 + 1] * along;
+        h.numbers[by] *= much;
+    };
+    if (b.is.age >= 0 && b.is.age < FlareFire::kStrikes) {
+        put(S::Strikes, 0.1f, {1, 0.11765f, 0, 2, 0.05f, 4, 4, 1, 0.2f, 0, 0, 0, 0.4f}, 4, 1);
+        put(S::StrikesCore, 0.1f, {1, 0.43137f, 0.047059f, 5, 1, 30, 10, 0.2f, 0, 0, 0, 0, 0.02f}, 3, 1);
+    }
+    const float glow = FlareFire::glow(b.is.age);
+    put(S::Glow, 0.1314f, {1, 0.11765f, 0, 2, 1, 4, 4, 1, 0.2f, 0, 0, 0, 0.4f}, 4, glow);
+    put(S::Core, 0.1044f, {1, 0.43137f, 0.047059f, 1000, 1, 6, 10, 0.2f, 0, 0, 0, 0, 0.05f}, 3, glow);
+    return out;
+}
+
 void LevelRenderer::gather_haze(const Views& views, const std::function<bool(const gr::Vec3&, const gr::Vec3 (&)[3], float)>& in_view) {
     shown_fog_.clear(), shown_shafts_.clear();
     const gr::Vec3 middle = views.count > 1 ? (views.eye[0] + views.eye[1]) * 0.5f : views.eye[0];
@@ -136,6 +159,7 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
     std::vector<Haze> as_was;
     if (great_ == Move::Begins) for (const Glow& g : glows_) as_was.push_back(g.of), as_was.back().rows[3] = great_at_.x + g.off.x, as_was.back().rows[7] = great_at_.y + g.off.y, as_was.back().rows[11] = great_at_.z + g.off.z;
     const auto add = [&](const Haze& h, bool known) {
+        if (!known && left_out(h.renderable)) return;
         const float* const n = h.numbers;
         float r[12];
         std::copy_n(h.rows, 12, r);
@@ -189,6 +213,7 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
     };
     for (const auto& [id, h] : hazes_) add(h, false);
     for (const Haze& h : as_was) add(h, true);
+    for (const auto& [id, b] : burning_) { size_t count = 0; const auto of = glow_of(b, count); for (size_t k = 0; k < count; k++) add(of[k], true); }
     std::stable_sort(shown_fog_.begin(), shown_fog_.end(), [](const ShownFog& a, const ShownFog& b) { return a.away > b.away; });
     std::stable_sort(shown_shafts_.begin(), shown_shafts_.end(), [](const ShownShaft& a, const ShownShaft& b) { return a.of < b.of; });
 }
