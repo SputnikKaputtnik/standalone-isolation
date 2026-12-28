@@ -158,7 +158,7 @@ TEST(mother_knows_who_he_and_she_are) {
 
 TEST(mother_lets_the_model_choose) {
     Cards cards;
-    std::istringstream in("== TORRENS | torrens ship\n? how long is the torrens\n~ what size is this vessel\nS The Torrens is about 300 meters long.\nS The Torrens is nineteen years old.\n"
+    std::istringstream in("== TORRENS | torrens ship\n? how long is the torrens\n~ what size is this vessel\nS The Torrens is about 300 meters long.\nS The Torrens is nineteen years old.\nS No accident of the Torrens is on record.\n"
                           "== CREW | crew\nS There is no doctor aboard.\nS! The payment is restricted.\n");
     CHECK(cards.read(in));
     // Without a model a line of ~ leads nowhere, with one it helps to find its sentence.
@@ -176,6 +176,7 @@ TEST(mother_lets_the_model_choose) {
     CHECK(says("which size has that ship", "The Torrens is about", Pick::kYes) == "The Torrens is about 300 meters long."); // (no yes to what is no such question)
     CHECK(says("is the ship of the torrens kind old", "The Torrens is nineteen", Pick::kYes) == "Affirmative. The Torrens is nineteen years old.");
     CHECK(says("do we have some doctor in our crew", "There is no", Pick::kYes) == "There is no doctor aboard."); // (nor against the sentence)
+    CHECK(says("had the ship an accident before", "No accident", Pick::kYes) == "No accident of the Torrens is on record.");
     CHECK(says("do we have some doctor in our crew", "There is no", Pick::kNo) == "Negative. There is no doctor aboard.");
     CHECK(!cards.falters());
     CHECK(says("how high is that payment", "The payment", Pick::kOpen).starts_with("Unable to clarify"));
