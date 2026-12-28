@@ -49,6 +49,7 @@ void LevelRenderer::note(const LiveObject& o) {
     if (!judged_.insert({o.first, o.count, placeless}).second && !count_missing) return;
     const auto drawn = [&](int k) {
         if (special && k == int(o.first)) return true;
+        if (not_yet_on(k)) return true; // (left out by choice)
         if (figure != figures_.end()) return std::any_of(figure->second.parts.begin(), figure->second.parts.end(), [&](const FigurePart& p) { return p.renderable == k; });
         if (!place) return false;
         return std::any_of(place->parts.begin(), place->parts.end(), [&](int p) { return parts_[size_t(p)].renderable == k; });

@@ -168,6 +168,8 @@ public:
     void give_back(int loose);
     // One more of the flares as they are in a hand, its cap on, out of the same spares, though the game has shown none yet; to be put somewhere at once.
     int new_flare();
+    // Her watch, while she is undressed, and its soft shadow on her skin: she puts it on with her clothes.
+    bool not_yet_on(int renderable) const;
     std::vector<std::array<gr::Vec3, 3>> loose_solid(const Loose& thing) const; // its own triangles, in its box's space from its middle
     const float* place_rows(int place) const { return places_[size_t(place)].rows; } // where the level, or the game, has it
     bool place_shown(int place) const { return places_[size_t(place)].shown; }

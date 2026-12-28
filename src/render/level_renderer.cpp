@@ -1040,6 +1040,15 @@ int LevelRenderer::copy_of(int loose, bool cap) {
     return one_of(to);
 }
 
+bool LevelRenderer::not_yet_on(int renderable) const {
+    const Renderable& r = level_.renderables[size_t(renderable)];
+    if (r.model < 0 || r.model_source) return false;
+    const Submesh& s = level_.submeshes[size_t(r.model)];
+    if (s.model.find("RIPLEY_NAKED_FP") == std::string::npos) return false;
+    const bool skin = r.material >= 0 && !r.material_source && materials_.shaders[size_t(materials_.materials[size_t(r.material)].shader)].family == 21;
+    return s.name.starts_with("WATCH") || (s.name.starts_with("FP_ARMS") && !skin); // (what of her arms is not skin is that shadow)
+}
+
 int LevelRenderer::new_flare() {
     constexpr float kCap = 0.1158f; // metres from the flare's own place, along it (as the game has it in her hand)
     std::vector<int> to;
@@ -1320,6 +1329,7 @@ void LevelRenderer::follow(const LiveFrame& frame, const LiveLists& lists) {
             if (was != figures_.end() && was->second.object.first == o.first && was->second.object.count == o.count) { stir_figure(was->second), was->second.object = o, was->second.own |= (o.hidden & LIVE_OWN) != 0; continue; }
             leave(o.id);
             Figure figure{o, {}};
+            bool bare = false;
             bool hers = o.hidden & LIVE_OWN;
             if (o.first < level_.renderables.size() && level_.renderables[o.first].model >= 0) {
                 const size_t model = size_t(level_.renderables[o.first].model);
@@ -1330,11 +1340,12 @@ void LevelRenderer::follow(const LiveFrame& frame, const LiveLists& lists) {
             if (o.first < figure_surfaces_.size() && o.count <= figure_surfaces_.size() - o.first)
                 for (const Chosen& c : chain(level_, int(o.first), o.count, [&](int k) { return figure_surfaces_[size_t(k)] >= 0; }).parts) {
                     const int model = level_.renderables[size_t(c.renderable)].model;
+                    if (not_yet_on(c.renderable)) { bare = true; continue; } // (she puts it on with her clothes)
                     const Geometry& g = geometry_[size_t(model)];
                     figure.parts.push_back({model, c.renderable, c.head < 0 ? 0 : c.from, c.head < 0 ? 1e9f : c.to, (gr::length(g.center) + g.radius) * 1.3f}); // (limbs reach past the rest pose)
                     figure.reach = std::max(figure.reach, figure.parts.back().reach);
                 }
-            if (!figure.parts.empty()) { figures_.emplace(o.id, std::move(figure)), live_stats_.figures++; continue; }
+            if (!figure.parts.empty() || bare) { figures_.emplace(o.id, std::move(figure)), live_stats_.figures++; continue; }
         } else if (figures_.contains(o.id)) leave(o.id); // (another in its place)
         if (const auto it = owned_.find(o.id); it != owned_.end() && it->second >= 0 && (places_[size_t(it->second)].first != int(o.first) || places_[size_t(it->second)].count != o.count))
             leave(o.id); // (another in its place)
