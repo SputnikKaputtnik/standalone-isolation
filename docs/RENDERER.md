@@ -415,7 +415,8 @@ right or left of the middle frame about, too, and each place would have had the 
 
 Counted in the running game, the heavy room, lamps that light a pixel, of all and by turns: 1.25 and 0.90 with empty hands, 1.22 and 0.91 with a flare, 1.37 and 1.12 from another spot; places in a list that are looked at
 3.5 to 4.1, and 2.6 to 3.2. `--check-shimmer 1 --part 0.5`, tech_hub: shimmer 0.20 to 0.22 with the head still, 0.82 to 0.92 looking about, 0.70 to 0.77 walking, 0.84 to 0.90 turning; in the second level's hall no
-difference. With a threshold of 1 in place of a quarter it is 1.03 looking about, for half as many lamps more. Fifteen instructions more, and no register. Not timed on the headset yet.
+difference. With a threshold of 1 in place of a quarter it is 1.03 looking about, for half as many lamps more. Fifteen instructions more, and no register. On the headset in
+that room (2026-12-27, two rounds by turns, at 1.0) the room's pass takes 8.45 million cycles against 8.75 with it off, and 9.06 against 9.62 with a flare lit.
 
 ### A flare, and frames that are missed
 
@@ -464,11 +465,14 @@ Where smoke and fog find what is behind them (`--smoke-depths`, `TemporalOptions
 panel). "The heavy room, pass by pass" has what each takes.
 
 **Where fog and beams end at a thing** (`--fog-first 1`, `TemporalOptions::fog_first`; "Fog smoothed" in the panel). They are drawn in the smoke's pass, into a second picture of their own
-(`haze.glsl`, LAID), and go onto each of the frame's samples, by its depth, before those are blended with the last frames'. Laid over what the smoothing had made, as the smoke is, they ended
+(`haze.glsl`, LAID), and go onto each of the frame's samples before those are blended with the last frames'. Laid over what the smoothing had made, as the smoke is, they ended
 in the frame's own steps: on the Quest that is drawn at 0.5 to 0.65 and shown at 1.2, so steps two pixels large and more along an edge that is smooth without fog. (Seen best at the lit
 window high up in the second level's hall, behind the door by the ladder's top.) Two cheaper ways were not enough: the depths of five samples weighed by how near they were taken, and
 how much of a pixel is the near thing's read from the smoothed colours, which says nothing where both sides are dark. With the smoke stay: a flare's glow in a hand, which moves, and all of it
-if the picture is sharpened (RCAS). It takes the mixing as light five times a pixel in place of once, where there is fog; not timed on the headset yet.
+if the picture is sharpened (RCAS). A sample takes the fog's texel that it
+lies in: that one looked behind itself at that sample, or at one beside it. At first the depths of the four about it were compared too, which took 24 registers in place of 13 and cost this pass 1.6 to 1.9
+million cycles, with `--fog-first 0` as well. Timed on the headset in the heavy room (2026-12-27, two rounds by turns, at 1.0): this pass 5.2 against 4.6 with it off, 6.0 against 5.3 with a flare lit, and 0.1 to 0.2
+more in the smoke's own.
 
 ## The visor
 

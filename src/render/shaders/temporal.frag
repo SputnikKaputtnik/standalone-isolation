@@ -33,7 +33,7 @@ layout(set = 3, binding = 0) uniform Temporal {
     vec4 movers;             // the size of u_movers and one over it; 0: nothing moved
     vec4 left;               // u_left's
     vec4 added;              // ADDED: the part of u_added that is used; 1: mixed as light; 1: u_depths is there
-    vec4 haze;               // ADDED: 1: u_haze has something
+    vec4 haze;               // ADDED: from the frame's pixels to u_haze's; 1: that has something
 };
 #ifdef HISTORY_ALONE // (temporal_sharpen.frag then writes the target)
 layout(location = 0) out highp vec4 o_history;
@@ -56,60 +56,35 @@ vec3 through(vec3 c, vec4 s) {
     const float whole = of_c + y_s, was = curve(behind);
     return both * (curve(whole) * mix(1.0, y / max(was, 1e-3), of_c / max(whole, 1e-6)) / max(dot(both, BRIGHT), 1e-3));
 }
-// Which depths the four texels of the small pictures about here have, and how much of each there is.
-struct Four { ivec2 low, most; vec4 depths, by; bool rim; };
-Four four_at(highp vec2 at) {
-    Four o;
-    const highp vec2 size_ = vec2(textureSize(u_added, 0).xy), p = at * added.xy * size_, used = max(floor(added.xy * size_ + 0.5), 1.0), to_frame = (part.zw - part.xy + 1.0) / used;
-    o.low = ivec2(floor(p - 0.5)), o.most = ivec2(used) - 1, o.rim = false;
-    const vec2 f = p - 0.5 - vec2(o.low);
-    if (added.w > 0.5) { // (all four in one look)
-        o.rim = any(lessThan(o.low, ivec2(0))) || any(greaterThanEqual(o.low, o.most));
-        o.depths = o.rim ? vec4(0.0) : textureGather(u_depths, vec3((vec2(o.low) + 1.0) / size_, float(v_layer)), 0).wzxy;
-    } else for (int k = 0; k < 4; k++) o.depths[k] = texelFetch(u_color, ivec3(ivec2(part.xy + (vec2(clamp(o.low + ivec2(k & 1, k >> 1), ivec2(0), o.most)) + 0.5) * to_frame), v_layer), 0).a;
-    o.by = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y) + 0.02;
-    return o;
-}
-vec4 apart_from(vec4 depths, highp float own) { return abs(depths - own) / max(max(depths, vec4(own)), vec4(1e-6)); }
-vec4 shares(Four o, vec4 off) {
-    const vec4 w = o.by * (1.0 - smoothstep(0.08, 0.2, off) * 0.999);
-    return w / dot(w, vec4(1.0));
-}
 // What the small picture has here. Its texels each belong to the depth the frame has at their middle: at an edge only those count that lie as deep as this
 // pixel, or the smoke behind a thing went over its edge, and the thing's shape into the smoke, in steps as large as those texels.
 vec4 added_at(highp vec2 at, highp float own) {
     const highp vec2 size_ = vec2(textureSize(u_added, 0).xy), p = at * added.xy * size_;
     const vec4 plain = textureLod(u_added, vec3(p / size_, float(v_layer)), 0.0);
     if (max(plain.a, max(plain.r, max(plain.g, plain.b))) <= 0.0002) return vec4(0.0);
-    const Four o = four_at(at);
-    const vec4 off = apart_from(o.depths, own);
-    if (o.rim || all(lessThan(off, vec4(0.08)))) return plain;
-    const vec4 w = shares(o, off);
+    const highp vec2 used = max(floor(added.xy * size_ + 0.5), 1.0), to_frame = (part.zw - part.xy + 1.0) / used;
+    const ivec2 low = ivec2(floor(p - 0.5)), most = ivec2(used) - 1;
+    const vec2 f = p - 0.5 - vec2(low);
+    vec4 depths;
+    if (added.w > 0.5) { // (all four in one look)
+        if (any(lessThan(low, ivec2(0))) || any(greaterThanEqual(low, most))) return plain; // (the picture's rim)
+        depths = textureGather(u_depths, vec3((vec2(low) + 1.0) / size_, float(v_layer)), 0).wzxy;
+    } else for (int k = 0; k < 4; k++) depths[k] = texelFetch(u_color, ivec3(ivec2(part.xy + (vec2(clamp(low + ivec2(k & 1, k >> 1), ivec2(0), most)) + 0.5) * to_frame), v_layer), 0).a;
+    const vec4 off = abs(depths - own) / max(max(depths, vec4(own)), vec4(1e-6));
+    if (all(lessThan(off, vec4(0.08)))) return plain;
+    vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y) + 0.02;
+    w *= 1.0 - smoothstep(0.08, 0.2, off) * 0.999;
     vec4 sum = vec4(0.0);
-    for (int k = 0; k < 4; k++) sum += texelFetch(u_added, ivec3(clamp(o.low + ivec2(k & 1, k >> 1), ivec2(0), o.most), v_layer), 0) * w[k];
-    return sum;
+    for (int k = 0; k < 4; k++) sum += texelFetch(u_added, ivec3(clamp(low + ivec2(k & 1, k >> 1), ivec2(0), most), v_layer), 0) * w[k];
+    return sum / dot(w, vec4(1.0));
 }
-// Fog and beams go onto each of the frame's samples, by its own depth, before they are blended with the last frames': they do not move by themselves, and where they
-// end at a thing is then smoothed over time with the thing's edge. After it, that edge had the frame's own steps, twice as large as what is shown and more.
-int hazed_ = 0; // 0: none here; 1: the same for all samples here; 2: by their depths
-vec4 haze_, haze_of[4];
-Four haze_at;
-void find_haze(highp vec2 at, highp vec4 around, highp float own) { // the depths of the samples there will be
-    if (haze.x < 0.5) return;
-    haze_ = textureLod(u_haze, vec3(at * added.xy, float(v_layer)), 0.0);
-    if (max(haze_.a, max(haze_.r, max(haze_.g, haze_.b))) <= 0.0002) return;
-    hazed_ = 1, haze_at = four_at(at);
-    if (haze_at.rim || (all(lessThan(apart_from(haze_at.depths, own), vec4(0.08))) && all(lessThan(apart_from(around, own), vec4(0.08))))) return;
-    hazed_ = 2;
-    for (int k = 0; k < 4; k++) haze_of[k] = texelFetch(u_haze, ivec3(clamp(haze_at.low + ivec2(k & 1, k >> 1), ivec2(0), haze_at.most), v_layer), 0);
+// Fog and beams go onto each of the frame's samples before they are blended with the last frames': they do not move by themselves, and where they end at a thing is then smoothed
+// over time with the thing's edge. After it, that edge had the frame's own steps, twice as large as what is shown and more. The texel that a sample lies in looked behind itself at
+// that very sample, or (the frame larger than that picture) at one beside it: so there is nothing to compare. (By the depths of the four about it this pass took 1.6 to 1.9 of the Quest's million cycles more, with the fog here or not: it is held by its registers.)
+vec3 hazed(vec3 c, ivec2 at) {
+    const vec4 h = texelFetch(u_haze, ivec3((clamp(vec2(at), part.xy, part.zw) - part.xy + 0.5) * haze.xy, v_layer), 0);
+    return max(h.a, max(h.r, max(h.g, h.b))) > 0.0002 ? through(c, h) : c;
 }
-vec3 hazed(vec4 s) {
-    if (hazed_ == 1) return through(s.rgb, haze_);
-    const vec4 w = shares(haze_at, apart_from(haze_at.depths, s.a));
-    return through(s.rgb, haze_of[0] * w.x + haze_of[1] * w.y + haze_of[2] * w.z + haze_of[3] * w.w);
-}
-#define FRAME_AT(s) corner(s) // (the corners, where they are looked at)
-vec3 corner(vec4 s) { return hazed_ == 0 ? s.rgb : hazed(s); }
 #endif
 const mediump float OWN_MOVES = 0.8; // how much of the trust below goes as a thing moves by itself, two pixels a frame: its light changes, too
 
@@ -139,8 +114,10 @@ mediump vec3 history_at(vec2 uv) {
 
 #define LOOK(x, y) texelFetch(u_color, ivec3(clamp(here + ivec2(x, y), ivec2(part.xy), ivec2(part.zw)), v_layer), 0)
 
-#ifndef ADDED
-#define FRAME_AT(s) (s).rgb
+#ifdef ADDED
+#define CORNER(x, y) (haze.z > 0.5 ? hazed(LOOK(x, y).rgb, here + ivec2(x, y)) : LOOK(x, y).rgb)
+#else
+#define CORNER(x, y) LOOK(x, y).rgb
 #endif
 mediump vec3 seen(vec3 c) { return to_ycc(sqrt(max(c, vec3(0.0)))); }
 
@@ -157,10 +134,9 @@ void main() {
 #endif
     vec4 n = LOOK(0, -1), s = LOOK(0, 1), e = LOOK(1, 0), w = LOOK(-1, 0);
 #ifdef ADDED
-    find_haze(uv, vec4(n.a, s.a, e.a, w.a), own.a);
-    if (hazed_ != 0) for (int i = 0; i < 5; i++) { // (one piece of code for all five: written out, this shader was twice as long)
-        const vec3 with = hazed(i == 0 ? own : i == 1 ? n : i == 2 ? s : i == 3 ? e : w);
-        if (i == 0) own.rgb = with; else if (i == 1) n.rgb = with; else if (i == 2) s.rgb = with; else if (i == 3) e.rgb = with; else w.rgb = with;
+    if (haze.z > 0.5) {
+        own.rgb = hazed(own.rgb, here);
+        n.rgb = hazed(n.rgb, here + ivec2(0, -1)), s.rgb = hazed(s.rgb, here + ivec2(0, 1)), e.rgb = hazed(e.rgb, here + ivec2(1, 0)), w.rgb = hazed(w.rgb, here + ivec2(-1, 0));
     }
 #endif
     mediump vec3 y = seen(own.rgb), c = max(from_ycc(y), vec3(0.0));
@@ -180,14 +156,14 @@ void main() {
         mediump float all_of = 1.0 + g.x + g.y + g.z + g.w;
 #ifdef CORNERS
         const mediump vec4 k = g.xxyy * g.wzwz; // (a corner's weight: that of the way up or down times that of the way aside)
-        y += seen(FRAME_AT(LOOK(-1, -1))) * k.x + seen(FRAME_AT(LOOK(1, -1))) * k.y + seen(FRAME_AT(LOOK(-1, 1))) * k.z + seen(FRAME_AT(LOOK(1, 1))) * k.w;
+        y += seen(CORNER(-1, -1)) * k.x + seen(CORNER(1, -1)) * k.y + seen(CORNER(-1, 1)) * k.z + seen(CORNER(1, 1)) * k.w;
         all_of += k.x + k.y + k.z + k.w;
 #endif
         y /= all_of;
         const mediump float counts = exp(-up.w * dot(off_by, off_by));
 #else
-        y = y * near.x + yn * near.y + ys * near.z + ye * near.w + yw * far.x + seen(FRAME_AT(LOOK(-1, -1))) * corners.x + seen(FRAME_AT(LOOK(1, -1))) * corners.y +
-            seen(FRAME_AT(LOOK(-1, 1))) * corners.z + seen(FRAME_AT(LOOK(1, 1))) * corners.w;
+        y = y * near.x + yn * near.y + ys * near.z + ye * near.w + yw * far.x + seen(CORNER(-1, -1)) * corners.x + seen(CORNER(1, -1)) * corners.y +
+            seen(CORNER(-1, 1)) * corners.z + seen(CORNER(1, 1)) * corners.w;
         const mediump float counts = 1.0;
 #endif
         c = max(from_ycc(mix(y, both, motion.z)), vec3(0.0));
