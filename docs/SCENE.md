@@ -298,6 +298,12 @@ hand's (docs/VR_MOMENTS.md, "Flares", "The wheel"). The functions were found wit
 - **Let go of unlit**: `0xBC15B0(I)` takes one off the count, and then it is out of her hand as below. The game has no unlit flare to throw.
 - **Out of her hand** without anything dropped by the game: all 128 of `M` are marked as in use, `0xC1EB00(I, item)` (which would drop the burning one), the marks as they were, then
   `0xC1F510(*(her+0x1260), 9, 1)`, and `I+0x5100`, `+0x5110` and `+0x50E0` set to 0. The same for one that is put away unlit.
+- **What those who look for her notice of one** (read in the levels' scripts, `commands.pak`, and the program, 2026-12-28; only the last was measured). The flare itself is a script: `EQUIPMENT\FLARE_HELD` and
+  `THROWN\FLARE`, the same in every level.
+  - In her hand: 3 s after it is lit `FakeAILightSourceInPlayersHand` writes a number, 5, to `*(W+0xB8)+0x320`, and -1 as it ends (`0xEE98F0`, `0xEDEE30`). What sees for the others reads it (`0x103A63C`): over 0 there is a
+    light where she is. `HeldItem_AINotifier`, for all its name, only writes the seconds left into the item (+0xAC, +0xB0).
+  - Thrown: 2 s after `place_item` its `SUSPICIOUSITEMACTIVEFLARE` begins, a thing worth a look for whoever is within 20 m (up to 3 of them, who then search), at the place of the game's own model of it. It ends as the flare does.
+  - So they go to where the game's flare lies, not to where ours is seen. Six thrown at 2 m/s on the PC, in one place: the five that were read lay 0.24, 0.67, 0.74, 1.11 and 1.43 m from ours, two of them 0.65 m lower.
 - **Seen in the hand.** The held flare is `WEAPONS\FLARE\BASE\BASE_DISPLAY`, two things of five and four surfaces that no level places: how many belong together is in the
   surfaces themselves (`Submesh::next_model`). The one of four is its cap (named CAP), which the game leaves out of the one that is thrown. Its light, haze, sparks and the bits that fall from it (`FLARE_VFX\FLARE_DEBRIS`) are made anew all the time under new names, all within 0.15 m
   of the burning end where the game believes her hand to be. The renderer moves whatever is so near to it to the real hand (`LevelRenderer::along`).
