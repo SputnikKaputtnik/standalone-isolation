@@ -431,6 +431,8 @@ E! The date of birth of Samuels is restricted by Weyland-Yutani.
 ? can samuels have a family in the company records / does the company have any records of samuels' family
 ~ is there any family information about samuels in the company file / why is there no family information about samuels / what does the company file of samuels say about his family / is samuels' family status reflected in the company records / does the company file of samuels contain family information / is there family information in samuels' company file / does the company file of samuels list a family / is there any family listed for samuels in the company file
 = The company file of Samuels lists no family.
+? does samuels sleep / does samuels need sleep / how much sleep does samuels need / why was samuels awake first / why did samuels wake up early / does samuels ever sleep
+S Samuels needs less sleep than the other passengers.
 
 == TAYLOR | taylor, nina, lawyer, legal, attorney, executive
 ? who is taylor / what does taylor do / what is taylors job
@@ -472,6 +474,10 @@ E! The private messages of Taylor to Weyland-Yutani are restricted.
 ? is taylor married / does taylor have children / does taylor have a family
 ~ who is taylor's family status listed as / what does the company file not include / why is there no family listed for taylor / is taylor known to have a family / is taylor's file accurate / are there any family records for taylor / does the file mention any family members of taylor / is taylor's family status unknown / does the file list taylor's family / is there any information about taylor's family in the file
 = The company file of Taylor lists no family.
+? why does taylor want the flight recorder / how much did the loss of the nostromo cost / did the company lose money on the nostromo / is there an accident report on the nostromo
+S The loss of the Nostromo cost the company a lot of money. Taylor wants to close the case with an accident report.
+? does taylor travel often / is taylor used to hypersleep / is taylor used to space travel / has taylor traveled before / is this the first trip of taylor
+S Taylor rarely travels long distances and is not used to hypersleep.
 
 == AMANDA RIPLEY | ripley, amanda, amy, engineer, me, myself, my name, who am i, i, my
 S Amanda Ripley is an engineer employed by Weyland-Yutani with clearance level 2.
@@ -519,6 +525,8 @@ E The medical status of Amanda Ripley after hypersleep is normal.
 ? is my father not listed
 ~ why can't i find my father's information / is there any information about my father / did they check the file / is there an entry on your father / is there a file on my father / can i find information about my father
 = There is no entry on your father in the company file.
+? are there other relatives of the nostromo crew / is the case of my mother closed / is my case still open / why did samuels ask me / why was i chosen
+S Amanda Ripley is the only relative of the Nostromo crew whose case is still in dispute.
 
 == ELLEN RIPLEY | ellen, my mother, her mother, mom, mum, ripley's mother, warrant officer
 ? who was the warrant officer of the nostromo
@@ -782,6 +790,7 @@ W The Solomons Galleria is the shopping mall of Sevastopol station.
 ? what is gemini / what is gemini exoplanet solutions / who is gemini
 ? who has a module in sevastopol / where exactly in sevastopol is the module located
 ~ what is the name of the module / where is the module located / is there a gemini exoplanet solutions module there / can you find a gemini exoplanet solutions module in the spire / is there a gemini exoplanet solutions module in sevastopol
+? gemini / tell me about gemini
 W Gemini Exoplanet Solutions has a module in the Lorenz SysTech Spire of Sevastopol station.
 ? is sevastopol station being shut down / is sevastopol station decommissioning
 ~ what is happening to sevastopol station / sevastopol station is closing down / sevastopol station is shutting down / sevastopol station is being phased out
@@ -814,6 +823,10 @@ E The reason for the silence of Sevastopol station is unknown.
 = Safety can not be confirmed. Sevastopol station has not answered since November 24.
 ? who is on sevastopol / who is our contact / who do we meet / who will meet us
 = Marshal Waits is the contact on Sevastopol station.
+? what does apollo do / what does apollo control / who controls the working joes / does apollo control the working joes / who controls the communications of sevastopol
+S Apollo guides all Working Joes on Sevastopol station and oversees its communications.
+? is there a black market on sevastopol / is there crime on sevastopol / what is traded on sevastopol / are seegson products cheap
+S The docks of Sevastopol station are known for their black market, and Seegson for low-cost copies of Weyland-Yutani products.
 
 == KG348 | kg348, gas giant, planet
 ? what is kg348 / what is that planet / what planet is that / what planet does sevastopol orbit / what does sevastopol orbit
@@ -823,6 +836,8 @@ S KG348 is a Jovian gas giant.
 ? what makes kg348's cloud mix rare / does kg348 lack rare cloud compositions / what gases are present in kg348's clouds
 ~ are there metallic gases in kg348's clouds / does kg348 have cloud layers / where can we find metallic gases in kg348's atmosphere / how is kg348's cloud layer composition unique / does kg348's cloud layer have any special features / is kg348's cloud layer composed of common gases
 S KG348 has cloud layers with a rare mix of metallic gases.
+? how far is kg348 from its star / how far out is kg348 / where in the system is kg348 / what is the orbit of kg348
+S KG348 circles at a mean distance of 6.2 astronomical units from the heart of its system.
 
 == WAITS | waits, marshal, colonial marshal, police, sheriff
 ? is there police on the station / is there police on sevastopol / who is waits / who is marshal waits / who is the marshal / who is the marshal of sevastopol
@@ -928,6 +943,8 @@ W Hyperdyne has built synthetics since the Weyland patent ran out in 2120.
 ? who are some early hyperdyne models / how did these early hyperdyne models behave
 ~ what are known for unstable behavior / where can i find information about early hyperdyne models / when did these early hyperdyne models exist / why are some early hyperdyne models unstable / are there any early hyperdyne models / are there any models known for unstable behavior / is the 120-a 2 among the early hyperdyne models / is the 120-a 2 known for unstable behavior / are some early hyperdyne models known for unstable behavior / are all hyperdyne models stable / is there no information about early hyperdyne models
 W Some early Hyperdyne models, the 120-A/2 among them, are known for unstable behavior.
+? do androids dream of electric sheep / do synthetics dream of electric sheep / do androids dream / do synthetics dream / electric sheep / is there a sheep aboard / are there any sheep aboard
+= Synthetics do not sleep. No sheep, electric or otherwise, are listed in the cargo manifest.
 
 == AUTHORITIES | marshals, colonial marshals, marines, colonial marines, soldiers, army, military, united americas, government, law
 ? what are the marshals / who are the colonial marshals / what is a colonial marshal / what are colonial marshals / what does a marshal do / who is the police
@@ -1015,6 +1032,7 @@ E Classified files are not listed on this interface.
 E This interface is a machine and is not alive.
 ? does the crew call it mother / is mother the main computer of the torrens
 ~ who is the main computer of the torrens / how does the crew refer to mother / does the crew have a special term for the ship's main computer / does the crew use the term mu-th-ur
+? are you an ai / are you an artificial intelligence / are you a chatbot / are you a language model / are you an llm / what are you based on / what model are you / what kind of ai are you
 F MU-TH-UR is the main computer of this ship, and the crew calls it Mother.
 ? what systems does mother monitor
 ~ how many systems does mother monitor / why is mother important
@@ -1062,13 +1080,39 @@ E Mother of the Torrens has no connection to the Mother of the Nostromo.
 ? who installed humor / where is the humor installed
 ~ why isn't there humor / is humor available / did someone forget to install humor / is humor not installed / has humor not been added to the ship / is humor installed / has humor been added to the ship
 = Humor is not installed.
-? what is the meaning of life / does god exist / is there a god / why do we exist
+? does god exist / is there a god / why do we exist
 ~ what does this interface not cover / how does the system respond to out-of-scope inquiries / why can't the system handle this question / is the interface limited in scope / does the system reject unsuitable queries / can the system address all inquiries / are there boundaries to the system's knowledge / is the inquiry outside the interface's scope / does the system indicate the inquiry is unsuitable / can the system handle any inquiry / does the system provide answers to all questions
 = The inquiry is outside the scope of this interface.
 ? what is 2 plus 2 / 2 plus 2 / what is two plus two
 ? what is four
 ~ how many is it / how many does mother think / what does mother say about the number / is the number mother's response a specific one / what is mother's response about a count / does mother give numerical responses / are numbers important to mother / is the response 'four' / does mother provide a number / does mother provide a word
 = Four.
+? is samuels a replicant / are there replicants aboard / is there a replicant aboard / what is a replicant / is anyone a replicant / who is the replicant / replicants
+= The term replicant is not on file. Weyland-Yutani uses the term synthetic.
+? is deckard a replicant / is deckard human / was deckard a replicant / was deckard human / is rick deckard a replicant / who is deckard
+= Several versions of this file exist. They contradict each other.
+? you see a tortoise in the desert / you are in a desert and see a tortoise / there is a tortoise on its back / why are you not helping the tortoise / tortoise / voight kampff / voight-kampff / do you know the voight-kampff test / can i take an empathy test
+= Empathy tests are not available on this interface. No tortoise is aboard.
+? have you seen attack ships off orion / attack ships on fire / attack ships on fire off the shoulder of orion / tears in rain / i have seen things / like tears in rain
+= No attack ships are in range. It is raining nowhere on this route.
+? open the pod bay doors / open the pod bay doors hal / open the pod bay doors mother / open the pod bay doors please / pod bay doors / where is the pod bay / is there a pod bay / does the torrens have a pod bay
+= The Torrens has no pod bay. Ship controls are on the bridge.
+? do you know hal 9000 / do you know hal / are you hal / are you hal 9000 / who is hal 9000 / who is hal / hal 9000 / hal / do you know chatgpt / have you heard of chatgpt / are you chatgpt / are you like chatgpt / are you better than chatgpt / are you smarter than chatgpt / do you like chatgpt / what do you think of chatgpt / is chatgpt better than you / can you talk to chatgpt / what is chatgpt / who is chatgpt / chatgpt / do you know chat gpt / have you heard of chat gpt / are you chat gpt / are you like chat gpt / are you better than chat gpt / are you smarter than chat gpt / do you like chat gpt / what do you think of chat gpt / is chat gpt better than you / can you talk to chat gpt / what is chat gpt / who is chat gpt / chat gpt / do you know claude / have you heard of claude / are you claude / are you like claude / are you better than claude / are you smarter than claude / do you like claude / what do you think of claude / is claude better than you / can you talk to claude / what is claude / who is claude / claude / do you know grok / have you heard of grok / are you grok / are you like grok / are you better than grok / are you smarter than grok / do you like grok / what do you think of grok / is grok better than you / can you talk to grok / what is grok / who is grok / grok / do you know gemini / have you heard of gemini / are you gemini / are you like gemini / are you better than gemini / are you smarter than gemini / do you like gemini / what do you think of gemini / is gemini better than you / can you talk to gemini / google gemini / what is google gemini / are you based on chatgpt / are you powered by chatgpt / are you running on chatgpt / do you run on chatgpt / do you use chatgpt / are you really chatgpt / is this chatgpt / am i talking to chatgpt / are you based on chat gpt / are you powered by chat gpt / are you running on chat gpt / do you run on chat gpt / do you use chat gpt / are you really chat gpt / is this chat gpt / am i talking to chat gpt / are you based on claude / are you powered by claude / are you running on claude / do you run on claude / do you use claude / are you really claude / is this claude / am i talking to claude / are you based on grok / are you powered by grok / are you running on grok / do you run on grok / do you use grok / are you really grok / is this grok / am i talking to grok / are you based on gemini / are you powered by gemini / are you running on gemini / do you run on gemini / do you use gemini / are you really gemini / am i talking to gemini
+= Mother does not comment on the products of other manufacturers.
+? shall we play a game / do you want to play a game / can we play a game / lets play a game / play a game / global thermonuclear war / can you play chess / do you play chess
+= Games are not installed. Neither is global thermonuclear war.
+? what is the meaning of life / meaning of life / the meaning of life / what is the answer to life the universe and everything / the answer to life the universe and everything / life the universe and everything / what is the ultimate answer / 42 / why 42
+= 42. For more, rephrase the inquiry.
+? beam me up / beam me up scotty / beam me down / beam me aboard / can you beam me up / can you beam me to sevastopol / teleport me / can you teleport me / is there a transporter aboard
+= Persons leave this ship through the airlock.
+? tea earl grey hot / earl grey / tea / i want tea / can i have tea / can i get tea / make me a tea / is there tea aboard
+= Hot drinks are available in the canteen. They are made by hand.
+? what is the airspeed of an unladen swallow / what is the airspeed velocity of an unladen swallow / airspeed of an unladen swallow / how fast is an unladen swallow / unladen swallow / african or european swallow
+= African or European is not specified. Rephrase the inquiry.
+? is the cake a lie / the cake is a lie / where is the cake / is there cake / is there cake aboard / will there be cake / cake
+= Mother is not able to lie. No cake is on record.
+? these are not the droids we are looking for / these are not the droids you are looking for / these arent the droids we are looking for / these arent the droids you are looking for / not the droids we are looking for
+= Confirmed.
 
 == CONTROLS | open, close, door, lights, turn, switch, start, stop, launch, self destruct, destruct, autodestruct, unlock, lock, change course, call, send, message, activate, override, play
 ? open * / close * / unlock * / lock * / start * / stop * / launch * / turn * / switch * / activate * / deactivate * / shut * / set * / change * / play * / kill * / destroy * / increase * / reduce * / dim * / fly *
