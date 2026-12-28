@@ -461,8 +461,10 @@ The panel's Effects tab, to see what each costs (`render/effects.h`):
 | Smoke as soft balls (off to begin with) | `--round-smoke` |
 
 Where smoke and fog find what is behind them (`--smoke-depths`, `TemporalOptions::depths`; the same picture each way, to the pixel for 0 and 1): 0 in the frame, before all else, as it was;
-1, what is used, there too, but only once a card's own picture has something to show at that pixel; 2 in a picture of the frame's depths alone that is as small as the smoke's ("Small depths" in the
-panel). "The heavy room, pass by pass" has what each takes.
+1, what is used, there too, but only once a card's own picture has something to show at that pixel; 2 in a picture of the frame's depths alone that is as small as the smoke's;
+3 ("Depths at hand" in the panel) in the depths the smoke's pass has itself: the frame's are laid there first anyway, to test by, and with the engine's patch to SDL the same pass then reads them
+as an input attachment, from the tile (`depth_input.h`). No look into memory and no pass more: what 2 saved, without what it cost, is the hope; not timed on the headset yet, so off.
+On the PC 0, 1 and 3 are the same to the byte in four still views with smoke, and Vulkan's validation has nothing on it, for one eye or two. "The heavy room, pass by pass" has what each takes.
 
 **Where fog and beams end at a thing** (`--fog-first 1`, `TemporalOptions::fog_first`; "Fog smoothed" in the panel). They are drawn in the smoke's pass, into a second picture of their own
 (`haze.glsl`, LAID), and go onto each of the frame's samples before those are blended with the last frames'. Laid over what the smoothing had made, as the smoke is, they ended

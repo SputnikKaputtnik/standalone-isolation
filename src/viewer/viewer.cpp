@@ -207,7 +207,7 @@ Options read_options(int argc, char** argv) {
         else if (a == "--fog-first") o.temporal.fog_first = std::atoi(next()) != 0;
         else if (a == "--sparks") o.temporal.sparks = std::clamp(std::atoi(next()), 0, 2);
         else if (a == "--dynamic-room") o.dynamic_room = std::clamp(float(std::atof(next())), 0.02f, 0.4f);
-        else if (a == "--smoke-depths") o.temporal.depths = std::clamp(std::atoi(next()), 0, 2);
+        else if (a == "--smoke-depths") o.temporal.depths = std::clamp(std::atoi(next()), 0, 3);
         else if (a == "--late-scenes") o.late = true;
         else if (a == "--no-steady-smoke") o.effects.steady_smoke = false;
         else if (a == "--no-smoke-stays") o.effects.smoke_stays = false;

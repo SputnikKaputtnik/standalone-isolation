@@ -2,6 +2,7 @@
 // solid and out of the smoothing over time. docs/RENDERER.md, "The place to step to". And in the same way, in violet, where at her chest a thing is put away (viewer/stash.h).
 #include "render/level_renderer.h"
 
+#include "render/depth_input.h"
 #include "render/shaders/spirv/landing_frag.h"
 #include "render/shaders/spirv/landing_frag_over.h"
 #include "render/shaders/spirv/landing_vert.h"
@@ -27,7 +28,7 @@ void fail(const char* what) { throw std::runtime_error(std::string("a mark in th
 void LevelRenderer::make_mark_pipeline(Mark mark, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views) {
     SDL_GPUGraphicsPipeline*& made = mark_pipelines_[size_t(mark)][over];
     if (made) return;
-    const bool small = over == 3;
+    const bool small = over >= 3;
     const auto shader = [&](const auto& spirv, bool vertex) { return vertex ? gpu_.create_shader({spirv, sizeof spirv, "", "", "", ""}, true, 0, 2, 0) : gpu_.create_shader({spirv, sizeof spirv, "", "", "", ""}, false, 1, 2, 0); };
     using namespace shaders;
     const bool lands = mark == Mark::Landing;
@@ -56,6 +57,7 @@ void LevelRenderer::make_mark_pipeline(Mark mark, int over, SDL_GPUTextureFormat
         SDL_SetNumberProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER, views);
     }
 #endif
+    if (over == 4) depth_input(info, 2);
     made = SDL_CreateGPUGraphicsPipeline(gpu_.device(), &info);
     if (info.props) SDL_DestroyProperties(info.props);
     SDL_ReleaseGPUShader(gpu_.device(), vs), SDL_ReleaseGPUShader(gpu_.device(), fs);

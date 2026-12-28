@@ -1,5 +1,6 @@
 #include "render/temporal.h"
 
+#include "render/depth_input.h"
 #include "render/shaders/spirv/lenses_vert.h"
 #include "render/shaders/spirv/lenses_vert_multiview.h"
 #include "render/shaders/spirv/particles_under_frag.h"
@@ -115,7 +116,7 @@ Temporal::~Temporal() {
     SDL_GPUDevice* device = gpu_.device();
     for (SDL_GPUTexture* t : {color_, history_[0], history_[1], moved_[0], moved_[1], moved_depth_, small_, small_depth_, small_depths_, haze_}) if (t) SDL_ReleaseGPUTexture(device, t);
     for (SDL_GPUSampler* s : {point_, linear_}) SDL_ReleaseGPUSampler(device, s);
-    for (SDL_GPUGraphicsPipeline* p : {pipeline_[0][0], pipeline_[0][1], pipeline_[0][2], pipeline_[1][0], pipeline_[1][1], pipeline_[1][2], history_alone_[0], history_alone_[1], history_alone_[2], sharpen_, motion_, small_fill_, small_depths_fill_, small_add_, with_small_[0][0], with_small_[0][1], with_small_[0][2], with_small_[1][0], with_small_[1][1], with_small_[1][2]}) if (p) SDL_ReleaseGPUGraphicsPipeline(device, p);
+    for (SDL_GPUGraphicsPipeline* p : {pipeline_[0][0], pipeline_[0][1], pipeline_[0][2], pipeline_[1][0], pipeline_[1][1], pipeline_[1][2], history_alone_[0], history_alone_[1], history_alone_[2], sharpen_, motion_, small_fill_, small_lay_, small_depths_fill_, small_add_, with_small_[0][0], with_small_[0][1], with_small_[0][2], with_small_[1][0], with_small_[1][1], with_small_[1][2]}) if (p) SDL_ReleaseGPUGraphicsPipeline(device, p);
 }
 
 // Clip space of `now` -> of `last`. In double throughout, and from the eye: an error of a twentieth of a pixel a frame is
@@ -276,7 +277,11 @@ void Temporal::make_small(float share) {
         SDL_GPUTextureCreateInfo ti{SDL_GPU_TEXTURETYPE_2D_ARRAY, LevelRenderer::kSmall, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, Uint32(w), Uint32(h), Uint32(views_), 1, SDL_GPU_SAMPLECOUNT_1, 0};
         small_ = SDL_CreateGPUTexture(device, &ti), haze_ = SDL_CreateGPUTexture(device, &ti);
         ti.format = LevelRenderer::kSmallDepth, ti.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+#ifdef SDL_GPU_RENDER_PASS_DEPTH_INPUT
+        ti.props = SDL_CreateProperties(), SDL_SetBooleanProperty(ti.props, SDL_PROP_GPU_TEXTURE_CREATE_DEPTH_INPUT_BOOLEAN, true);
+#endif
         small_depth_ = SDL_CreateGPUTexture(device, &ti);
+        if (ti.props) SDL_DestroyProperties(ti.props), ti.props = 0;
         ti.format = SDL_GPU_TEXTUREFORMAT_R16_FLOAT, ti.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER; // (as exact as the frame's alpha)
         small_depths_ = SDL_CreateGPUTexture(device, &ti);
         if (!small_ || !haze_ || !small_depth_ || !small_depths_) fail("the particles' picture");
@@ -292,10 +297,10 @@ void Temporal::make_small(float share) {
     SDL_GPUShader* const larger = gpu_.create_shader({shaders::temporal_upscale_frag_added_spv, sizeof shaders::temporal_upscale_frag_added_spv, "", "", "", ""}, false, 7, 1);
     SDL_GPUShader* const corners = gpu_.create_shader({shaders::temporal_upscale_frag_corners_added_spv, sizeof shaders::temporal_upscale_frag_corners_added_spv, "", "", "", ""}, false, 7, 1);
     if (!vs || !fill || !depths || !add || !plain || !larger || !corners) fail("a shader");
-    const struct { SDL_GPUShader* fs; SDL_GPUGraphicsPipeline** to; bool coarse = false; } all[] = {{fill, &small_fill_}, {depths, &small_depths_fill_}, {add, &small_add_}, {plain, &with_small_[0][0]}, {larger, &with_small_[0][1]}, {corners, &with_small_[0][2]},
+    const struct { SDL_GPUShader* fs; SDL_GPUGraphicsPipeline** to; bool coarse = false; } all[] = {{fill, &small_fill_}, {fill, &small_lay_}, {depths, &small_depths_fill_}, {add, &small_add_}, {plain, &with_small_[0][0]}, {larger, &with_small_[0][1]}, {corners, &with_small_[0][2]},
                                                                                                 {plain, &with_small_[1][0], true}, {larger, &with_small_[1][1], true}, {corners, &with_small_[1][2], true}};
     for (const auto& [fs, to, coarse] : all) {
-        if (coarse && !foveated_) continue;
+        if ((coarse && !foveated_) || (to == &small_lay_ && !kDepthInput)) continue;
         SDL_GPUColorTargetDescription targets[2] = {};
         targets[0].format = fs == fill ? LevelRenderer::kSmall : fs == depths ? SDL_GPU_TEXTUREFORMAT_R16_FLOAT : target_, targets[1].format = fs == fill ? LevelRenderer::kSmall : kColor;
         SDL_GPUColorTargetBlendState& b = targets[0].blend_state;
@@ -318,6 +323,7 @@ void Temporal::make_small(float share) {
 #ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_FRAGMENT_DENSITY_MAP_BOOLEAN
         if (coarse) SDL_SetBooleanProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_FRAGMENT_DENSITY_MAP_BOOLEAN, true);
 #endif
+        if (to == &small_lay_) depth_input(info, 1);
         *to = SDL_CreateGPUGraphicsPipeline(device, &info);
         if (info.props) SDL_DestroyProperties(info.props);
         if (!*to) fail("a pipeline for particles");
@@ -329,7 +335,7 @@ void Temporal::make_small(float share) {
 void Temporal::make_ready(LevelRenderer& level, const TemporalOptions& options) {
     if (options.particles < 0.99f) make_small(options.particles);
     const bool apart = options.particles < 0.99f && options.sparks == 1; // (resolve's, wherever there is anything to lay over)
-    level.make_ready(views_, target_, options.sharpen > 0 || apart ? SDL_GPU_TEXTUREFORMAT_INVALID : kColor);
+    level.make_ready(views_, target_, options.sharpen > 0 || apart ? SDL_GPU_TEXTUREFORMAT_INVALID : kColor, kDepthInput && options.depths == 3);
 }
 
 void Temporal::resolve(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTexture* target, const TemporalOptions& options, LevelRenderer* level) {
@@ -353,7 +359,7 @@ void Temporal::resolve(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTex
     const bool small = level && level->has_over() && (options.particles < 0.99f || level->has_haze()); // (haze has no other way)
     int small_w = 0, small_h = 0;
     const bool apart = small && !sharpening && options.sparks == 1;
-    const bool haze = small && !sharpening && options.fog_first && options.depths < 2 && level->has_haze(); // (what is sharpened first has no place for it: then with the smoke)
+    const bool haze = small && !sharpening && options.fog_first && options.depths != 2 && level->has_haze(); // (what is sharpened first has no place for it: then with the smoke)
     if (level) level->sparks_small = small && options.sparks == 2;
     if (small) {
         make_small(options.particles);
@@ -363,7 +369,7 @@ void Temporal::resolve(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTex
         const float used[8] = {0, 0, float(small_w) / float(small_w_), float(small_h) / float(small_h_), where[4], where[5], 1, 0}; // (of the depths' own picture)
         const SDL_GPUTextureSamplerBinding frame{color_, point_};
         const SDL_GPUViewport all{0, 0, float(small_w), float(small_h), 0, 1};
-        if (options.depths > 1) {
+        if (options.depths == 2) {
             SDL_GPUColorTargetInfo of{};
             of.texture = small_depths_, of.load_op = SDL_GPU_LOADOP_DONT_CARE, of.store_op = SDL_GPU_STOREOP_STORE;
 #ifdef SDL_GPU_RENDER_PASS_AREA
@@ -389,6 +395,11 @@ void Temporal::resolve(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTex
         SDL_GPUDepthStencilTargetInfo depth{};
         depth.texture = small_depth_, depth.clear_depth = 1, depth.load_op = SDL_GPU_LOADOP_CLEAR, /* (nearer than all, where the lenses show nothing; elsewhere the fill below has the frame's) */ depth.store_op = SDL_GPU_STOREOP_DONT_CARE;
         depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE, depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+#ifdef SDL_GPU_RENDER_PASS_DEPTH_INPUT
+        const bool reads = options.depths == 3 && SDL_UseGPURenderPassDepthInput(cmd);
+#else
+        constexpr bool reads = false;
+#endif
 #ifdef SDL_GPU_RENDER_PASS_AREA
         if (small_w < small_w_ || small_h < small_h_) SDL_UseGPURenderPassArea(cmd, Uint32(small_w), Uint32(small_h));
 #endif
@@ -400,12 +411,15 @@ void Temporal::resolve(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTex
         if (!drops) fail("the particles' pass");
         SDL_SetGPUViewport(drops, &all);
         const SDL_GPUTextureSamplerBinding depths{small_depths_, point_};
-        SDL_BindGPUGraphicsPipeline(drops, small_fill_);
-        SDL_BindGPUFragmentSamplers(drops, 0, options.depths > 1 ? &depths : &frame, 1);
-        SDL_PushGPUFragmentUniformData(cmd, 0, options.depths > 1 ? used : where, sizeof where);
+        SDL_BindGPUGraphicsPipeline(drops, reads ? small_lay_ : small_fill_);
+        SDL_BindGPUFragmentSamplers(drops, 0, options.depths == 2 ? &depths : &frame, 1);
+        SDL_PushGPUFragmentUniformData(cmd, 0, options.depths == 2 ? used : where, sizeof where);
         draw_lenses(cmd, drops, wider);
+#ifdef SDL_GPU_RENDER_PASS_DEPTH_INPUT
+        if (reads && !SDL_ReadGPURenderPassDepth(drops)) fail("the particles' depths");
+#endif
         level->draw_small(cmd, drops, views, {LevelRenderer::kSmall, SDL_GPU_TEXTUREFORMAT_INVALID, true, color_, point_, {where[0], where[1], where[2], where[3]}, {where[4], where[5], 0, options.depths < 1 ? 1.0f : 0.0f},
-                                              options.depths > 1 ? small_depths_ : nullptr, {used[2], used[3]}, haze, options.mixed});
+                                              options.depths == 2 ? small_depths_ : nullptr, {used[2], used[3]}, haze, options.mixed, reads});
         SDL_EndGPURenderPass(drops);
     }
     // (The density map is for all of the target; and what is drawn over this, if anything, has no pipelines for it.)
@@ -414,7 +428,7 @@ void Temporal::resolve(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTex
     if (!pass) fail("its pass");
     struct { float was_at[2][16], size[4], share[4], reach[4], motion[4], part[4], before[4], weights[12], up[4], movers[4], left[4], added[4], haze[4]; } u{};
     u.haze[0] = float(small_w) / float(in.w), u.haze[1] = float(small_h) / float(in.h), u.haze[2] = haze;
-    if (small) u.added[0] = float(small_w) / float(small_w_), u.added[1] = float(small_h) / float(small_h_), u.added[2] = options.mixed, u.added[3] = options.depths > 1;
+    if (small) u.added[0] = float(small_w) / float(small_w_), u.added[1] = float(small_h) / float(small_h_), u.added[2] = options.mixed, u.added[3] = options.depths == 2;
     std::memcpy(u.left, moved_before_, sizeof u.left);
     std::memcpy(u.movers, moved_size_, sizeof u.movers);
     const SDL_Rect at = part();

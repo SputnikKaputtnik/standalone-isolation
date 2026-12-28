@@ -37,6 +37,12 @@ layout(set = 2, binding = 2) uniform highp sampler2DArray u_color; // the frame;
 layout(set = 3, binding = 1) uniform Frame { vec4 drawn, one; }; // where in it the frame was drawn: top left, size; one over the picture's size; z: 1: it is a picture of the depths alone, in red
                                                                  // w: 1: SMALL looks there before all else (as it was), not only where its own picture shows something
 #define DEPTH_IN(t) (one.z > 0.5 ? (t).r : (t).a)
+#ifdef READS // SMALL, and the same depth is what this pass has here (depth_input.h): no look into memory
+layout(input_attachment_index = 0, set = 4, binding = 0) uniform highp subpassInput u_behind;
+#define BEHIND subpassLoad(u_behind).r
+#else
+#define BEHIND DEPTH_IN(textureLod(u_color, vec3(drawn.xy + gl_FragCoord.xy * one.xy * drawn.zw, float(v_view)), 0.0))
+#endif
 #endif
 
 void main() {
@@ -44,7 +50,7 @@ void main() {
     const float size = length(v_ray), along = dot(v_ball.xyz, v_ray) / size, beside = dot(v_ball.xyz, v_ball.xyz) - along * along, radius = v_ball.w;
     const float half_way = radius * radius - beside;
     if (half_way <= 0.0) discard;
-    const float behind = DEPTH_IN(textureLod(u_color, vec3(drawn.xy + gl_FragCoord.xy * one.xy * drawn.zw, float(v_view)), 0.0));
+    const float behind = BEHIND;
     const float solid = size * gl_FragCoord.w / (behind * 19.9995 + 0.0005), s = sqrt(half_way), into = max(along - s, 0.0), out_of = min(along + s, solid); // m along this ray
     if (out_of <= into) discard;
     const float through = (out_of - into) / (2.0 * radius), core = half_way / (radius * radius);
@@ -62,10 +68,14 @@ void main() {
 #ifdef SMALL
     // Only what fades near what is behind it looks for that; and, but for one.w, only once its own picture has something to show there. Layer over layer of smoke looked
     // into the frame for each of its pixels, empty corners too, and that look is what the smoke's pass takes most of its time for.
-    const bool fades = more.y > 0.0 || more.w > 0.0;
-    if (fades && one.w > 0.5) {
+#ifdef READS
+    const bool fades = true, first = true;
+#else
+    const bool fades = more.y > 0.0 || more.w > 0.0, first = one.w > 0.5;
 #endif
-    const highp float behind = DEPTH_IN(textureLod(u_color, vec3(drawn.xy + gl_FragCoord.xy * one.xy * drawn.zw, float(v_view)), 0.0));
+    if (fades && first) {
+#endif
+    const highp float behind = BEHIND;
 #ifdef OVER
     if (v_depth * gl_FragCoord.w < behind) discard;
 #endif
@@ -104,9 +114,9 @@ void main() {
     if (kind.x > 0.0) much = step(kind.x, much);
 #if !defined(ROUND) && (defined(OVER) || defined(SMALL))
 #ifdef SMALL
-    if (fades && one.w < 0.5) {
+    if (fades && !first) {
         if (much < 0.004) discard; // (nothing here, however it fades)
-        gap = 1.0 / (DEPTH_IN(textureLod(u_color, vec3(drawn.xy + gl_FragCoord.xy * one.xy * drawn.zw, float(v_view)), 0.0)) * 19.9995 + 0.0005) - 1.0 / gl_FragCoord.w;
+        gap = 1.0 / (BEHIND * 19.9995 + 0.0005) - 1.0 / gl_FragCoord.w;
         if (more.y > 0.0 && gap <= 0.0) discard;
     }
 #endif
