@@ -403,6 +403,8 @@ What was found, and what follows from it:
   18.81 with the flare, and every pair the same way. So a smaller picture for smoke buys next to nothing here, as `--least-smoke` had shown already, and is no way to go.
 - A small picture of the depths alone (`--smoke-depths 2`) takes a third off the smoke's pass again (2.4 to 1.8 ms) but making it costs 0.7 ms, a pass of one look a pixel: all in
   all the same as 1 (15.48, and 18.77). Off. What lays the smoke over the frame was no faster for reading its four depths in one look there.
+- The depths the smoke's pass has itself (`--smoke-depths 3`) save nothing either. 1 against 3, two pairs each, in millions of cycles: the smoke's pass 2.34 and 2.37 with empty hands, 2.85 and 2.85
+  with the flare; all in all 16.63 and 16.67, 18.34 and 18.38. The pairs differ among themselves by more than that. Why 2 makes that pass shorter and 3 does not is not known. Off.
 - Lamps: from 48 a cell down to 16 or 8 changes next to nothing (one run each). Fewer takes lamps away that are seen: with the flare 4 a cell saves about 0.6 of the room's pass and 2 about 1.2 (one run
   each). With one a cell the room's pass goes from 8.0 to 6.8 and 8.4 to 7.6 with empty hands, from 9.0 to 6.3 and 8.9 to 7.1 with the flare (two traces of each; why they differ is not known). So
   tighter lists are no way to go, but lamps are 0.7 to 1.2 of that pass, and 1.8 to 2.6 with the flare: what one lamp costs a pixel is worth a look, as is the rest, which is the larger part.
@@ -463,7 +465,7 @@ The panel's Effects tab, to see what each costs (`render/effects.h`):
 Where smoke and fog find what is behind them (`--smoke-depths`, `TemporalOptions::depths`; the same picture each way, to the pixel for 0 and 1): 0 in the frame, before all else, as it was;
 1, what is used, there too, but only once a card's own picture has something to show at that pixel; 2 in a picture of the frame's depths alone that is as small as the smoke's;
 3 ("Depths at hand" in the panel) in the depths the smoke's pass has itself: the frame's are laid there first anyway, to test by, and with the engine's patch to SDL the same pass then reads them
-as an input attachment, from the tile (`depth_input.h`). No look into memory and no pass more: what 2 saved, without what it cost, is the hope; not timed on the headset yet, so off.
+as an input attachment, from the tile (`depth_input.h`). No look into memory and no pass more: what 2 saved, without what it cost, was the hope. Timed on the headset it saves nothing, so it stays off.
 On the PC 0, 1 and 3 are the same to the byte in four still views with smoke, and Vulkan's validation has nothing on it, for one eye or two. "The heavy room, pass by pass" has what each takes.
 
 **Where fog and beams end at a thing** (`--fog-first 1`, `TemporalOptions::fog_first`; "Fog smoothed" in the panel). They are drawn in the smoke's pass, into a second picture of their own
