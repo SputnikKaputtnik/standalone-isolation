@@ -14,6 +14,7 @@ struct Effects {
     int flare = 15; // of these a flare has
     bool fog = true, shafts = true;
     bool clothes = true;   // their dirt, wear, folds and fuzz
+    bool face_shade = true; // the dark about eyes and mouths
     bool helmet = true;    // lamps get into a helmet that is worn by its window, and dimmed; off: through its shell, too
     bool housings = true;  // small lamps' light on their own housings (warning lights)
     bool planets = true;   // the planet outside, its glow and its sun

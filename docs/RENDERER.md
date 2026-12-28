@@ -759,7 +759,7 @@ fast, are the hard case, above all seen through; that plain backgrounds show it 
 throws them five million times as far, so here they are drawn infinitely far, the way they lie from that middle, behind all that is solid and before the first thing that is seen through. Two pictures lie over
 each other, to the fourth power, and a third says which way they flow; one side is lit, from where the game says its sun is; light gathers at the rim, more on the lit side and against the light. All of it is as bright
 whatever the exposure. A glow whose strength is 0 (as both are in the first level until a script lights them) is not drawn: the game lays it down black. The first level's sun had its corona from the particles
-already. The exponents and places are the game's; the order (sun, glow, planet) is ours, as it sorts them by places that are a metre apart. "Planet" on the panel's page Light, `--no-planets`.
+already. The exponents and places are the game's; the order (sun, glow, planet) is ours, as it sorts them by places that are a metre apart. "Planet" on the panel's page Surfaces, `--no-planets`.
 
 ## Not done yet
 
@@ -782,7 +782,7 @@ A small lamp's light on its own housing (family 61, LIGHT_DECAL) adds the surfac
 exposure: as bright whatever that is. The game takes the surface's color from the frame (which keeps the root of half of it, hence a 2 in its shader); ours has none to read
 back, so `find_housings` asks once, as the level is loaded, what solid surface is nearest under each, and takes its picture's mean. Added after the curve, not before it. That
 color is black for all of them in the first level and for the floor lamps of the second, and those are not drawn at all. It is not for 25 of the game's 36 levels: first for
-the second's nine warning lights, which its opening never shows lit. "Lamp housings" on the panel's page Light, `--no-housings`.
+the second's nine warning lights, which its opening never shows lit. "Lamp housings" on the panel's page Surfaces, `--no-housings`.
 
 What it cannot see: what is drawn but looks wrong; a lamp that is left out; what the runtime does not pass on (`tools/recomp/runtime/scene.c`); the whole picture's effects
 (lens glare, grain); and a family that is "to do" hides news within itself, so read its models and features too.

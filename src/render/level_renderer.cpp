@@ -299,7 +299,7 @@ int LevelRenderer::surface(gr::Uploader& up, int material) {
     s.two_sided = feature(f.two_sided) || f.family == 22; // (hair is flat cards)
     rgb(f.glass_tint, s.glass, 1); s.glass[3] = number(f.density, 1);
     s.kind = feature(f.blended[0]) || feature(f.blended[1]) || feature(f.blended[2]) ? Blended : feature(f.cutout) || f.family == 22 ? Cutout : Solid;
-    if (f.family == 24) s.kind = Blended, std::fill_n(s.shine, 4, 0.0f);
+    if (f.family == 24) s.face_shade = true, s.kind = Blended, std::fill_n(s.shine, 4, 0.0f);
     Uint32 flags = 0;
     if (f.family == 21 && number(10, 1) < 0.25f) normal = nullptr; // (how strong it is: only on fingernails, 0.15, which have a ribbed pipe's)
     if (normal) flags |= Normal;
@@ -2290,6 +2290,7 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     for (const Drawn& d : drawn_) {
         const Surface& s = surfaces_[size_t(d.surface)];
         if (s.kind == Blended && !std::exchange(outside, true) && draw_planets(cmd, pass, look, stats)) bound = surface = -1;
+        if (s.face_shade && !effects.face_shade) continue;
         const int front = culling.faces && !s.two_sided;
         const int whole = (s.flags[0] & (Glass | Eye | Adds)) != 0, inside = d.inside && !whole && !d.skinned && s.kind == Solid && inside_[front] && !(s.flags[0] & ~kInsideMay), form = d.skinned || whole || inside ? -1 : form_of(s, d.strips), wanted = inside ? 90 + front : form >= 0 ? 100 + form * 2 + front : ((whole * 2 + d.skinned) * Kinds + s.kind) * 2 + front;
         if (wanted != bound) {
