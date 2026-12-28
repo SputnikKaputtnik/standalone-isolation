@@ -48,7 +48,8 @@ const Set kFills = split("a an the is are was were be been am do does did has ha
 const std::map<std::string, std::string> kLike = {{"torrens", "ship"}, {"vessel", "ship"}, {"mom", "mother"}, {"mum", "mother"}, {"everybody", "everyone"}, {"anybody", "anyone"}, {"somebody", "someone"},
     {"onboard", "aboard"}, {"happened", "happen"}, {"synthetics", "synthetic"}, {"photo", "picture"}};
 const std::map<std::string, const char*> kGreets = {
-    {"hey", "Interface ready. State your inquiry."}, {"hello", "Interface ready. State your inquiry."}, {"hi", "Interface ready. State your inquiry."}, {"good morning", "Interface ready. State your inquiry."},
+    {"hey", "Interface ready. State your inquiry."}, {"hello", "Interface ready. State your inquiry."}, {"hi", "Interface ready. State your inquiry."}, {"good day", "Interface ready. State your inquiry."}, {"good afternoon", "Interface ready. State your inquiry."},
+    {"greetings", "Interface ready. State your inquiry."}, {"good morning", "Interface ready. State your inquiry."},
     {"good evening", "Interface ready. State your inquiry."}, {"goodbye", "Interface standing by."}, {"bye", "Interface standing by."}, {"good night", "Interface standing by."}, {"thanks", "Acknowledged."},
     {"thank you", "Acknowledged."}};
 const char* const kNothing[] = {"Insufficient data.", "Unable to compute. Rephrase the inquiry.", "No record found.", "Unable to clarify."};
