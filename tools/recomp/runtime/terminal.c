@@ -4,6 +4,7 @@
 // script is read; and the film is told what the hand does, by its own keys and functions.
 #include "terminal.h"
 #include "own_view.h"
+#include "radios.h"
 #include <math.h>
 #include <string.h>
 
@@ -17,6 +18,9 @@ enum { SCRIPT = 0x985DE9EE, SHOWER = 0x1F30303E, VENT = (int)0xD69F566E }; // (a
 enum { ICON = 0x023A6349, USED = 0x830C2104, ENABLE = 0x2B1E8456, GATE = 0x46B702F4, LEFT = 0xE99B26F6, FALSE = 0xD2B3CC2B };
 enum { VENT_BEFORE = 0x57D19E06, VENT_INSIDE = (int)0xB7C00CF8, VENT_BARRIER = 0x6E1B7DB3, VENT_ITSELF = (int)0x87AA09FD, BOX_ENTERED = (int)0x98678B2B, ENTERED = (int)0xAF66AD73, DISABLE = 0x300D495E, ENTER = (int)0x92A3D98F };
 enum { SHOWER_ICON = 0x4183E21A, SHOWER_USED = 0x06D322FB, SHOWER_HUD = 0x5346BA84, SHOWER_SWITCH = 0xD8362560 };
+// The button on the switch box of the second level's fence: AYZ\CONTROLS\PUSHBUTTON_A, and the part of that level it is in. The same button is in other levels, where it is
+// as it was: only a script that has that part is changed.
+enum { PUSH = 0x77EF54E0, FENCE = 0x48A8EE82, PUSH_ASKED = (int)0xB96C0FC4, PUSH_ASKS = (int)0x8F6A281E, PUSH_ONCE = 0x1312514D, PUSH_MAY = (int)0xDE4F553F, PUSH_HUD = 0x675500EB, PUSH_WHO = 0x6CF5C55A, PUSH_GRIPS = (int)0xE1A577B9, PUSH_HOLSTER = (int)0xF87678E0, PUSH_BUSY = (int)0xF36FD11D, PUSH_DONE = 0x404725E0 };
 typedef struct { uint32_t to, kind, what; } End;
 static const struct { uint32_t script, from, when, to; End instead; } links[] = {
     // As its icon is used: not the animation (an "Interaction" with its two switches, and the character's part), nor the camera, nor what follows her aim. A flag is put down once more instead.
@@ -28,18 +32,22 @@ static const struct { uint32_t script, from, when, to; End instead; } links[] = 
     // A vent: as she steps on the floor before it, the barrier in its opening is not put up, so that she can walk in as she can walk out; and once she is inside,
     // she is told to be in a vent there, not at the end of the animation of climbing in. (What that link did is done as she steps on that floor, too.)
     {(uint32_t)VENT, VENT_BEFORE, (uint32_t)BOX_ENTERED, VENT_BARRIER, {VENT_BARRIER, 0, DISABLE}}, {(uint32_t)VENT, (uint32_t)VENT_INSIDE, (uint32_t)ENTERED, 0x3541C1CF, {(uint32_t)VENT_ITSELF, 0, (uint32_t)ENTER}},
+    // The fence's button: pressed at once, instead of her weapon being put away for the animation at whose end it would be (what comes before that has its sound begin); the interface stays; and she is not said to be busy with it.
+    {PUSH, PUSH_WHO, (uint32_t)PUSH_GRIPS, (uint32_t)PUSH_HOLSTER, {PUSH_DONE, 0, 0xDABD2BBF}}, {PUSH, PUSH_ONCE, (uint32_t)PUSH_MAY, PUSH_HUD, {PUSH_HUD, 0, 0xC9AE9127}},
+    {PUSH, (uint32_t)PUSH_ASKED, (uint32_t)PUSH_ASKS, (uint32_t)PUSH_BUSY, {(uint32_t)PUSH_BUSY, 0, 0x04004FE5}},
 };
 enum { LINKS = sizeof links / sizeof *links };
 static uint32_t word(const uint8_t* at) { uint32_t v; memcpy(&v, at, 4); return v; }
 int terminal_script(uint8_t* data, size_t size) {
     End ends[LINKS];
-    int changed = 0;
+    int changed = 0, fence = 0;
+    for (size_t at = 0; at + 4 <= size && !fence; at += 4) fence = word(data + at) == FENCE;
     for (int i = 0; i < LINKS; i++) ends[i] = links[i].instead;
     // Twice: what the other ends are is in links of its own.
     for (int pass = 0; pass < 2; pass++)
         for (size_t at = 0; at + 32 <= size; at += 4) {
             const uint32_t script = word(data + at);
-            if (script != SCRIPT && script != SHOWER && script != (uint32_t)VENT) continue;
+            if (script != SCRIPT && script != SHOWER && script != (uint32_t)VENT && !(fence && script == PUSH)) continue;
             uint8_t* const d = data + at;
             const uint32_t from = word(d + 8), when = word(d + 16), to = word(d + 20), kind = word(d + 24), what = word(d + 28);
             for (int i = 0; i < LINKS; i++) {
@@ -289,14 +297,16 @@ int is_terminal(uint64_t record) { return terminal_icon(record); }
 // (The documents at the end of the first level are taken in the hand (src/viewer/moments.h), which uses them so, too.)
 // (Every button's icon is the same one of ARCHETYPES\GAMEPLAY\USE; what follows its id is made of where it is among the level's scripts.)
 // (That of the lockers for a space suit is their own: a lever pulled by hand. All that can be taken along has one of its own, too: REQUIRED_ASSETS\PICKUPS\PICKUP_COMMON.)
-enum { SUIT_ICON = 0x1CD39A0C, PICKUP_ICON = 0x1321FBF7, BUTTON_ICON = 0x447656CD, SHOWER_WHERE = (int)0xE22CEC2E, DOCUMENTS_WHERE = (int)0xCC3A9A6A };
+enum { SUIT_ICON = 0x1CD39A0C, PICKUP_ICON = 0x1321FBF7, BUTTON_ICON = 0x447656CD, SHOWER_WHERE = (int)0xE22CEC2E, DOCUMENTS_WHERE = (int)0xCC3A9A6A,
+       FENCE_ICON = (int)0xA4126B28, FENCE_WHERE = (int)0xF0A2581B }; // (the fence's: ARCHETYPES\MISC_SUBARCHETYPES\WALL_CONTROL_PACKAGE has one of its own, told of by the foot of its box)
+static int is_fence(uint64_t record) { return AT(uint32_t, record + 0x58) == (uint32_t)FENCE_ICON && AT(uint32_t, record + 0x5C) == (uint32_t)FENCE_WHERE; }
 int is_pickup(uint64_t record) { return AT(uint32_t, record + 0x58) == PICKUP_ICON; }
 int by_hand(const LiveHead* h, uint64_t record, int which) {
     if (h->on && is_pickup(record)) for (int k = 0; k < LIVE_PICKUPS; k++) if (h->picks[k] == (uint32_t)which + 1) return 1;
     return 0;
 }
 int is_locker(uint64_t record) { return AT(uint32_t, record + 0x58) == SUIT_ICON; }
-int by_touch(uint64_t record) { return AT(uint32_t, record + 0x58) == SUIT_ICON || (AT(uint32_t, record + 0x58) == BUTTON_ICON && (AT(uint32_t, record + 0x5C) == (uint32_t)SHOWER_WHERE || AT(uint32_t, record + 0x5C) == (uint32_t)DOCUMENTS_WHERE)); }
+int by_touch(uint64_t record) { return is_fence(record) || AT(uint32_t, record + 0x58) == SUIT_ICON || (AT(uint32_t, record + 0x58) == BUTTON_ICON && (AT(uint32_t, record + 0x5C) == (uint32_t)SHOWER_WHERE || AT(uint32_t, record + 0x5C) == (uint32_t)DOCUMENTS_WHERE || is_radio(AT(uint32_t, record + 0x5C)))); }
 // (ARCHETYPES\TRAVERSAL\VENT_Y075: to climb in once its iris is open, and what it says while it has no power or is locked. The game shows the first only
 // as she stands on the floor before it, open; used, a scripted animation takes her in, and until then a barrier keeps her out. Here there is neither: see its links above.)
 enum { VENT_ICON = 0x046A82A5, VENT_POWER = 0x50096612, VENT_LOCK = (int)0xE8767FC5 };
@@ -366,6 +376,33 @@ float vent_step(const LiveHead* h, uint64_t player, float by[2]) {
     vent_meets(player);
     const float x = fminf((kRises - far) / (kRises - kUpThere), 1), up = AT(float, one + 0x44) + kStandsAt + kVentFloor * x * x * (3 - 2 * x) - body[1];
     return fminf(fmaxf(up, -kStep), kStep);
+}
+// The box with the fence's button stands behind a gutter, and an unseen wall keeps her 1.14 m from it, though the floor goes on for 0.45 m: too far for a finger. Straight before
+// it she may go on to the floor's edge. Nothing of the game's stops her there (see she_floats), so she is kept in that piece of floor by this alone.
+static const float kWall = 1.14f, kEdge = .72f, kHalf = .55f, kSlack = .03f; // metres from the box: where the wall has her, and the floor's edge; to either side of its middle
+static const float kFenceWay[2] = {-.5f, .866f}; // from there to the box, over the floor
+int fence_step(uint64_t player, float by[2]) {
+    static float box[2], height;
+    static uint64_t led;
+    const float* const body = (const float*)(uintptr_t)(player + 0x70);
+    if (led != player) {
+        const uint64_t uses = AT(uint64_t, USES);
+        led = 0;
+        for (int i = 0; uses && i < 1024; i++) {
+            const uint64_t r = uses + 0x78 + 0xB0 * (uint64_t)i;
+            if (AT(uint8_t, r + 0xA6) & 4 && is_fence(r) && fabsf(AT(float, r + 0x44) + kStandsAt - body[1]) < .6f) { led = player, box[0] = AT(float, r + 0x40), box[1] = AT(float, r + 0x48), height = body[1]; break; }
+        }
+        if (!led) return 0;
+    }
+    const float x = box[0] - body[0], z = box[1] - body[2], off = x * kFenceWay[0] + z * kFenceWay[1], aside = x * kFenceWay[1] - z * kFenceWay[0];
+    const float in = by[0] * kFenceWay[0] + by[1] * kFenceWay[1], along = by[0] * kFenceWay[1] - by[1] * kFenceWay[0];
+    // In it, or at the wall and on her way in.
+    const int inside = off < kWall - kSlack && off > kEdge - .1f && fabsf(aside) < kHalf + .1f, enters = off < kWall + 2 * kSlack && in > 0 && fabsf(aside - along) < kHalf;
+    if (!(inside || enters) || fabsf(height - body[1]) > .2f || !she_floats(player)) { led = 0; return 0; }
+    const float to = fmaxf(off - in, kEdge), beside = to < kWall ? fminf(fmaxf(aside - along, -kHalf), kHalf) : aside - along;
+    const float goes = off - to, across = aside - beside;
+    by[0] = goes * kFenceWay[0] + across * kFenceWay[1], by[1] = goes * kFenceWay[1] - across * kFenceWay[0];
+    return 1;
 }
 // A finger on the screen of one that is off, or on a button of the world, uses it as the pad's button would, if it can be used now.
 void terminal_press(const LiveHead* h) {

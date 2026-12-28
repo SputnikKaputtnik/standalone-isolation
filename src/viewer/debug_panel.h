@@ -42,6 +42,7 @@ struct Display {
     bool mixed = true;               // smoke and fog mixed as light (render/temporal.h)
     int forms = 0;                   // Culling::forms
     int sparks = 1;                  // TemporalOptions::sparks
+    bool fog_first = true;           // fog and beams go into the frame before it is smoothed over time (TemporalOptions::fog_first)
     int depths = 1;                  // and where they find what is behind them (TemporalOptions::depths)
     ShadowOptions shadows;           // the lamps' and the torch's
     bool torch = false;              // the player's torch lit in the right hand, until the game's own is there

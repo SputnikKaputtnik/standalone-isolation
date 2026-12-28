@@ -40,7 +40,7 @@ enum { STEPS = sizeof steps / sizeof *steps };
 // What only its own picture of the world needs. We draw that ourselves, and nothing of it is ever seen.
 static const char usual[] = "render_solids_main_pov render_lights_main_pov render_alpha_main_pov render_velocity_main_pov render_distorsion_main_pov render_extract_probes "
                             "render_gather_lights_main_pov build_shadows_render_lists sort_shadows_render_lists render_shadows_pov "
-                            "radiosity_prepare_common radiosity_prepare_direct radiosity_prepare_indirect";
+                            "radiosity_prepare_common radiosity_prepare_direct radiosity_prepare_indirect software_z_kick";
 
 // Its solid objects, but for the drawing: others wait for what is opened and closed around that.
 static uint64_t (*guest)(uint64_t, uint64_t, uint64_t, uint64_t);
@@ -57,6 +57,17 @@ static void no_solids(void) {
 // The light that goes round, but for the working out. A level that has it in several pieces (the second one, first of all) reads them as she comes
 // near, each into the same few buffers, and waits in the middle of a frame until the last piece was taken out of them. Only that is done.
 static void no_bounce(void) { guest(0x1241720, guest(0x1233E60, 0, 0, 0) + 0x1A80, 0, 0); }
+
+// What hides what: it has its workers draw the level's occluders in software, for each of its views, and the main thread waits for them (software_z_wait), so as to
+// leave out of its lists what is behind them. Those lists are for the picture that nobody sees. So it is done as the game does with that switched off: each view is told
+// that nothing is hidden, no work is given out, and there is nothing to wait for.
+static void none_hidden(void) {
+    const uint64_t views = *(const uint64_t*)(guest(0x1233E60, 0, 0, 0) + 0xF2B0);
+    for (int i = 0; views && i < *(const uint8_t*)(views + 0x110); i++) {
+        const uint64_t view = *(const uint64_t*)(views + 0x10 + 8ul * i), hides = view ? *(const uint64_t*)(view + 0x328) : 0;
+        if (hides) *(uint8_t*)(hides + 0xD0) = 0;
+    }
+}
 
 // The game finishes everybody's pose each frame (what goes over the first animation, then feet, hands and cloth), wherever in the level they are: in the
 // second one five people, 90 to 180 m off, and her. Of those that are far one has their turn each frame. Their first animation and all they do goes on as ever.
@@ -127,7 +138,7 @@ int steps_begin(int (*around)(uint64_t, void (*)(void), void (*)(void)), int (*i
     if (getenv("ISO_FAR")) far_off = (float)atof(getenv("ISO_FAR"));
     if (far_off > 0 && (!around(0xc358e0, secondary_begins, all_again) || !around(0xc35930, ik_begins, all_again))) dprintf(2, "steps: everybody is animated in full\n");
     for (int i = 0; i < STEPS; i++) {
-        void (*const all)(void) = !strcmp(steps[i].name, "render_solids_main_pov") ? no_solids : !strcmp(steps[i].name, "radiosity_prepare_common") ? no_bounce : NULL;
+        void (*const all)(void) = !strcmp(steps[i].name, "render_solids_main_pov") ? no_solids : !strcmp(steps[i].name, "radiosity_prepare_common") ? no_bounce : !strcmp(steps[i].name, "software_z_kick") ? none_hidden : NULL;
         if (named(list, steps[i].name) && !instead(steps[i].at, all)) return dprintf(2, "steps: no %s\n", steps[i].name), 0;
         if (getenv("ISO_STEPS") && !around(steps[i].at, begin, ends[i])) dprintf(2, "steps: %s is not measured\n", steps[i].name);
     }

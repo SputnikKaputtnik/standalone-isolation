@@ -32,7 +32,9 @@ struct TemporalOptions {
     bool coarse_edges = false; // resolve() shades fewer pixels towards the view's edges, as the frame's pass does (`density`)
     // Where smoke and fog find what is behind them, the same picture each way. 0: in the frame, before all else (as it was). 1: there, but only where a card's own picture shows
     // something. 2: as 1, in a picture of the depths alone that is as small as theirs, made first; what lays theirs over the frame reads it too.
+    // 3: in the depths their own pass was given to test them by, which it has at hand (depth_input.h); as 1 where that cannot be.
     int depths = 1;
+    bool fog_first = true; // fog and beams of light go into the frame before it is smoothed over time, in a picture of their own; else onto what that made, with the smoke: where they end at a thing there were steps
     // Where sparks and drops go (LevelRenderer::draw_sparks). 0: onto what is shown in the pass that makes it, 1: in a pass of their own after it, 2: into the smoke's small picture. The Quest's driver draws
     // the pass that makes what is shown straight into memory, but in tiles, each copied out after it, once anything is drawn over it: 1.3 ms, however few the sparks.
     int sparks = 1;
@@ -94,8 +96,8 @@ private:
     SDL_GPUTexture *color_ = nullptr, *history_[2] = {};
     SDL_GPUTexture *moved_[2] = {}, *moved_depth_ = nullptr;
     // Particles drawn smaller: their picture, made when it is first wanted, what fills its depths, and what adds it to a sharpened target.
-    SDL_GPUTexture *small_ = nullptr, *small_depth_ = nullptr, *small_depths_ = nullptr; // (the last: the frame's depths to read, TemporalOptions::small_depths)
-    SDL_GPUGraphicsPipeline* small_depths_fill_ = nullptr;
+    SDL_GPUTexture *small_ = nullptr, *small_depth_ = nullptr, *small_depths_ = nullptr, *haze_ = nullptr; // haze_: fog and beams alone; (the last: the frame's depths to read, TemporalOptions::small_depths)
+    SDL_GPUGraphicsPipeline *small_depths_fill_ = nullptr, *small_lay_ = nullptr; // (small_lay_: small_fill_, for depths that are read after it)
     SDL_GPUGraphicsPipeline *small_fill_ = nullptr, *small_add_ = nullptr, *with_small_[2][3] = {}; // (as pipeline_, adding it)
     int small_w_ = 0, small_h_ = 0;
     void make_small(float share);

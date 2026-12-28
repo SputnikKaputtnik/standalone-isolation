@@ -88,6 +88,7 @@ int main(int argc, char** argv) {
         expect("the chest not taught", [](Display& w) { w.comfort.knows_stash = true; }, [&] { click(709, 398); });
         expect("the wheel on the game's screen", [](Display& w) { w.comfort.wheel = false; }, [&] { click(279, 488); });
         expect("over a ladder's top by a shift", [](Display& w) { w.comfort.ladder_shift = true; }, [&] { click(709, 533); });
+        expect("a ladder that stops no hand", [](Display& w) { w.comfort.ladder_solid = false; }, [&] { click(1007, 533); });
         expect("ladders by the button", [](Display& w) { w.comfort.ladders = false; }, [&] { click(279, 533); });
         expect("effects' tab", [](Display&) {}, [&] { click(896, 76); });
         expect("no water", [](Display& w) { w.effects.particles = false; }, [&] { click(279, 128); });
@@ -102,8 +103,9 @@ int main(int argc, char** argv) {
         expect("smoke thinner", [](Display& w) { w.quality.smoke = kQuest.smoke, w.quality.puffs = kQuest.puffs, w.quality.least_smoke = kQuest.least_smoke; }, [&] { click(279, 533); });
         expect("round smoke", [](Display& w) { w.effects.round_smoke = true; }, [&] { click(279, 578); });
         expect("smoke of flares", [](Display& w) { w.effects.flare_smoke = true; }, [&] { click(279, 623); });
-        expect("the depths small", [](Display& w) { w.depths = 2; }, [&] { click(352, 128); });
+        expect("the depths at hand", [](Display& w) { w.depths = 3; }, [&] { click(352, 128); });
         expect("a flare's glow whole or not", [](Display& w) { w.quality.glow = w.quality.glow < 1 ? 1 : kQuest.glow; }, [&] { click(352, 218); });
+        expect("fog laid on after the smoothing", [](Display& w) { w.fog_first = false; }, [&] { click(352, 308); });
         expect("all that no lens shows", [](Display& w) { w.lenses = false; }, [&] { click(352, 263); });
         expect("smoke as the game's frames come", [](Display& w) { w.effects.steady_smoke = false; }, [&] { click(352, 578); });
         expect("smoke that turns after you", [](Display& w) { w.effects.smoke_stays = false; }, [&] { click(352, 623); });

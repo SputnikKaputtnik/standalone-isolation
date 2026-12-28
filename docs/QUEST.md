@@ -76,6 +76,12 @@ files. They must be there, not on shared storage.
   | and people far off taking turns | 29% | 26.4 | 23.7 | 6.9 | 54.6 |
 
   With all of it its steps take 17.6 ms (`ISO_STEPS`): software_z_wait 3.4, entity_manager_tick 2.3, entity_manager 2.0, havok_update_world 1.4, havok_process_raycasts 1.2, dynamic_effects_update 1.1; the two of the poses 0.4.
+- **What hides what** (the largest of those, `software_z_wait`) is left out since (`none_hidden`, `steps.c`). Its workers drew the level's occluders in software for the game's own lists of what to draw, and nobody sees
+  that picture. The kick (0x1240070) has a way for when it is switched off: each view is told that nothing is hidden (`view + 0x328`, +0xD0 = 0), no work is given out, and the wait finds nothing to wait for. Only those
+  lists read it (0x129d700, a test of each object); they double as they fill. On the PC, whose workers are quick, the wait was nothing already, but the lists take less without the test: 0.44 to 0.23 ms
+  in TECH_Comms, 0.19 to 0.08 in the shops, 0.07 in the reactor either way. The scene we are handed is the same. On the headset, the walk of the table
+  above, two runs each by turns (2026-12-27): a frame's work 22.7 and 22.6 ms against 25.3 and 26.3 with the test, the steps 14.5 to 15.1 against 17.2 to 18.4, the scene handed over after 10.5 ms against 13.6;
+  frames begun late 4% and 4% against 17% and 31%. `ISO_LEAVE_OUT` with the other names has it as before.
 - The game's own drawing is left out (`tools/recomp/runtime/steps.c`): `ISO_STEPS=1` measures its steps, `ISO_LEAVE_OUT=none` does all.
   One of them did more than draw: radiosity_prepare_common empties the buffer that the next level's bounce light streams through. Left out, the second level's load waited for room in it for ever; so
   that emptying (0x1241720) is still done once a frame.
@@ -156,14 +162,14 @@ Seen working, from the start to the first level by controller presses alone: the
 calibration, the pause menu over the world and back. The menu on Back opens to bars and static; whether that is all it has so
 early is not known.
 
-Prompts and the HUD ("Ⓐ SIGN IN", objectives, health) are first drawn into small textures, and those onto the finished picture
+Prompts and the HUD ("Ⓐ SIGN IN", objectives) are first drawn into small textures, and those onto the finished picture
 by draws without indices. Of such draws only those that show a texture the interface drew into are done: the rest are the game's
 own picture. The buttons shown are the pad's once it has been used.
 
-The prompt (736x64) and the health (480x64) are shown at her hands. The surface has 64 rows more over and under the game's 1080, and these two
-are drawn there instead, by the game's own means; the viewer shows each piece as a layer of its own (`at_hands`, viewer.cpp). They are known
-by their texture's size and by covering the corner where they are known to be, worked out for each draw from its constants. (Not by the texture:
-the game has these from a pool and swaps them about, which had the health flicker between the hand and the picture.)
+The prompt (736x64) is shown at her hand. The surface has 64 rows more over and under the game's 1080, and it is drawn there instead, by the
+game's own means; the viewer shows that piece as a layer of its own (`at_hand`, viewer.cpp). It is known by its texture's size and by covering
+the corner where it is known to be, worked out for each draw from its constants. (Not by the texture: the game has these from a pool and swaps
+them about.) The bar of her health, which was the other such piece, is never drawn: docs/SCENE.md, "Her health".
 
 Monitors in the world show films of the same kind, drawn here too and shown by the level's renderer (docs/SCENE.md).
 

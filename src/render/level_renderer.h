@@ -93,14 +93,14 @@ public:
     // What the smoothing over time would only make a haze of (falling drops), drawn onto what it has made, if draw() was to leave the depth
     // in the frame's alpha. part, size: movers.frag's; history: the format of a second target, which gets nothing.
     struct Over { SDL_GPUTextureFormat format, history; bool srgb; SDL_GPUTexture* frame; SDL_GPUSampler* point; float part[4], size[4]; // (size's last, for draw_small: 1: smoke looks for what is behind it before all else)
-                  SDL_GPUTexture* depths = nullptr; float used[2] = {}; }; // depths: for draw_small, the frame's depths alone, as small as its target, of which so much is used
+                  SDL_GPUTexture* depths = nullptr; float used[2] = {}; bool haze = false, mixed = true, reads = false; }; // reads: draw_small's pass reads its own depths (depth_input.h). // depths: for draw_small, the frame's depths alone, as small as its target, of which so much is used. haze: fog and beams go to its second target (but a flare's glow, that goes with a hand); mixed: as light
     void draw_over(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);
     // Sparks and drops, small things that only add their light, are left out of the small picture (they were squares, there): these onto what is shown.
     void draw_sparks(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);
     bool has_sparks() const;
     bool sparks_small = false; // they go into the small picture all the same
-    void make_ready(int views, SDL_GPUTextureFormat color, SDL_GPUTextureFormat history); // color, history: Over's format and history
-    // The same into a small picture of its own: `depth` holds the frame's depths already (kSmallDepth, a fresh kSmall).
+    void make_ready(int views, SDL_GPUTextureFormat color, SDL_GPUTextureFormat history, bool reads = false); // color, history: Over's format and history; reads: Over's
+    // The same into a small picture of its own: `depth` holds the frame's depths already (kSmallDepth, two fresh kSmall: the second is for the haze alone).
     static constexpr SDL_GPUTextureFormat kSmall = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT /* (alpha: how much it hides) */, kSmallDepth = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     float covered() const { return covered_; }
     bool has_over() const { return (!shown_particles_.empty() || !shown_visors_.empty() || landing.much > 0 || stash.much > 0 || has_haze()) && !look_.albedo; }
@@ -255,7 +255,7 @@ private:
     void find_particles(gr::Uploader& up, const Level& level);
     bool follow_particles(const LiveObject& object);
     void make_particle_pipeline(int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat depth, SDL_GPUSampleCount samples, int views, bool foveated);
-    void make_haze_pipelines(int views);
+    void make_haze_pipelines(int views, bool reads);
     void make_visor_pipeline(int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views);
     void gather_particles(SDL_GPUCommandBuffer* cmd, const Views& views);
     void draw_particles(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, DrawStats* stats, bool sparks = false);
@@ -277,7 +277,7 @@ private:
     std::set<int> suit_helmets_; // of those: a spacesuit's, of five pieces each
     std::vector<Visor> visors_;
     std::vector<std::pair<const Visor*, VisorNumbers>> shown_visors_;
-    SDL_GPUGraphicsPipeline* visor_pipelines_[4] = {}; // by make_particle_pipeline's `over`
+    SDL_GPUGraphicsPipeline* visor_pipelines_[5] = {}; // by make_particle_pipeline's `over`
     // Fog and beams of light (haze.cpp).
     struct Haze { int renderable; float rows[12], numbers[13]; };
     struct Sheet { SDL_GPUBuffer *corners, *indices; Uint32 count; float reach; };
@@ -301,14 +301,14 @@ private:
     struct ShownShaft { const Shaft* of; ShaftNumbers is; };
     std::vector<ShownFog> shown_fog_;      // this frame's, the farthest first
     std::vector<ShownShaft> shown_shafts_; // by what they are drawn with
-    SDL_GPUGraphicsPipeline *fog_pipeline_ = nullptr, *shaft_pipeline_ = nullptr;
+    SDL_GPUGraphicsPipeline *fog_pipeline_[2] = {}, *shaft_pipeline_[2] = {}; // the second: in a pass that reads its own depths
     SDL_GPUBuffer *ball_ = nullptr, *ball_indices_ = nullptr;
     Uint32 ball_count_ = 0;
     static bool is_worn(const std::string& model);
     void find_helmets(gr::Uploader& up, const Level& level);
     void gather_visors();
     void draw_visors(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, const SDL_GPUTextureSamplerBinding& frame);
-    SDL_GPUGraphicsPipeline* particle_pipelines_[4][4] = {}; // by make_particle_pipeline's `over`; those the GPU moves, those that are laid out, and both as soft balls
+    SDL_GPUGraphicsPipeline* particle_pipelines_[5][4] = {}; // by make_particle_pipeline's `over`; those the GPU moves, those that are laid out, and both as soft balls
     SDL_GPUTexture* wisps_ = nullptr; // noise for those, the same at each end as at the other
     void make_wisps();
     double clock_was_ = 0;                 // and in the frame before
@@ -385,7 +385,7 @@ private:
     enum class Mark { Landing, Stash };
     void make_mark_pipeline(Mark mark, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views); // landing.cpp
     void draw_marks(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, const SDL_GPUTextureSamplerBinding& frame);
-    SDL_GPUGraphicsPipeline* mark_pipelines_[2][4] = {};
+    SDL_GPUGraphicsPipeline* mark_pipelines_[2][5] = {};
     std::vector<Rungs> ladders_;
     void add_spares(Level& level);
     void note(const LiveObject& o); // into missing_, if there is something of it that is not drawn

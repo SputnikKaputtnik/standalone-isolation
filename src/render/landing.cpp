@@ -2,6 +2,7 @@
 // solid and out of the smoothing over time. docs/RENDERER.md, "The place to step to". And in the same way, in violet, where at her chest a thing is put away (viewer/stash.h).
 #include "render/level_renderer.h"
 
+#include "render/depth_input.h"
 #include "render/shaders/spirv/landing_frag.h"
 #include "render/shaders/spirv/landing_frag_over.h"
 #include "render/shaders/spirv/landing_vert.h"
@@ -27,7 +28,7 @@ void fail(const char* what) { throw std::runtime_error(std::string("a mark in th
 void LevelRenderer::make_mark_pipeline(Mark mark, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views) {
     SDL_GPUGraphicsPipeline*& made = mark_pipelines_[size_t(mark)][over];
     if (made) return;
-    const bool small = over == 3;
+    const bool small = over >= 3;
     const auto shader = [&](const auto& spirv, bool vertex) { return vertex ? gpu_.create_shader({spirv, sizeof spirv, "", "", "", ""}, true, 0, 2, 0) : gpu_.create_shader({spirv, sizeof spirv, "", "", "", ""}, false, 1, 2, 0); };
     using namespace shaders;
     const bool lands = mark == Mark::Landing;
@@ -41,7 +42,7 @@ void LevelRenderer::make_mark_pipeline(Mark mark, int over, SDL_GPUTextureFormat
     b.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE, b.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
     b.src_alpha_blendfactor = small ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ZERO, b.dst_alpha_blendfactor = small ? SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA : SDL_GPU_BLENDFACTOR_ONE;
     b.color_blend_op = b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-    targets[1].format = second, targets[1].blend_state.enable_color_write_mask = true;
+    targets[1].format = small ? LevelRenderer::kSmall : second, targets[1].blend_state.enable_color_write_mask = true;
     SDL_GPUGraphicsPipelineCreateInfo info{};
     info.vertex_shader = vs, info.fragment_shader = fs;
     info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
@@ -49,13 +50,14 @@ void LevelRenderer::make_mark_pipeline(Mark mark, int over, SDL_GPUTextureFormat
     info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
     info.depth_stencil_state.enable_depth_test = small;
     info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
-    info.target_info = {targets, small ? 1 : Uint32(over), small ? second : SDL_GPU_TEXTUREFORMAT_INVALID, small, 0, 0, 0};
+    info.target_info = {targets, small ? 2 : Uint32(over), small ? second : SDL_GPU_TEXTUREFORMAT_INVALID, small, 0, 0, 0};
 #ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER
     if (views > 1) {
         info.props = SDL_CreateProperties();
         SDL_SetNumberProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER, views);
     }
 #endif
+    if (over == 4) depth_input(info, 2);
     made = SDL_CreateGPUGraphicsPipeline(gpu_.device(), &info);
     if (info.props) SDL_DestroyProperties(info.props);
     SDL_ReleaseGPUShader(gpu_.device(), vs), SDL_ReleaseGPUShader(gpu_.device(), fs);

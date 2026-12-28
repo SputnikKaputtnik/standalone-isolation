@@ -9,6 +9,7 @@
 // own shaders (it makes GLSL 4.6 at run time) are turned into ES 3.2 when they are first drawn with. ISO_UI=1 says what is done,
 // ISO_UI_AT keeps pictures of it.
 #include "quest_ui.h"
+#include "wheel_alone.h"
 #include "../../../src/scene/live.h"
 
 #include <EGL/egl.h>
@@ -545,12 +546,12 @@ static int shows_ours(void) {
     return 0;
 }
 
-// What of the interface is shown at her hands: drawn into the strips instead of where the game has it, by its own means, so that it fades as
-// ever. Known by where it is drawn and how large it is there. Its texture only has the same rows: the game has these from a pool, and gives
-// a wider one when those of its size are taken (the health in one of 512 every fifth frame or so, in the second level); containers' rows are as large as the health.
+// What of the interface is shown at her hand, the prompt with its button: drawn into the strips instead of where the game has it, by its own means, so that it
+// fades as ever. Known by where it is drawn and how large it is there. Its texture only has the same rows: the game has these from a pool, and gives a wider one when
+// those of its size are taken. (Her health was the other; its bar is never drawn now: carried.c, health_hidden.)
 typedef struct { int wide, high, left, top, to; } AtHand; // left, top: in the game's window; to: where in the strip
-static const AtHand at_hands[] = {{736, 64, 658, 642, 0}, {480, 64, 138, 959, 960}}; // the prompt with its button; the health
-// Whether it covers their corner is asked of each draw anew: the game has its small textures from a pool, so one that held the health holds
+static const AtHand at_hand_is = {736, 64, 658, 642, 0};
+// Whether it covers their corner is asked of each draw anew: the game has its small textures from a pool, so one that held the prompt holds
 // something else in the next frame. All that is drawn from one is a square of 1, placed by two rows of the shader's constants: the third and
 // fourth of the six that the first vertex's second attribute counts.
 static int covers(const Program* p, const AtHand* a) {
@@ -560,9 +561,8 @@ static int covers(const Program* p, const AtHand* a) {
         const uint64_t at = blocks[p->block_at[i]].at + (six * 6 + 2) * 16;
         const float* const row = (const float*)(const void*)((const uint8_t*)gl_memory(blocks[p->block_at[i]].buffer, at + 32) + at);
         const float x = (row[3] + 1) / 2 * viewport[2] + viewport[0], y = (1 - row[7]) / 2 * viewport[3] + viewport[1], wide = row[0] / 2 * viewport[2], high = -row[5] / 2 * viewport[3];
-        static float said[2][2];
+        static float last[2];
         static int times;
-        float* const last = said[a != at_hands];
         if ((last[0] != x || last[1] != y) && times++ < 40) last[0] = x, last[1] = y, SAY("%dx%d drawn at %.1f %.1f, %.1f x %.1f\n", a->wide, a->high, (double)x, (double)y, (double)wide, (double)high);
         return x > (float)a->left - 6 && x < (float)a->left + 6 && y > (float)a->top - 6 && y < (float)a->top + 6 && wide > 0.85f * (float)a->wide && wide < (float)a->wide + 2 && high > 0.7f * (float)a->high && high < (float)a->high + 2;
     }
@@ -573,30 +573,25 @@ static const AtHand* at_hand(void) {
     if (strip) for (int i = 0; i < p->uniform_count; i++) if (p->uniforms[i].set == 1 && p->uniforms[i].whole >= 0 && p->uniforms[i].whole < UNITS && bound_texture[p->uniforms[i].whole]) {
         const Texture* t = texture_of(bound_texture[p->uniforms[i].whole]);
         if (t->of) t = texture_of(t->of);
-        for (unsigned k = 0; t->target && k < sizeof at_hands / sizeof *at_hands; k++) if (t->width >= at_hands[k].wide && t->height == at_hands[k].high && covers(p, &at_hands[k])) return &at_hands[k];
+        if (t->target && t->width >= at_hand_is.wide && t->height == at_hand_is.high && covers(p, &at_hand_is)) return &at_hand_is;
     }
     return NULL;
 }
 
-// Round its wheel the game lays a dark, lines and a frame over its whole picture. Before a hand the wheel is seen by itself: while it is up nothing goes onto the
-// finished picture but the one that is drawn into first with all of the wheel in it, nearly as large. (If there is none such for a few frames, all does, as ever.)
-static int wheelless;
-static int64_t wheel_at; // when it was last up (ms); and it takes 0.35 s to fade
+// The game's wheel at a hand: wheel_alone.h. Its own picture is the one that is drawn into first with all of the wheel in it, nearly as large as the finished one.
+static WheelAlone wheel;
 static int64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
-__attribute__((visibility("default"))) void player_wheel(int up) { if (up) __atomic_store_n(&wheel_at, now_ms(), __ATOMIC_RELAXED); }
+__attribute__((visibility("default"))) void player_wheel(int up) { wheel_up(&wheel, up, now_ms()); }
+__attribute__((visibility("default"))) int player_wheel_seen(void) { return wheel_seen(&wheel); }
 static int beside_wheel(void) {
-    static int was;
-    const int64_t at = __atomic_load_n(&wheel_at, __ATOMIC_RELAXED);
-    const int up = at && now_ms() - at < 350;
-    if (up != was) was = up, wheelless = 0;
-    if (!up) return 0;
+    if (wheel_lets(&wheel, 0, now_ms())) return 0;
     const Program* const p = program_of(program);
     for (int i = 0; i < p->uniform_count; i++) if (p->uniforms[i].set == 1 && p->uniforms[i].whole >= 0 && p->uniforms[i].whole < UNITS && bound_texture[p->uniforms[i].whole]) {
         const Texture* t = texture_of(bound_texture[p->uniforms[i].whole]);
         if (t->of) t = texture_of(t->of);
-        if (t->target && t->width * 10 > width * 9 && t->height * 10 > (height - 2 * strip) * 7 && t->height < height - 2 * strip) { wheelless = 0; return 0; }
+        if (t->target && t->width * 10 > width * 9 && t->height * 10 > (height - 2 * strip) * 7 && t->height < height - 2 * strip) return !wheel_lets(&wheel, 1, 0);
     }
-    return ++wheelless < 120; // (draws: some twenty a frame)
+    return 1;
 }
 
 static void draw(uint32_t mode, int32_t count, uint32_t type, const void* indices, int32_t instances, int32_t base) {
@@ -759,6 +754,7 @@ static void present(void) {
         begin();
         eglSwapBuffers(display, surface);
         __atomic_fetch_add(&shown, 1, __ATOMIC_RELAXED);
+        wheel_frame_done(&wheel);
     }
     if (says) {
         GLenum e;

@@ -129,7 +129,6 @@ static void name_file(const char* path) { level_there(); if (player_opened) play
 // The companies' films at the start, which the game has no way past: once a button is pressed in one, the picture it is at becomes its
 // last, and the game goes on as it does after that. (Its own scenes have a way: A, held.)
 static unsigned (*player_presses)(void);
-static void (*player_wheel)(int); // the game's wheel is up
 static uint64_t (*first_given)(void);
 static FILE* logo_file;
 static unsigned logo_presses;
@@ -456,7 +455,6 @@ static void write_scene(void) {
     spent += ms, most = ms > most ? ms : most;
     if (++frames % 300 == 0) { SAY("scene: %u objects, %u changed, %u gone; reading %.2f ms, at most %.2f; %s\n", f.objects, f.changed, f.removed, spent / 300, most, f.level); spent = most = 0; }
     if (scene_to) scene_to(&f, &l);
-    if (player_wheel) player_wheel(f.wheel != 0);
     times_scene();
     if (!scene_file) return;
     written += fwrite(&f, 1, sizeof f, scene_file) + fwrite(l.changed, 1, f.changed * sizeof *l.changed, scene_file) + fwrite(l.removed, 1, f.removed * sizeof *l.removed, scene_file) +
@@ -504,7 +502,6 @@ __attribute__((visibility("default"))) int game_run(int count, char** given, voi
     letters();
     if (others[1]) player_opened = (void (*)(const char*))dlsym(others[1], "player_opened");
     if (others[1]) player_presses = (unsigned (*)(void))dlsym(others[1], "player_presses");
-    if (others[1]) player_wheel = (void (*)(int))dlsym(others[1], "player_wheel");
     if (others[1]) scene_films = (void (*)(const LiveFilm*, int))dlsym(others[1], "player_films_in");
     if (others[1]) muthr_film = (void (*)(const LiveFilm*, int, int, const uint8_t*))dlsym(others[1], "player_film");
     files_named = getenv("ISO_FILES") != NULL;
@@ -537,6 +534,7 @@ __attribute__((visibility("default"))) int game_run(int count, char** given, voi
         terminal_begin(IN_LIFTED(guest_call_with)), ladder_begin(IN_LIFTED(guest_call_with));
         carried_begin(IN_LIFTED(guest_call_with), IN_LIFTED(guest_floats)), wheel_begin(first_given);
         if (!IN_LIFTED(guest_around)(0xd06d70, wheel_says, wheel_said)) return SAY("no wheel of what she carries\n"), 1;
+        if (!IN_LIFTED(guest_around)(0xcd8aa0, health_shown, health_hidden) || !IN_LIFTED(guest_around)(0xcd8ae0, health_shown, health_hidden)) return SAY("no health to hide\n"), 1;
         jump_begin(IN_LIFTED(guest_call_with), other_saves);
         sounds_begin(IN_LIFTED(guest_call_with));
         if (!IN_LIFTED(guest_around)(0xd000c0, terminal_roll, terminal_rolled) || !IN_LIFTED(guest_instead)(0xcd5270, NULL) || !IN_LIFTED(guest_instead)(0xcd5660, NULL)) return SAY("no terminals\n"), 1; // (docs/SCENE.md)

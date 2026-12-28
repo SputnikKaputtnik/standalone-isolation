@@ -10,6 +10,7 @@
 #include "viewer/first_person.h"
 #include "viewer/glow.h"
 #include "viewer/ladder.h"
+#include "viewer/rung_grip.h"
 #include "viewer/lever.h"
 #include "viewer/screen.h"
 #include "viewer/stash.h"
@@ -40,7 +41,7 @@ public:
         terminal_ = frame.terminal;
         if (frame.flags & LIVE_SCREEN && own) off_ = 0.3f, off_at_ = {frame.use[0], frame.use[1], frame.use[2]};
         eye_ = {frame.eye[0], frame.eye[1], frame.eye[2]};
-        presses_ = frame.button && own && !(frame.flags & LIVE_FAR), far_ = frame.button && own && (frame.flags & LIVE_FAR), icon_ = {frame.button_at[0], frame.button_at[1], frame.button_at[2]};
+        presses_ = frame.button && own && !(frame.flags & LIVE_FAR), far_ = frame.button && own && (frame.flags & LIVE_FAR), icon_ = frame.button || kept_ <= 0 ? gr::Vec3{frame.button_at[0], frame.button_at[1], frame.button_at[2]} : icon_; // (just pressed, it stays under the finger though the game has it off for a while)
         // Another level, or a save loaded: all of it anew. (Whatever is said of loads: she is in her pod only as the game begins.)
         const bool pod = !own && level.starts_with("Production/BSP_Torrens") && std::hypot(frame.eye[0] - 2.69f, frame.eye[1] - 8.02f, frame.eye[2] - 12.53f) < 0.03f;
         if (changes_) loads_ = frame.loads; // (the game makes her anew for that; it is no load)
@@ -159,6 +160,7 @@ public:
     bool in_pod() const { return woke_ && !up_; }
     // Her card is in something, or on its way: the game has its own camera and arms at it, she keeps her eyes and so her hands.
     // Her own eyes are kept while the game already moves her: her hands are the player's until they shut.
+    bool lies() const { return lies_ && blink_.state() != Blink::Dark; } // on the second level's floor, her first look kept: the hands are the player's, though the view is the game's
     bool keeps_hands() const { return keeps_ && !stands_ && blink_.state() != Blink::Dark; }
     bool at_card() const { return stays_; }
     // What the game is to do with its sounds (game_sound), one after the other; null: no more.
@@ -330,9 +332,19 @@ public:
                 to.at = door_.held_at(), to.thumb = up, to.ahead = gr::length(ahead) > 0.2f ? gr::normalize(ahead) : door_.turned(shape_.out * -1.0f);
             }
             const bool climbs = climbs_ && climbs_->holds(h);
-            if (climbs) { // over the rung, the thumb inwards
-                const gr::Vec3 side = climbs_->shape().side * (gr::dot(to.thumb, climbs_->shape().side) < 0 ? -1.0f : 1.0f), ahead = to.ahead - side * gr::dot(to.ahead, side);
-                to.at = climbs_->held_at(h), to.thumb = side, to.ahead = gr::length(ahead) > 0.2f ? gr::normalize(ahead) : climbs_->shape().out * -1.0f;
+            on_rung_[h] = std::clamp(on_rung_[h] + (climbs ? dt : -dt) / RungGrip::kEases, 0.0f, 1.0f);
+            if (climbs) { // as a hand has a thick bar; it goes there from where it was, and takes hold anew as the arm comes down
+                const RungGrip::Hold now = RungGrip::choose(climbs_->shape(), h, to.ahead, to.thumb, rung_hold_[h]);
+                rung_since_[h] = rung_hold_[h].way >= 0 && now.way != rung_hold_[h].way ? 0 : rung_since_[h] + dt;
+                rung_hold_[h] = now;
+                const HandPose on = RungGrip::pose(climbs_->shape(), climbs_->held_at(h), h, now, comfort.hand_size);
+                const Stand is = stand_of(on);
+                rung_at_[h] = on_rung_[h] <= dt / RungGrip::kEases * 1.01f ? is : rung_at_[h].toward(is, rung_since_[h] < 4 * RungGrip::kEases ? 1 - std::exp(-dt / (RungGrip::kEases / 3)) : 1.0f);
+            } else rung_hold_[h] = {}, rung_since_[h] = 1;
+            if (on_rung_[h] > 0) {
+                const float x = on_rung_[h], share = x * x * (3 - 2 * x);
+                const Stand is = stand_of(to).toward(rung_at_[h], climbs || share < 1 ? share : 1.0f);
+                to.at = is.at, to.ahead = is.y * -1.0f, to.thumb = is.z * -1.0f;
             }
             const float grip = has || pulls || swings || climbs ? 1.0f : hand[h].grip, point = has || pulls || swings || climbs ? 1.0f : std::max(hand[h].trigger, hand[h].trigger > 0.05f ? grip : 0.0f);
             float wants[5] = {has ? 1.0f : 0.15f + 0.65f * std::max(grip, 0.5f * hand[h].trigger), 0.12f + 0.88f * point, 0.18f + 0.82f * grip, 0.22f + 0.78f * grip, 0.26f + 0.74f * grip};
@@ -346,10 +358,20 @@ public:
                 const Grip* const g = things_.grip(h);
                 for (int f = 0; f < 5; f++) for (int k = 0; k < 3; k++) to.bent[f][k] += ((g ? g->bent[f][k] : closed * (f ? 1.0f : 0.8f)) - to.bent[f][k]) * quick;
                 to.across += ((g ? g->across : 0) - to.across) * quick;
+            } else if (climbs) {
+                const RungGrip::Way& w = RungGrip::kWays[rung_hold_[h].way];
+                for (int f = 0; f < 5; f++) for (int k = 0; k < 3; k++) to.bent[f][k] += (w.bent[f][k] - to.bent[f][k]) * quick;
+                to.across += (w.across - to.across) * quick;
             } else {
                 for (int f = 0; f < 5; f++) for (float& b : to.bent[f]) b += (wants[f] - b) * quick;
                 to.across -= to.across * quick;
             }
+            // A free hand by a ladder stops at its bars.
+            gr::Vec3 by{};
+            if (climbs_ && to.is && comfort.ladder_solid && !has && !pulls && !swings && on_rung_[h] <= 0 && things_.held(h) < 0 && climbs_->shape().is() && level.hand_rig().ready() && gr::length(gr::Vec3{to.at.x - climbs_->shape().foot.x, 0, to.at.z - climbs_->shape().foot.z}) < 0.6f)
+                RungGrip::balls(level.hand_rig(), h, to, balls_), by = RungGrip::kept_out(climbs_->shape(), balls_, kept_out_[h]);
+            kept_out_[h] = kept_out_[h] + (by - kept_out_[h]) * (1 - std::exp(-dt / 0.025f));
+            if (gr::length(kept_out_[h]) > 0.0005f) to.at = to.at + kept_out_[h];
         }
         return buzz;
     }
@@ -528,9 +550,12 @@ private:
     Buzz button(LevelRenderer& level, float dt, const Hand (&hand)[2], const gr::Vec3& eye, bool free, float size) {
         LevelRenderer::Button* best = nullptr;
         float nearest = 0.5f;
+        kept_ = std::max(kept_ - dt, 0.0f);
         for (auto& b : level.buttons()) {
             b.in = b.glow = 0;
-            if (const float away = gr::length(b.at - icon_); away < nearest && level.place_shown(b.place)) nearest = away, best = &b;
+            const gr::Vec3 d = b.at - icon_; // (a switch box's icon is at its foot, under the button)
+            const float aside = std::hypot(d.x, d.z);
+            if (const float away = aside < 0.3f && d.y > 0 && d.y < 1.8f ? aside : gr::length(d); away < nearest && level.place_shown(b.place)) nearest = away, best = &b;
         }
         if (!best) { button_.clear(); return {}; }
         TouchButton::Hand hands[2];
@@ -543,7 +568,7 @@ private:
         faces_ = best->out;
         button_.frame(dt, free && presses_, best->at, best->out, best->radius, eye, hands);
         best->in = button_.in(), best->glow = button_.glow();
-        if (button_.clicked() >= 0) { touched_++, touched_at_ = icon_; std::printf("moment: a button pressed\n"); return {button_.clicked(), 0.8f, 0.03f}; }
+        if (button_.clicked() >= 0) { touched_++, touched_at_ = icon_, kept_ = 1.5f; std::printf("moment: a button pressed\n"); return {button_.clicked(), 0.8f, 0.03f}; }
         if (button_.refused() >= 0) return {button_.refused(), 0.2f, 0.02f};
         return {};
     }
@@ -1046,10 +1071,20 @@ private:
     gr::Vec3 flare_from_;
     float looks_ = 1;
     TouchButton button_;
+    float kept_ = 0; // seconds that a button just pressed is still hers
     Lever lever_;
     const Ladder* climbs_ = nullptr;
     const std::vector<int>* ladder_places_ = nullptr;
     Cue rungs_; // the ladder's
+    float on_rung_[2] = {}, rung_since_[2] = {1, 1}; // how much of the way onto its rung a hand is; seconds since it took hold anew
+    RungGrip::Hold rung_hold_[2];
+    Stand rung_at_[2];
+    gr::Vec3 kept_out_[2];
+    std::vector<RungGrip::Ball> balls_;
+    static Stand stand_of(const HandPose& p) { // (OpenXR's grip, as hands() has it: y back, z away from the thumb)
+        const gr::Vec3 ahead = gr::normalize(p.ahead), thumb = gr::normalize(p.thumb - ahead * gr::dot(p.thumb, ahead));
+        return {p.at, gr::cross(ahead, thumb), ahead * -1.0f, thumb * -1.0f};
+    }
     Swing door_; // of the suit locker, once its lever is down;
     int which_ = -1; // that of LevelRenderer::doors()
     gr::Vec3 used_at_, eye_; // the icon the lever is used by; the game's eye

@@ -14,9 +14,9 @@ std::vector<std::string> Display::options() const {
     std::vector<std::string> all = {"--msaa", std::to_string(msaa), taa ? "--taa" : "--no-taa", upscale ? "--upscale" : "--no-upscale", "--taa-fall", std::to_string(fall), "--taa-blend", std::to_string(blend), "--eye-scale", std::to_string(scale), dynamic ? "--dynamic" : "--no-dynamic", "--dynamic-least", std::to_string(least),
             "--sharpen", sharpening == Sharpening::Rcas ? "rcas" : sharpening == Sharpening::Qsr ? "qsr" : "off", "--rcas", std::to_string(rcas), qsr_quality ? "--qsr-quality" : "--qsr-fast",
             space_warp ? "--space-warp" : "--no-space-warp", "--foveation", std::to_string(foveation), "--grade", graded ? "game" : "plain", "--reflections", reflections == 0 ? "off" : reflections == 1 ? "game" : "room",
-            "--smoke-depths", std::to_string(depths), "--sparks", std::to_string(sparks), "--forms", std::to_string(forms), "--dynamic-room", std::to_string(room), "--particles", std::to_string(quality.particles), "--anisotropy", std::to_string(quality.anisotropy), "--cell-lamps", std::to_string(quality.lamps), "--lamp-map", std::to_string(quality.lamp_map), "--samples", std::to_string(quality.samples), "--smoke-cover", std::to_string(quality.smoke), "--least-smoke", std::to_string(quality.least_smoke), "--puffs", std::to_string(quality.puffs), "--lamp-turns", quality.lamp_turns ? "1" : "0", "--coarse-edges", quality.coarse_edges ? "1" : "0", "--smallest", std::to_string(quality.smallest), "--movement", quality.movement ? "whole" : "half", "--glow", std::to_string(quality.glow), "--flare-parts", std::to_string(effects.flare), "--bounce", bounce ? "1" : "0", "--turn", comfort.snap ? "snap" : "smooth", "--turn-step", std::to_string(comfort.step), "--turn-speed", std::to_string(comfort.turn_speed), comfort.body ? "--body" : "--no-body", comfort.hands ? "--hands" : "--no-hands", comfort.blink ? "--blink" : "--no-blink", comfort.cards ? "--cards" : "--no-cards", comfort.things ? "--things" : "--no-things", comfort.flares ? "--flares" : "--no-flares", "--hand-lean", std::to_string(comfort.hand_lean), "--hand-size", std::to_string(comfort.hand_size),
+            "--smoke-depths", std::to_string(depths), "--sparks", std::to_string(sparks), "--fog-first", std::to_string(int(fog_first)), "--forms", std::to_string(forms), "--dynamic-room", std::to_string(room), "--particles", std::to_string(quality.particles), "--anisotropy", std::to_string(quality.anisotropy), "--cell-lamps", std::to_string(quality.lamps), "--lamp-map", std::to_string(quality.lamp_map), "--samples", std::to_string(quality.samples), "--smoke-cover", std::to_string(quality.smoke), "--least-smoke", std::to_string(quality.least_smoke), "--puffs", std::to_string(quality.puffs), "--lamp-turns", quality.lamp_turns ? "1" : "0", "--coarse-edges", quality.coarse_edges ? "1" : "0", "--smallest", std::to_string(quality.smallest), "--movement", quality.movement ? "whole" : "half", "--glow", std::to_string(quality.glow), "--flare-parts", std::to_string(effects.flare), "--bounce", bounce ? "1" : "0", "--turn", comfort.snap ? "snap" : "smooth", "--turn-step", std::to_string(comfort.step), "--turn-speed", std::to_string(comfort.turn_speed), comfort.body ? "--body" : "--no-body", comfort.hands ? "--hands" : "--no-hands", comfort.blink ? "--blink" : "--no-blink", comfort.cards ? "--cards" : "--no-cards", comfort.things ? "--things" : "--no-things", comfort.flares ? "--flares" : "--no-flares", "--hand-lean", std::to_string(comfort.hand_lean), "--hand-size", std::to_string(comfort.hand_size),
             "--refresh", std::to_string(refresh), torch ? "--torch" : "--no-torch", "--walk-straight", std::to_string(comfort.straight), "--walk-by", comfort.walk_by == 0 ? "head" : comfort.walk_by == 1 ? "off" : "primary", "--shadows", shadows.lamps ? "1" : "0", "--torch-shadows", shadows.torch ? "1" : "0", "--torch-map", std::to_string(shadows.torch_side), "--shadow-filter", shadows.filter ? "soft" : "sharp"};
-    const std::pair<const char*, bool> on[] = {{"--no-particles", effects.particles}, {"--no-smoke-shadows", effects.smoke_shadows}, {"--no-steady-smoke", effects.steady_smoke}, {"--round-smoke", !effects.round_smoke}, {"--flare-smoke", !effects.flare_smoke}, {"--no-fog", effects.fog}, {"--no-shafts", effects.shafts}, {"--no-mixed", mixed}, {"--no-lenses", lenses}, {"--no-smoke-stays", effects.smoke_stays}, {"--no-clothes", effects.clothes}, {"--no-probes", effects.probes}, {"--no-helmet-shade", effects.helmet}, {"--no-ladders", comfort.ladders}, {"--ladder-shift", !comfort.ladder_shift}, {"--no-wheel", comfort.wheel}, {"--no-wheel-ray", comfort.wheel_ray}, {"--wheel-to-eyes", comfort.wheel_to_hand}, {"--no-calls", comfort.calls}, {"--knows-flares", !comfort.knows_flares}, {"--knows-stash", !comfort.knows_stash}};
+    const std::pair<const char*, bool> on[] = {{"--no-particles", effects.particles}, {"--no-smoke-shadows", effects.smoke_shadows}, {"--no-steady-smoke", effects.steady_smoke}, {"--round-smoke", !effects.round_smoke}, {"--flare-smoke", !effects.flare_smoke}, {"--no-fog", effects.fog}, {"--no-shafts", effects.shafts}, {"--no-mixed", mixed}, {"--no-lenses", lenses}, {"--no-smoke-stays", effects.smoke_stays}, {"--no-clothes", effects.clothes}, {"--no-probes", effects.probes}, {"--no-helmet-shade", effects.helmet}, {"--no-ladders", comfort.ladders}, {"--no-solid-ladders", comfort.ladder_solid}, {"--ladder-shift", !comfort.ladder_shift}, {"--no-wheel", comfort.wheel}, {"--no-wheel-ray", comfort.wheel_ray}, {"--wheel-to-eyes", comfort.wheel_to_hand}, {"--no-calls", comfort.calls}, {"--knows-flares", !comfort.knows_flares}, {"--knows-stash", !comfort.knows_stash}};
     for (const auto& [without, is] : on) if (!is) all.push_back(without);
     return all;
 }
@@ -188,7 +188,7 @@ bool DebugPanel::draw(Display& d, const Facts& facts, const Pointer& pointer, in
         bool thinner = d.quality.puffs < 1 || d.quality.least_smoke < 1;
         const bool thin = thinner;
         const std::tuple<const char*, const char*, bool*> all[] = {{"Water, smoke", "", &d.effects.particles}, {"  In shadow", "the lamps' shadows fall in them", &d.effects.smoke_shadows}, {"Fog", "", &d.effects.fog}, {"Light shafts", "", &d.effects.shafts},
-            {"  Mixed as light", "what glows shows through all three", &d.mixed}, {"Clothes", "their dirt, wear, folds and fuzz", &d.effects.clothes}, {"Things lit", "and people, by the walls about them", &d.effects.probes},
+            {"  Mixed as light", "", &d.mixed}, {"Clothes", "their dirt, wear, folds and fuzz", &d.effects.clothes}, {"Things lit", "and people, by the walls about them", &d.effects.probes},
             {"Coarse edges", "enlarged less finely away from the middle (no saving so far)", &d.quality.coarse_edges}, {"Shadow turns", "a saving: moving shadows every other frame", &d.quality.lamp_turns}, {"Thinner smoke", "a saving, where much of it is in view", &thinner},
             {"Round smoke", "", &d.effects.round_smoke}, {"Flare smoke", "", &d.effects.flare_smoke}, {"Helmet shade", "lamps get in by its window alone", &d.effects.helmet}};
         for (const auto& [name, what, on] : all) {
@@ -197,10 +197,10 @@ bool DebugPanel::draw(Display& d, const Facts& facts, const Pointer& pointer, in
             ImGui::SameLine(0, 36), ImGui::TextDisabled("%s", what);
             // (No room for more rows: these two beside the ones they belong to.)
             if (on == &d.effects.particles) {
-                bool small = d.depths > 1;
+                bool at_hand = d.depths == 3;
                 ImGui::SameLine(0, 0);
-                if (ImGui::Checkbox("Small depths", &small)) d.depths = small ? 2 : 1;
-                ImGui::SameLine(0, 36), ImGui::TextDisabled("the same picture; no saving so far");
+                if (ImGui::Checkbox("Depths at hand", &at_hand)) d.depths = at_hand ? 3 : 1;
+                ImGui::SameLine(0, 36), ImGui::TextDisabled("the same picture; meant to save, not timed yet");
             }
             if (on == &d.effects.fog) {
                 bool shorter = d.quality.glow < 1;
@@ -208,6 +208,7 @@ bool DebugPanel::draw(Display& d, const Facts& facts, const Pointer& pointer, in
                 if (ImGui::Checkbox("Glow cut short", &shorter)) d.quality.glow = shorter ? kQuest.glow : 1;
                 ImGui::SameLine(0, 36), ImGui::TextDisabled("a saving: a flare's in the hand, where it is faintest");
             }
+            if (on == &d.mixed) ImGui::SameLine(0, 0), ImGui::Checkbox("Fog smoothed", &d.fog_first), ImGui::SameLine(0, 36), ImGui::TextDisabled("no steps where it ends; off: a saving");
             if (on == &d.effects.shafts) ImGui::SameLine(0, 0), ImGui::Checkbox("Lenses' part alone", &d.lenses), ImGui::SameLine(0, 36), ImGui::TextDisabled("a saving: what no lens shows is not drawn");
             if (on == &d.effects.round_smoke) ImGui::SameLine(0, 0), ImGui::Checkbox("Steady smoke", &d.effects.steady_smoke), ImGui::SameLine(0, 36), ImGui::TextDisabled("goes evenly; off: as the game's frames come");
             if (on == &d.effects.flare_smoke) ImGui::SameLine(0, 0), ImGui::Checkbox("Smoke stays", &d.effects.smoke_stays), ImGui::SameLine(0, 36), ImGui::TextDisabled("each card as it began; off: a cloud turns after you");
@@ -265,7 +266,7 @@ bool DebugPanel::draw(Display& d, const Facts& facts, const Pointer& pointer, in
         if (choice("Shift", d.comfort.ladder_shift)) d.comfort.ladder_shift = true;
         if (choice("Blink", !d.comfort.ladder_shift)) d.comfort.ladder_shift = false;
         ImGui::PopID();
-        ImGui::NewLine();
+        ImGui::Checkbox("Stops a hand", &d.comfort.ladder_solid);
         row("Hands tipped");
         ImGui::SliderFloat("##lean", &d.comfort.hand_lean, -10, 60, "%.0f degrees back", ImGuiSliderFlags_AlwaysClamp);
         row("Hand size");

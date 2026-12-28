@@ -22,6 +22,7 @@ public:
     static constexpr float kGrip = 0.55f, kLoose = 0.35f;     // a grip closes, and opens
     static constexpr float kNear = 0.16f, kPast = 0.1f;       // metres: a hand is at its rungs, before or behind them, and past their ends
     static constexpr float kStep = 0.4f, kHalf = 0.27f;       // from rung to rung; half as wide as it is: the game's are all alike
+    static constexpr float kBeside = 0.14f;                   // the middle of a hand on a rung is no farther out: there are the rails
     static constexpr float kLost = 0.6f;                      // a hand so far from the rung it only holds on to has let go
     static constexpr float kStands = 1.57f, kLow = 0.95f;     // the eyes over the feet, upright and crouched (FirstPerson's)
     static constexpr float kSees = 0.35f, kStillSees = 0.2f;  // the eyes so far over the upper floor: the place on it is shown; and until then
@@ -61,7 +62,7 @@ public:
             if (at >= 0 && takes_[h] < 0 && !closed_[h]) ticks_ = h, strength_ = 0.2f; // (there it is)
             takes_[h] = at;
             if (at < 0 || was || !closed_[h]) continue; // (a hand closed elsewhere takes nothing as it passes)
-            rung_[h] = at, slid_[h] = std::clamp(dot(hand.at - shape_.foot, shape_.side), -kHalf * 0.7f, kHalf * 0.7f), anchor_[h] = hand.at, takes_[h] = -1;
+            rung_[h] = at, slid_[h] = std::clamp(dot(hand.at - shape_.foot, shape_.side), -kBeside, kBeside), anchor_[h] = hand.at, takes_[h] = -1;
             gripped_ = ticks_ = h, strength_ = 0.6f, has_ = h;
             if (state_ == None) {
                 to_ = middle;

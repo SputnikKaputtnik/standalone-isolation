@@ -2,6 +2,7 @@
 // the particles' small picture, as light. The fog adds and hides; the beams only add. docs/RENDERER.md, "Fog and beams of light".
 #include "render/level_renderer.h"
 
+#include "render/depth_input.h"
 #include "render/shaders/spirv/fog_frag.h"
 #include "render/shaders/spirv/fog_vert.h"
 #include "render/shaders/spirv/fog_vert_multiview.h"
@@ -110,7 +111,7 @@ void LevelRenderer::find_haze(gr::Uploader& up, const Level& level) {
 
 void LevelRenderer::release_haze() {
     SDL_GPUDevice* const d = gpu_.device();
-    for (auto* p : {fog_pipeline_, shaft_pipeline_}) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
+    for (auto* p : {fog_pipeline_[0], fog_pipeline_[1], shaft_pipeline_[0], shaft_pipeline_[1]}) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (const Sheet& s : sheets_) SDL_ReleaseGPUBuffer(d, s.corners), SDL_ReleaseGPUBuffer(d, s.indices);
     for (SDL_GPUBuffer* b : {ball_, ball_indices_}) if (b) SDL_ReleaseGPUBuffer(d, b);
 }
@@ -153,7 +154,7 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
             if (!(reach > 0)) return;
             // A flare's glow, held at arm's length, is over nearly all of the view and next to nothing in most of it.
             const bool shorter = (with || known) && glow_reach < reach;
-            FogNumbers f{{at.x, at.y, at.z, size}, {n[0] * n[3], n[1] * n[3], n[2] * n[3], std::min(n[4], 1.0f)}, {n[5], has & kSoftly && n[7] > 0 ? 1 / n[7] : 0, shorter ? -glow_reach : reach, has & kCutShort ? 1.0f : 0.0f}, {0, 1, 0, 1}};
+            FogNumbers f{{at.x, at.y, at.z, size}, {n[0] * n[3], n[1] * n[3], n[2] * n[3], std::min(n[4], 1.0f)}, {n[5], has & kSoftly && n[7] > 0 ? 1 / n[7] : 0, shorter ? -glow_reach : reach, (has & kCutShort ? 1.0f : 0.0f) + (with || known ? 2.0f : 0.0f)}, {0, 1, 0, 1}};
             bool gone = false;
             const float nearest = std::max(away - size, 0.0f), farthest = away;
             for (int k = 0; k < 2; k++) if (has & (k ? kFadesAgain : kFades)) { // all of it at the first, none at the second, whichever is nearer
@@ -191,9 +192,9 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
     std::stable_sort(shown_shafts_.begin(), shown_shafts_.end(), [](const ShownShaft& a, const ShownShaft& b) { return a.of < b.of; });
 }
 
-void LevelRenderer::make_haze_pipelines(int views) {
+void LevelRenderer::make_haze_pipelines(int views, bool reads) {
     for (const bool fog : {true, false}) {
-        SDL_GPUGraphicsPipeline*& made = fog ? fog_pipeline_ : shaft_pipeline_;
+        SDL_GPUGraphicsPipeline*& made = (fog ? fog_pipeline_ : shaft_pipeline_)[reads];
         if (made) continue;
         const auto vertex = [&](const auto& one, const auto& both) { return views > 1 ? gpu_.create_shader({both, sizeof both, "", "", "", ""}, true, 1, 2, 0) : gpu_.create_shader({one, sizeof one, "", "", "", ""}, true, 1, 2, 0); };
         SDL_GPUShader* const vs = fog ? vertex(shaders::fog_vert_spv, shaders::fog_vert_multiview_spv) : vertex(shaders::shaft_vert_spv, shaders::shaft_vert_multiview_spv);
@@ -203,12 +204,13 @@ void LevelRenderer::make_haze_pipelines(int views) {
         const SDL_GPUVertexBufferDescription buffer{0, fog ? 12 : Uint32(sizeof(Corner)), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
         const SDL_GPUVertexAttribute has[4] = {{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0}, {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(Corner, normal)},
                                                {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(Corner, uv)}, {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(Corner, color)}};
-        SDL_GPUColorTargetDescription target{};
-        target.format = kSmall;
-        auto& b = target.blend_state;
+        SDL_GPUColorTargetDescription targets[2] = {}; // the small picture, and the haze's own (haze.glsl, LAID)
+        targets[0].format = kSmall;
+        auto& b = targets[0].blend_state;
         b.enable_blend = true;
         b.src_color_blendfactor = b.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE, b.dst_color_blendfactor = b.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
         b.color_blend_op = b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+        targets[1] = targets[0];
         SDL_GPUGraphicsPipelineCreateInfo info{};
         info.vertex_shader = vs, info.fragment_shader = fs;
         info.vertex_input_state = {&buffer, 1, has, fog ? 1u : 4u};
@@ -218,13 +220,14 @@ void LevelRenderer::make_haze_pipelines(int views) {
         info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
         info.depth_stencil_state.enable_depth_test = true; // (a ball lies before all, fog.vert: it is only kept off what the lenses do not show)
         info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
-        info.target_info = {&target, 1, kSmallDepth, true, 0, 0, 0};
+        info.target_info = {targets, 2, kSmallDepth, true, 0, 0, 0};
 #ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER
         if (views > 1) {
             info.props = SDL_CreateProperties();
             SDL_SetNumberProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER, views);
         }
 #endif
+        if (reads) depth_input(info, 2);
         made = SDL_CreateGPUGraphicsPipeline(gpu_.device(), &info);
         if (info.props) SDL_DestroyProperties(info.props);
         SDL_ReleaseGPUShader(gpu_.device(), vs), SDL_ReleaseGPUShader(gpu_.device(), fs);
@@ -234,7 +237,7 @@ void LevelRenderer::make_haze_pipelines(int views) {
 
 void LevelRenderer::draw_haze(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on) {
     if (!has_haze()) return;
-    make_haze_pipelines(views.count);
+    make_haze_pipelines(views.count, on.reads);
     struct { gr::Mat4 view_proj[2]; float eyes[2][4]; } seen{};
     for (int v = 0; v < 2; v++) {
         const int e = v < views.count ? v : 0;
@@ -246,7 +249,7 @@ void LevelRenderer::draw_haze(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     SDL_PushGPUVertexUniformData(cmd, 1, &seen, sizeof seen);
     SDL_PushGPUFragmentUniformData(cmd, 0, on.part, sizeof on.part + sizeof on.size);
     if (!shown_shafts_.empty()) {
-        SDL_BindGPUGraphicsPipeline(pass, shaft_pipeline_);
+        SDL_BindGPUGraphicsPipeline(pass, shaft_pipeline_[on.reads]);
         std::vector<ShaftNumbers> some;
         for (size_t from = 0, to; from < shown_shafts_.size(); from = to) {
             const Shaft& s = *shown_shafts_[from].of;
@@ -262,7 +265,7 @@ void LevelRenderer::draw_haze(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
         }
     }
     if (!shown_fog_.empty()) {
-        SDL_BindGPUGraphicsPipeline(pass, fog_pipeline_);
+        SDL_BindGPUGraphicsPipeline(pass, fog_pipeline_[on.reads]);
         SDL_BindGPUFragmentSamplers(pass, 0, &frame, 1);
         const SDL_GPUBufferBinding corners{ball_, 0}, indices{ball_indices_, 0};
         SDL_BindGPUVertexBuffers(pass, 0, &corners, 1), SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_16BIT);

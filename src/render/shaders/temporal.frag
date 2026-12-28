@@ -15,6 +15,7 @@ layout(set = 2, binding = 3) uniform highp sampler2DArray u_left;    // and in t
 #ifdef ADDED // particles, drawn small (particles.cpp): onto what is shown, not into the history. Here, as adding them over the whole picture in a draw of its own cost the Quest twice as much
 layout(set = 2, binding = 4) uniform highp sampler2DArray u_added;
 layout(set = 2, binding = 5) uniform highp sampler2DArray u_depths; // the depth the frame has at each of its texels' middles (particles_under.frag, DEPTHS), if `added.w`
+layout(set = 2, binding = 6) uniform highp sampler2DArray u_haze; // fog and beams of light alone, as large as u_added
 #endif
 #include "movers.glsl"
 
@@ -32,6 +33,7 @@ layout(set = 3, binding = 0) uniform Temporal {
     vec4 movers;             // the size of u_movers and one over it; 0: nothing moved
     vec4 left;               // u_left's
     vec4 added;              // ADDED: the part of u_added that is used; 1: mixed as light; 1: u_depths is there
+    vec4 haze;               // ADDED: from the frame's pixels to u_haze's; 1: that has something
 };
 #ifdef HISTORY_ALONE // (temporal_sharpen.frag then writes the target)
 layout(location = 0) out highp vec4 o_history;
@@ -42,17 +44,10 @@ layout(location = 1) out highp vec4 o_history;
 
 #ifdef ADDED
 #include "curve.glsl"
-// Smoke, fog and beams of light over the picture. They are kept as light, the picture is toned: so the brightness of both is mixed as light, as
-// it is in the game (a lamp ten times white is still white behind smoke), and toned again.
+// Smoke over the picture. It is kept as light, the picture is toned (TemporalOptions::mixed).
 vec3 through(vec3 c, vec4 s) {
-    const float y = max(dot(c, BRIGHT), 1e-3), y_s = max(dot(s.rgb, BRIGHT), 1e-4);
-    if (added.z < 0.5) return c * (1.0 - s.a) + s.rgb * (curve(y_s) / y_s); // (TemporalOptions::mixed)
-    const float behind = light_behind(c, y), of_c = behind * (1.0 - s.a);
-    const vec3 both = c * (of_c / y) + s.rgb;
-    // (Where there is next to no smoke the picture stays as it is: its own brightness is not quite what the curve makes of the light it is taken for, and very bright
-    // skin or walls had an edge, there, that came with the faintest glow over them.)
-    const float whole = of_c + y_s, was = curve(behind);
-    return both * (curve(whole) * mix(1.0, y / max(was, 1e-3), of_c / max(whole, 1e-6)) / max(dot(both, BRIGHT), 1e-3));
+    const vec4 o = over_toned(c, s, added.z > 0.5);
+    return c * (1.0 - o.a) + o.rgb;
 }
 // What the small picture has here. Its texels each belong to the depth the frame has at their middle: at an edge only those count that lie as deep as this
 // pixel, or the smoke behind a thing went over its edge, and the thing's shape into the smoke, in steps as large as those texels.
@@ -75,6 +70,13 @@ vec4 added_at(highp vec2 at, highp float own) {
     vec4 sum = vec4(0.0);
     for (int k = 0; k < 4; k++) sum += texelFetch(u_added, ivec3(clamp(low + ivec2(k & 1, k >> 1), ivec2(0), most), v_layer), 0) * w[k];
     return sum / dot(w, vec4(1.0));
+}
+// Fog and beams go onto each of the frame's samples before they are blended with the last frames': they do not move by themselves, and where they end at a thing is then smoothed
+// over time with the thing's edge. After it, that edge had the frame's own steps, twice as large as what is shown and more. The texel that a sample lies in looked behind itself at
+// that very sample, or (the frame larger than that picture) at one beside it: so there is nothing to compare. (By the depths of the four about it this pass took 1.6 to 1.9 of the Quest's million cycles more, with the fog here or not: it is held by its registers.)
+vec3 hazed(vec3 c, ivec2 at) {
+    const mediump vec4 h = texelFetch(u_haze, ivec3((clamp(vec2(at), part.xy, part.zw) - part.xy + 0.5) * haze.xy, v_layer), 0);
+    return c * (1.0 - h.a) + h.rgb; // (mixed as light already, where it was drawn: haze.glsl, LAY. Here that was three quarters of what fog cost, five times for each pixel shown.)
 }
 #endif
 const mediump float OWN_MOVES = 0.8; // how much of the trust below goes as a thing moves by itself, two pixels a frame: its light changes, too
@@ -105,6 +107,11 @@ mediump vec3 history_at(vec2 uv) {
 
 #define LOOK(x, y) texelFetch(u_color, ivec3(clamp(here + ivec2(x, y), ivec2(part.xy), ivec2(part.zw)), v_layer), 0)
 
+#ifdef ADDED
+#define CORNER(x, y) (haze.z > 0.5 ? hazed(LOOK(x, y).rgb, here + ivec2(x, y)) : LOOK(x, y).rgb)
+#else
+#define CORNER(x, y) LOOK(x, y).rgb
+#endif
 mediump vec3 seen(vec3 c) { return to_ycc(sqrt(max(c, vec3(0.0)))); }
 
 void main() {
@@ -113,15 +120,21 @@ void main() {
     const highp vec2 from = uv * (part.zw - part.xy + 1.0) + up.xy;
     const ivec2 nearby = ivec2(floor(from)), here = nearby + ivec2(part.xy);
     const mediump vec2 off_by = vec2(nearby) + 0.5 - from; // the nearest sample from here
-    const vec4 own = LOOK(0, 0);
+    vec4 own = LOOK(0, 0);
 #else
     const ivec2 here = ivec2(gl_FragCoord.xy) + ivec2(part.xy);
-    const vec4 own = texelFetch(u_color, ivec3(here, v_layer), 0);
+    vec4 own = texelFetch(u_color, ivec3(here, v_layer), 0);
+#endif
+    vec4 n = LOOK(0, -1), s = LOOK(0, 1), e = LOOK(1, 0), w = LOOK(-1, 0);
+#ifdef ADDED
+    if (haze.z > 0.5) {
+        own.rgb = hazed(own.rgb, here);
+        n.rgb = hazed(n.rgb, here + ivec2(0, -1)), s.rgb = hazed(s.rgb, here + ivec2(0, 1)), e.rgb = hazed(e.rgb, here + ivec2(1, 0)), w.rgb = hazed(w.rgb, here + ivec2(-1, 0));
+    }
 #endif
     mediump vec3 y = seen(own.rgb), c = max(from_ycc(y), vec3(0.0));
     float depth = own.a;
     if (share.z > 0.5) {
-        const vec4 n = LOOK(0, -1), s = LOOK(0, 1), e = LOOK(1, 0), w = LOOK(-1, 0);
         const mediump vec3 yn = seen(n.rgb), ys = seen(s.rgb), ye = seen(e.rgb), yw = seen(w.rgb);
         const mediump vec3 mean = (y + yn + ys + ye + yw) * 0.2;
         const mediump vec3 dy = y - mean, dn = yn - mean, ds = ys - mean, de = ye - mean, dw = yw - mean;
@@ -134,14 +147,14 @@ void main() {
         mediump float all_of = 1.0 + g.x + g.y + g.z + g.w;
 #ifdef CORNERS
         const mediump vec4 k = g.xxyy * g.wzwz; // (a corner's weight: that of the way up or down times that of the way aside)
-        y += seen(LOOK(-1, -1).rgb) * k.x + seen(LOOK(1, -1).rgb) * k.y + seen(LOOK(-1, 1).rgb) * k.z + seen(LOOK(1, 1).rgb) * k.w;
+        y += seen(CORNER(-1, -1)) * k.x + seen(CORNER(1, -1)) * k.y + seen(CORNER(-1, 1)) * k.z + seen(CORNER(1, 1)) * k.w;
         all_of += k.x + k.y + k.z + k.w;
 #endif
         y /= all_of;
         const mediump float counts = exp(-up.w * dot(off_by, off_by));
 #else
-        y = y * near.x + yn * near.y + ys * near.z + ye * near.w + yw * far.x + seen(LOOK(-1, -1).rgb) * corners.x + seen(LOOK(1, -1).rgb) * corners.y +
-            seen(LOOK(-1, 1).rgb) * corners.z + seen(LOOK(1, 1).rgb) * corners.w;
+        y = y * near.x + yn * near.y + ys * near.z + ye * near.w + yw * far.x + seen(CORNER(-1, -1)) * corners.x + seen(CORNER(1, -1)) * corners.y +
+            seen(CORNER(-1, 1)) * corners.z + seen(CORNER(1, 1)) * corners.w;
         const mediump float counts = 1.0;
 #endif
         c = max(from_ycc(y), vec3(0.0));

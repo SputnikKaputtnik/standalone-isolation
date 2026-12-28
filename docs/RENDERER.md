@@ -80,7 +80,8 @@ palm; from 10 the index finger, 13 the middle, 16 the little, 19 the ring, 22 th
 vertices are that two bones share. The arms are cut
 straight across 12.5 cm behind the grip as the level loads, and the cut is closed with black, lit by nothing: one looks into a void, as VR's
 hands usually have it. A spacesuit's gloves (`FP_GLOVE_STRAP`) end by themselves; their wide cuffs are closed with black 7.5 cm behind the grip.
-While a scene has her the game's own hands are drawn on her arms, as it moves them (`scene_hands`); not in the pod.
+While a scene has her the game's own hands are drawn on her arms, as it moves them (`scene_hands`); not in the pod. On the floor where the second level begins they are the player's own, in the suit's
+gloves, though the view is the game's (`Moments::lies`; `--orders "raise 0.13 -0.1 0.42"` holds both before the eyes).
 
 ## Clothes and gear (family 20, CA_CHARACTER)
 
@@ -203,7 +204,8 @@ The original's picture is what is aimed at, not a limit. What is kept though the
 - A flare's smoke, while a hand has it, where cards do not stay so: each of its cards faces the eyes by itself. All of them facing one way, as elsewhere, they were seen edge on from the hand that holds it. Out of the hand it turns as all smoke does.
 - What moves by the game's clock (smoke, flames, sparks, the dust in beams) goes evenly from picture to picture (`--no-steady-smoke`: without; "Smoke that goes evenly" below).
 - That smoke is off to begin with (`--flare-smoke`, the panel's Effects tab): white and at arm's length it took most of the view. Its flame, sparks and glow are always there.
-- A flare's flame burns as strong as `kFlame` says, by eye. In its material it has a strength of 0, by which the game's own shader multiplies.
+- A flare's flame is made by eye, from a picture of the original: short (about 4.5 times as tall as the flare is wide), white hot, orange only at its tips. In this build's data its material has a strength of 0 in
+  every level, by which the game's own shader multiplies, and its own renderer on the PC shows none. Its puffs grow broad and dark red as they age, so only the first 0.35 of each one's life is seen (`kBurns`, `particles.cpp`).
 - A flare's smoke and flames rise. The game has them go along the flare, whichever way that points, and swing with it. Here each puff leaves the way the burning end points, bends up and stays in the world
   where it is (`LevelRenderer::set_free`); sparks fly from where they were struck.
 
@@ -269,6 +271,9 @@ Two hard edges in strong light had other causes. How bright the frame is behind 
 red had just passed 1 was taken for one, twelve times too bright, in speckled patches; it now goes over little by little. And smoke under 0.4% was left out, which next to a flare is seen: it now begins from nothing there.
 
 The small picture holds light, not yet toned: what lies in it is mixed with the frame as light and toned once, together (`curve.glsl`, `temporal.frag`).
+Light of a strong colour keeps its own hue on the way there (`as_light.glsl`). It was toned, which cuts its strongest part at 1, and made as bright again as it had been, which gave what was cut to the other parts, and
+once more over the frame: a flare's glow, (1, 0.12, 0) in the game, was yellow. Against toning the sum once, 60,000 colours over greys: deep ones were off by 4.0 of 255 (95% under 23, at most 100) and are by 0.2 (2.1, 5.6);
+greys by 0.3 both ways. It is 37 instructions of 458 in `particles.frag`, with as many registers. Not timed on the headset.
 
 ### Smoke that goes evenly
 
@@ -405,6 +410,14 @@ What was found, and what follows from it:
   settings alternated within one run are compared here. And in play the size wanders by 0.04 for one setting: what is under that is given in cycles, not in size.
 - The clock was 599 MHz in all of this, the headset on its charger at 42 degrees; 640 has been seen (above), which is 7% more of everything.
 
+### Faint lamps by turns: tried, and taken out
+
+For a day (2026-12-27) a pixel worked out every other one of its cell's faint lamps, twice as strong, and its neighbors the rest, the other way round in another frame, for the smoothing over time to put together. It saved
+0.3 million cycles of the room's 8.75 in the heavy room and 0.57 of 9.62 with a flare lit. In the headset lights flickered and had a checkerboard. Two reasons in the code, neither of which the shimmer check
+(0.02 to 0.1 of 255 more) could show: what was faint went by the middle of a cell, so where the strong lamps do not reach, in their shadow or beside a spot's cone, the faint ones were all the light there is, and one
+pixel had none of it and the next twice; and where foveation shades blocks of 2 x 2, `gl_FragCoord` is the same way round in every block, so all of them changed over at once. Whatever goes by a pixel's place has to
+be thought through for the second, which only the headset has.
+
 ### A flare, and frames that are missed
 
 What a lit flare did to the frame rate in that room was three things (2026-12-26, builds 67 to 69, the headset at 599 MHz, walks of 14 s to and fro):
@@ -438,6 +451,7 @@ The panel's Effects tab, to see what each costs (`render/effects.h`):
 | Fog | `--no-fog` |
 | Light shafts | `--no-shafts` |
 | All three mixed as light, else as the display has them | `--no-mixed` |
+| Fog and beams smoothed over time with the frame, else laid on after | `--fog-first 0` |
 | Clothes: their dirt, wear, folds and fuzz | `--no-clothes` |
 | Things and people lit by the walls about them | `--no-probes` |
 | A card of smoke keeps the way it faced as it began; without, a cloud turns after the eyes | `--no-smoke-stays` |
@@ -447,8 +461,30 @@ The panel's Effects tab, to see what each costs (`render/effects.h`):
 | Smoke as soft balls (off to begin with) | `--round-smoke` |
 
 Where smoke and fog find what is behind them (`--smoke-depths`, `TemporalOptions::depths`; the same picture each way, to the pixel for 0 and 1): 0 in the frame, before all else, as it was;
-1, what is used, there too, but only once a card's own picture has something to show at that pixel; 2 in a picture of the frame's depths alone that is as small as the smoke's ("Small depths" in the
-panel). "The heavy room, pass by pass" has what each takes.
+1, what is used, there too, but only once a card's own picture has something to show at that pixel; 2 in a picture of the frame's depths alone that is as small as the smoke's;
+3 ("Depths at hand" in the panel) in the depths the smoke's pass has itself: the frame's are laid there first anyway, to test by, and with the engine's patch to SDL the same pass then reads them
+as an input attachment, from the tile (`depth_input.h`). No look into memory and no pass more: what 2 saved, without what it cost, is the hope; not timed on the headset yet, so off.
+On the PC 0, 1 and 3 are the same to the byte in four still views with smoke, and Vulkan's validation has nothing on it, for one eye or two. "The heavy room, pass by pass" has what each takes.
+
+**Where fog and beams end at a thing** (`--fog-first 1`, `TemporalOptions::fog_first`; "Fog smoothed" in the panel). They are drawn in the smoke's pass, into a second picture of their own
+(`haze.glsl`, LAID), and go onto each of the frame's samples before those are blended with the last frames'. Laid over what the smoothing had made, as the smoke is, they ended
+in the frame's own steps: on the Quest that is drawn at 0.5 to 0.65 and shown at 1.2, so steps two pixels large and more along an edge that is smooth without fog. (Seen best at the lit
+window high up in the second level's hall, behind the door by the ladder's top.) Two cheaper ways were not enough: the depths of five samples weighed by how near they were taken, and
+how much of a pixel is the near thing's read from the smoothed colours, which says nothing where both sides are dark. With the smoke stay: a flare's glow in a hand, which moves, and all of it
+if the picture is sharpened (RCAS). A sample takes the fog's texel that it
+lies in: that one looked behind itself at that sample, or at one beside it. At first the depths of the four about it were compared too, which took 24 registers in place of 13 and cost this pass 1.6 to 1.9
+million cycles, with `--fog-first 0` as well. Timed on the headset in the heavy room (2026-12-27, four rounds by turns, at 1.0): this pass 5.3 against 4.5 with it off, 6.0 against 5.2 with a flare lit, and 0.1 to 0.2
+more in the smoke's own.
+
+Mixing them as light was three quarters of what that step cost (780 of 900 instructions, five times for each pixel shown), so it is done where they are drawn (`haze.glsl`, LAY; `over_toned` in `curve.glsl`): the look into the
+frame for its depth has its colour, too. Their picture then has what is to be added to the frame and how much of it that hides, and the smoothing multiplies and adds: 1377 instructions in place of 2199, one register
+fewer; fog.frag 71 to 181, shaft.frag 19 to 202. (Counted for the Adreno 740 by Mesa's compiler.) On the headset, two rounds by turns as above, whose times
+are from before it: the smoothing pass 4.9 million cycles against 4.4 with `--fog-first 0`, 5.1 against 4.8 with a flare lit; so fog on the frame's samples takes 0.5 and 0.35 of it in place of 0.9 and 0.95, and about 0.1 of
+the smoke's pass as before. Of several over each other each is mixed with the frame
+alone, so they are a little too bright together. Worked out for random colours, of 255: one 0.1 off, two thin ones 0.4, four 1.3, eight 3.4; two strong ones 5, four 13. `--fog-first 0` has it exact.
+
+Fog in the room's own pass, reading colour and depth out of the tile's memory, was looked into first: what lies over each other would have to be read and written in order, and the headset's driver has no
+VK_EXT_rasterization_order_attachment_access (nor has NVIDIA's on the PC).
 
 ## The visor
 
@@ -665,6 +701,23 @@ It crawls more than the stretched picture, whose blur hides it, and as much as o
 frame, million cycles; RCAS on, foveation high): 130% whole 16.6, 100% shown at 130% 14.8, 85% shown at 130% 13.4, 85%
 stretched 10.0. So the pass costs about 3.4 more than the stretched picture's; for the same time about 92% stretched or 85%
 upscaled can be had, and the second is better by every figure but crawl. Nine samples in place of five looked the same.
+
+**A smaller final size in place of a smaller drawn one** (`--check-shimmer 1 --part p --shown q`; not built). Enlarging takes about 1.6 to 1.8 million cycles less to 100% than to 120%, for which the room can be drawn
+larger. Pairs that by that reckoning cost the same (2026-12-27; of the 120%, a side; the range over still, looking about, walking and turning; the 100% stretched as a compositor would):
+
+| | drawn, shown | error | detail | crawl |
+|---|---|---|---|---|
+| tech_hub, at the least size | 0.42, 1 | 1.88-2.47 | 68-72 | 0.92-2.60 |
+| | 0.57, 0.83 | 1.92-2.44 | 64-68 | 0.49-1.83 |
+| the second level's hall | 0.42, 1 | 0.59-0.76 | 74-76 | 0.61-1.21 |
+| | 0.57, 0.83 | 0.60-0.74 | 73-75 | 0.32-0.95 |
+| tech_hub, a room of the usual sort | 0.6, 1 | 1.36-1.85 | 76-81 | 0.68-2.24 |
+| | 0.71, 0.83 | 1.79-2.26 | 66-71 | 0.40-1.70 |
+| the second level's hall | 0.6, 1 | 0.45-0.56 | 82-84 | 0.40-1.07 |
+| | 0.71, 0.83 | 0.56-0.68 | 75-78 | 0.33-0.83 |
+
+So the enlarging is worth what it costs. At the least size the two are alike but for the crawl, and elsewhere 120% is better. What is left for it is time where even the least size is too much, at the price of a size that changes,
+which was seen in the headset once (above: enlarged to at most 1.5 times what is drawn).
 
 ## Space warp
 

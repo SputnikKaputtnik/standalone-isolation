@@ -2,6 +2,7 @@
 #include "test_framework.h"
 
 #include "viewer/wheel.h"
+#include "../tools/recomp/runtime/wheel_alone.h"
 
 using namespace iso;
 using V = Wheel::V;
@@ -139,4 +140,38 @@ TEST(wheel_comes_along) {
     CHECK(gt3r::render::length(p.wheel.middle() - was) < 1e-4f); // looked round
     p.head = p.head + V{0.5f, 0, 0}, p.step(B, 0.1f);
     CHECK(near(p.wheel.middle().x - was.x, 0.4f, 1e-3f) && p.wheel.middle().y == was.y); // walked
+}
+
+// What the headset gets of the game's wheel (runtime/wheel_alone.h).
+TEST(wheel_is_shown_only_without_what_lies_round_it) {
+    // A frame of the game's: what lies round the wheel, itself, more round it; and whether any of that but the wheel went through.
+    const auto frame = [](WheelAlone& w, bool wheel, int64_t now) {
+        bool other = wheel_lets(&w, 0, now);
+        if (wheel) CHECK(wheel_lets(&w, 1, now));
+        other |= wheel_lets(&w, 0, now) != 0;
+        wheel_frame_done(&w);
+        return other;
+    };
+    WheelAlone w{};
+    int64_t now = 1000;
+    CHECK(frame(w, false, now) && !wheel_seen(&w)); // as ever
+    for (int opening = 0; opening < 2; opening++) { // (and again: nothing is left of the last time)
+        wheel_up(&w, 1, now);
+        CHECK(!wheel_seen(&w));
+        for (int i = 0; i < 40; i++) CHECK(!frame(w, false, now += 28) && !wheel_seen(&w)); // it is long in coming: nothing in its place
+        CHECK(!frame(w, true, now += 28) && !wheel_seen(&w)); // (the headset may still have the one before)
+        CHECK(!frame(w, true, now += 28) && wheel_seen(&w));
+        CHECK(!frame(w, false, now += 28) && wheel_seen(&w)); // left out once: it does not blink
+        wheel_up(&w, 1, now), wheel_up(&w, 0, now);
+        CHECK(!wheel_seen(&w));
+        CHECK(!frame(w, true, now + 100) && !frame(w, true, now + 340) && !wheel_seen(&w)); // it fades: still alone, and no longer shown
+        CHECK(frame(w, false, now += 360));
+    }
+    // It comes on in the middle of a frame that has the dark already: that one does not count.
+    WheelAlone late{};
+    CHECK(wheel_lets(&late, 0, now));
+    wheel_up(&late, 1, now);
+    CHECK(wheel_lets(&late, 1, now) && !wheel_lets(&late, 0, now));
+    wheel_frame_done(&late);
+    CHECK(!wheel_seen(&late));
 }

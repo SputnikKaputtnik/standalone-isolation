@@ -208,6 +208,17 @@ static void wheel_light(void) {
     if (!up) let_go(&out);
     run(UNLOCK, layers + 8, 0, 0, 0);
 }
+// The bar of her health, with the torch's battery in it, is never shown. Its film (WEAPONSTUFF.GFX) has a word for that, which the game gives it at the hardest setting alone, from these two
+// functions, as the film begins: the bar then stays hidden whatever would show it. Said after the game has said its own; the game's own mark of it (+0x2B3) stays, as that takes the ammunition's count, too.
+static uint64_t shows_health;
+void health_shown(void) { shows_health = first ? first() : 0; }
+void health_hidden(void) {
+    enum { FILM_IS = 0xD0CB60, HUD_OFF = 0x2407329 };
+    const uint64_t hud = shows_health;
+    shows_health = 0;
+    if (hud && AT(uint8_t, hud + 0x44) && AT(uint64_t, hud + 0xA0)) run(FILM_IS, hud, HUD_OFF, 1, 0);
+}
+
 void wheel_says(void) {
     const uint64_t call_of = first ? first() : 0, with = call_of ? AT(uint64_t, call_of + 0x10) : 0;
     static const char* const none = "";

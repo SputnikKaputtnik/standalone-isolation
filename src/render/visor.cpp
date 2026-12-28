@@ -2,6 +2,7 @@
 // smoothing over time, into the particles' own picture. What it mirrors (the face, the room) is not drawn. docs/RENDERER.md, "The visor".
 #include "render/level_renderer.h"
 
+#include "render/depth_input.h"
 #include "render/shaders/spirv/visor_frag.h"
 #include "render/shaders/spirv/visor_frag_over.h"
 #include "render/shaders/spirv/visor_vert.h"
@@ -189,7 +190,7 @@ void LevelRenderer::gather_visors() {
 // over: as make_particle_pipeline has it, but never in the frame's own pass.
 void LevelRenderer::make_visor_pipeline(int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views) {
     if (visors_.empty()) return;
-    const bool small = over == 3;
+    const bool small = over >= 3;
     if (SDL_GPUGraphicsPipeline*& made = visor_pipelines_[over]; !made) {
         SDL_GPUShader* const vs = views > 1 ? gpu_.create_shader({shaders::visor_vert_multiview_spv, sizeof shaders::visor_vert_multiview_spv, "", "", "", ""}, true, 1, 2, 3)
                                                   : gpu_.create_shader({shaders::visor_vert_spv, sizeof shaders::visor_vert_spv, "", "", "", ""}, true, 1, 2, 3);
@@ -205,7 +206,7 @@ void LevelRenderer::make_visor_pipeline(int over, SDL_GPUTextureFormat color, SD
         b.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE, b.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
         b.src_alpha_blendfactor = small ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ZERO, b.dst_alpha_blendfactor = small ? SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA : SDL_GPU_BLENDFACTOR_ONE;
         b.color_blend_op = b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-        targets[1].format = second, targets[1].blend_state.enable_color_write_mask = true;
+        targets[1].format = small ? LevelRenderer::kSmall : second, targets[1].blend_state.enable_color_write_mask = true;
         SDL_GPUGraphicsPipelineCreateInfo info{};
         info.vertex_shader = vs, info.fragment_shader = fs;
         info.vertex_input_state = {&buffer, 1, has, 2};
@@ -214,13 +215,14 @@ void LevelRenderer::make_visor_pipeline(int over, SDL_GPUTextureFormat color, SD
         info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
         info.depth_stencil_state.enable_depth_test = small;
         info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
-        info.target_info = {targets, small ? 1 : Uint32(over), small ? second : SDL_GPU_TEXTUREFORMAT_INVALID, small, 0, 0, 0};
+        info.target_info = {targets, small ? 2 : Uint32(over), small ? second : SDL_GPU_TEXTUREFORMAT_INVALID, small, 0, 0, 0};
 #ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER
         if (views > 1) {
             info.props = SDL_CreateProperties();
             SDL_SetNumberProperty(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER, views);
         }
 #endif
+        if (over == 4) depth_input(info, 2);
         made = SDL_CreateGPUGraphicsPipeline(gpu_.device(), &info);
         if (info.props) SDL_DestroyProperties(info.props);
         SDL_ReleaseGPUShader(gpu_.device(), vs), SDL_ReleaseGPUShader(gpu_.device(), fs);

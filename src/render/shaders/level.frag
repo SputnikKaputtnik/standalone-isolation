@@ -395,7 +395,10 @@ void main() {
         const half off = cue.w > 0.0 ? 1.0 - smoothstep(0.6, 1.0, length(v_pos - cue.xyz) / cue.w) : 1.0;
         color += vec3(0.05, 0.36, 1.0) * (button.y * off * (cue.w > 0.0 ? 1.0 : cover));
     }
-    else if (glows == 3) color += vec3(0.02, 0.5, 0.075) * button.x * button.x; // (squared: its pulse is seen as even)
+    else if (glows == 3) { // (squared: its pulse is seen as even; a red button's own red is held back meanwhile, or the two would be orange)
+        color.r = mix(color.r, min(color.r, color.g), min(button.x * 1.5, 1.0));
+        color += vec3(0.02, 0.5, 0.075) * button.x * button.x;
+    }
     if (look.w > 0.5) color = albedo * cover;
     else {
         const half past = (has & (EMISSIVE | BLENDED)) == EMISSIVE && eye[1].w > 0.5 ? brightness(color) * (1.0 / BEYOND_WHITE) : 0.0;

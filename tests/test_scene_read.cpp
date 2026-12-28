@@ -4,6 +4,7 @@
 extern "C" {
 #include "../tools/recomp/runtime/scene.h"
 #include "../tools/recomp/runtime/own_view.h"
+#include "../tools/recomp/runtime/radios.h"
 #include "../tools/recomp/runtime/terminal.h"
 #include "formats/level.h"
 }
@@ -266,6 +267,36 @@ TEST(the_shower_is_used_without_its_animation) {
     const size_t moves = link(0x4183E21A, 0x06D322FB, 0xB27B202F, 1), hides = link(0x4183E21A, 0x06D322FB, 0x5346BA84, 0xED356CAC), sound = link(0x4183E21A, 0x06D322FB, 0xD65740F7, 3);
     CHECK(terminal_script(data.data(), data.size()) == 2);
     CHECK((to(moves) == E{0xD8362560, 0x539D4314}) && (to(hides) == E{0x5346BA84, 0xC9AE9127}) && (to(sound) == E{0xD65740F7, 3}));
+}
+
+// A radio is known by where it is among a level's scripts; no other thing with the same icon is.
+TEST(radios_are_known_among_what_can_be_used) {
+    alignas(8) uint8_t record[0xB0] = {};
+    auto is = [&](uint32_t icon, uint32_t where) { std::memcpy(record + 0x58, &icon, 4), std::memcpy(record + 0x5C, &where, 4); return by_touch(uint64_t(record)) != 0; };
+    for (size_t i = 1; i < sizeof radios / sizeof *radios; i++) CHECK(radios[i - 1] < radios[i]);
+    for (const uint32_t r : radios) CHECK(is(0x447656CD, r) && !is(0x1321FBF7, r));
+    CHECK(is(0x447656CD, 0x8097F0B7) && !is(0x447656CD, 0x4920AD35) && !is(0x447656CD, 0) && !is(0x447656CD, 0xFFFFFFFF)); // the one over the ladder; a door beside it
+}
+
+// The fence's button: pressed at once, without its animation; and only in the level with that fence, the same button being in others.
+TEST(the_fences_button_is_pressed_without_its_animation) {
+    using E = std::array<uint32_t, 3>;
+    for (const bool there : {true, false}) {
+        std::vector<uint8_t> data;
+        auto link = [&](uint32_t from, uint32_t when, uint32_t to, uint32_t what) {
+            const uint32_t v[8] = {0x77EF54E0, uint32_t(data.size()), from, 77, when, to, 5, what};
+            data.resize(data.size() + 32), std::memcpy(data.data() + data.size() - 32, v, 32);
+            return data.size() - 32;
+        };
+        auto to = [&](size_t at) { std::array<uint32_t, 3> e; std::memcpy(e.data(), data.data() + at + 20, 12); return e; };
+        const size_t who = link(0x6CF5C55A, 0xE1A577B9, 0xF87678E0, 1), sound = link(0x1312514D, 0xDE4F553F, 0x6CF5C55A, 4), hides = link(0x1312514D, 0xDE4F553F, 0x675500EB, 0xED356CAC), busy = link(0xB96C0FC4, 0x8F6A281E, 0xF36FD11D, 0x0FB38570);
+        const size_t asks = link(0xB96C0FC4, 0x8F6A281E, 0x1312514D, 2), off = link(0x1312514D, 0xDE4F553F, 0x2FBFC7C5, 3);
+        link(0x8901FDD6, 0xFE677987, 0x404725E0, 0xDABD2BBF), link(0xBC6BB137, 0x77F04F36, 0x675500EB, 0xC9AE9127), link(0x675500EB, 0x0FD3982A, 0xF36FD11D, 0x04004FE5);
+        if (there) data.resize(data.size() + 4), std::memcpy(data.data() + data.size() - 4, std::array<uint32_t, 1>{0x48A8EE82}.data(), 4);
+        CHECK(terminal_script(data.data(), data.size()) == (there ? 3 : 0));
+        CHECK((to(who) == (there ? E{0x404725E0, 5, 0xDABD2BBF} : E{0xF87678E0, 5, 1})) && (to(hides) == E{0x675500EB, 5, there ? 0xC9AE9127 : 0xED356CAC}) && (to(busy) == E{0xF36FD11D, 5, there ? 0x04004FE5u : 0x0FB38570u}));
+        CHECK((to(sound) == E{0x6CF5C55A, 5, 4}) && (to(asks) == E{0x1312514D, 5, 2}) && (to(off) == E{0x2FBFC7C5, 5, 3}));
+    }
 }
 
 // A vent's opening: the barrier is not put up as she steps before it, and once inside she is told to be in it, by a link that was done already.
