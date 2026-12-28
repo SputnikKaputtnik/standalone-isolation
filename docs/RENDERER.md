@@ -691,6 +691,23 @@ frame, million cycles; RCAS on, foveation high): 130% whole 16.6, 100% shown at 
 stretched 10.0. So the pass costs about 3.4 more than the stretched picture's; for the same time about 92% stretched or 85%
 upscaled can be had, and the second is better by every figure but crawl. Nine samples in place of five looked the same.
 
+**A smaller final size in place of a smaller drawn one** (`--check-shimmer 1 --part p --shown q`; not built). Enlarging takes about 1.6 to 1.8 million cycles less to 100% than to 120%, for which the room can be drawn
+larger. Pairs that by that reckoning cost the same (2026-12-27; of the 120%, a side; the range over still, looking about, walking and turning; the 100% stretched as a compositor would):
+
+| | drawn, shown | error | detail | crawl |
+|---|---|---|---|---|
+| tech_hub, at the least size | 0.42, 1 | 1.88-2.47 | 68-72 | 0.92-2.60 |
+| | 0.57, 0.83 | 1.92-2.44 | 64-68 | 0.49-1.83 |
+| the second level's hall | 0.42, 1 | 0.59-0.76 | 74-76 | 0.61-1.21 |
+| | 0.57, 0.83 | 0.60-0.74 | 73-75 | 0.32-0.95 |
+| tech_hub, a room of the usual sort | 0.6, 1 | 1.36-1.85 | 76-81 | 0.68-2.24 |
+| | 0.71, 0.83 | 1.79-2.26 | 66-71 | 0.40-1.70 |
+| the second level's hall | 0.6, 1 | 0.45-0.56 | 82-84 | 0.40-1.07 |
+| | 0.71, 0.83 | 0.56-0.68 | 75-78 | 0.33-0.83 |
+
+So the enlarging is worth what it costs. At the least size the two are alike but for the crawl, and elsewhere 120% is better. What is left for it is time where even the least size is too much, at the price of a size that changes,
+which was seen in the headset once (above: enlarged to at most 1.5 times what is drawn).
+
 ## Space warp
 
 `--space-warp` (with temporal antialiasing): the headset's runtime makes every other frame, from each pixel's motion and

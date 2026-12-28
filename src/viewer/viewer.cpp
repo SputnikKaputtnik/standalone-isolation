@@ -39,7 +39,7 @@ using namespace iso;
 namespace {
 constexpr const char* kKept = "display.txt"; // (the Quest app's, in its files)
 
-struct Options { Effects effects; bool missing = false, late = false; float exposure = 0; /* 0: as the game finds it */ std::filesystem::path level; std::string shot, live, people, game, player; std::vector<std::string> game_settings; std::string press, go, orders, try_hands, try_moves, try_thing, try_screen, try_use, try_grips; double try_particles = 0, try_stop = 0; float try_button[2] = {}; Quality quality = kHere; int live_at = 0, live_run = 0, try_scroll = 0; std::string shot_motion; bool movers = true; gr::Vec3 at; float heading = 0, pitch = 0; int width = 1600, height = 900, msaa = 4, frames = 0, foveation = 0; float eye_scale = 1; int check = 0; bool xr = false, half_rate = true; bool taa = false, space_warp = false, check_shimmer = false, panel = false, check_display = false, dynamic = false, check_dynamic = false, made_head = false, still = false; float field = 0; bool check_sizes = false; float check_turn = 0; bool upscale = false; float dynamic_room = 0.1f, dynamic_least = 0.5f, part = 0; Sharpening sharpening = Sharpening::Off; float rcas = 0.5f; bool qsr_quality = true; std::string trace; Comfort comfort; TemporalOptions temporal; Culling culling; int bounce_parts = 8; Look look; ShadowOptions shadows; bool torch = false, lenses = true; float try_lenses = 0; int refresh = 72; };
+struct Options { Effects effects; bool missing = false, late = false; float exposure = 0; /* 0: as the game finds it */ std::filesystem::path level; std::string shot, live, people, game, player; std::vector<std::string> game_settings; std::string press, go, orders, try_hands, try_moves, try_thing, try_screen, try_use, try_grips; double try_particles = 0, try_stop = 0; float try_button[2] = {}; Quality quality = kHere; int live_at = 0, live_run = 0, try_scroll = 0; std::string shot_motion; bool movers = true; gr::Vec3 at; float heading = 0, pitch = 0; int width = 1600, height = 900, msaa = 4, frames = 0, foveation = 0; float eye_scale = 1; int check = 0; bool xr = false, half_rate = true; bool taa = false, space_warp = false, check_shimmer = false, panel = false, check_display = false, dynamic = false, check_dynamic = false, made_head = false, still = false; float field = 0; bool check_sizes = false; float check_turn = 0; bool upscale = false; float dynamic_room = 0.1f, dynamic_least = 0.5f, part = 0, shown = 1; Sharpening sharpening = Sharpening::Off; float rcas = 0.5f; bool qsr_quality = true; std::string trace; Comfort comfort; TemporalOptions temporal; Culling culling; int bounce_parts = 8; Look look; ShadowOptions shadows; bool torch = false, lenses = true; float try_lenses = 0; int refresh = 72; };
 
 // What a quality says, where it is used.
 void use(Options& o) {
@@ -104,6 +104,7 @@ Options read_options(int argc, char** argv) {
         else if (a == "--dynamic") o.dynamic = true;
         else if (a == "--no-dynamic") o.dynamic = false;
         else if (a == "--dynamic-least") o.dynamic_least = std::strtof(next(), nullptr);
+        else if (a == "--shown") o.shown = std::strtof(next(), nullptr); // (--check-shimmer: and enlarged to so much of a side only, which a compositor stretches)
         else if (a == "--part") o.part = std::strtof(next(), nullptr); // (held at this scale, whatever the load)
         else if (a == "--check-dynamic") o.check_dynamic = true;       // (another size every 8 frames)
         else if (a == "--made-head") o.made_head = true; // (turning by the frame's number, so that two runs can be compared)
@@ -1711,7 +1712,7 @@ void check_shimmer(gr::GpuContext& gpu, LevelRenderer& level, const Target& targ
         Look look = o.look;
         look.ambient = std::max(look.ambient, 0.05f);
         const int pw = m.part ? int(float(w) * o.part / 8 + 0.01f) * 8 : w, ph = m.part ? int(float(h) * o.part / 8 + 0.01f) * 8 : h;
-        temporal.set_part(pw, ph, m.upscale ? w : 0, m.upscale ? h : 0);
+        temporal.set_part(pw, ph, m.upscale ? int(std::lround(float(w) * o.shown)) : 0, m.upscale ? int(std::lround(float(h) * o.shown)) : 0);
         const SDL_Rect at = temporal.part();
         look.bias = temporal.bias(m.options), level.culling.faint_turns = m.turns;
         SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu.device());
@@ -1787,7 +1788,7 @@ void check_shimmer(gr::GpuContext& gpu, LevelRenderer& level, const Target& targ
                     if (f < kWarm) continue;
                     std::vector<Uint8> px = read_picture(gpu, target);
                     const size_t n = size_t(f - kWarm);
-                    if (modes[m].part && !modes[m].upscale) { // as a compositor would: between the four pixels around
+                    if (temporal.shown_width() < w || temporal.shown_height() < h) { // as a compositor would: between the four pixels around
                         const std::vector<Uint8> small = px;
                         const int sw = temporal.shown_width(), sh = temporal.shown_height();
                         for (int y = 0; y < h; y++)
