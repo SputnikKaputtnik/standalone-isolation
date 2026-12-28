@@ -79,7 +79,9 @@ files. They must be there, not on shared storage.
 - **What hides what** (the largest of those, `software_z_wait`) is left out since (`none_hidden`, `steps.c`). Its workers drew the level's occluders in software for the game's own lists of what to draw, and nobody sees
   that picture. The kick (0x1240070) has a way for when it is switched off: each view is told that nothing is hidden (`view + 0x328`, +0xD0 = 0), no work is given out, and the wait finds nothing to wait for. Only those
   lists read it (0x129d700, a test of each object); they double as they fill. On the PC, whose workers are quick, the wait was nothing already, but the lists take less without the test: 0.44 to 0.23 ms
-  in TECH_Comms, 0.19 to 0.08 in the shops, 0.07 in the reactor either way. The scene we are handed is the same. Not timed on the headset yet. `ISO_LEAVE_OUT` with the other names has it as before.
+  in TECH_Comms, 0.19 to 0.08 in the shops, 0.07 in the reactor either way. The scene we are handed is the same. On the headset, the walk of the table
+  above, two runs each by turns (2026-12-27): a frame's work 22.7 and 22.6 ms against 25.3 and 26.3 with the test, the steps 14.5 to 15.1 against 17.2 to 18.4, the scene handed over after 10.5 ms against 13.6;
+  frames begun late 4% and 4% against 17% and 31%. `ISO_LEAVE_OUT` with the other names has it as before.
 - The game's own drawing is left out (`tools/recomp/runtime/steps.c`): `ISO_STEPS=1` measures its steps, `ISO_LEAVE_OUT=none` does all.
   One of them did more than draw: radiosity_prepare_common empties the buffer that the next level's bounce light streams through. Left out, the second level's load waited for room in it for ever; so
   that emptying (0x1241720) is still done once a frame.

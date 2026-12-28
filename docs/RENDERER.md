@@ -471,7 +471,7 @@ window high up in the second level's hall, behind the door by the ladder's top.)
 how much of a pixel is the near thing's read from the smoothed colours, which says nothing where both sides are dark. With the smoke stay: a flare's glow in a hand, which moves, and all of it
 if the picture is sharpened (RCAS). A sample takes the fog's texel that it
 lies in: that one looked behind itself at that sample, or at one beside it. At first the depths of the four about it were compared too, which took 24 registers in place of 13 and cost this pass 1.6 to 1.9
-million cycles, with `--fog-first 0` as well. Timed on the headset in the heavy room (2026-12-27, two rounds by turns, at 1.0): this pass 5.2 against 4.6 with it off, 6.0 against 5.3 with a flare lit, and 0.1 to 0.2
+million cycles, with `--fog-first 0` as well. Timed on the headset in the heavy room (2026-12-27, four rounds by turns, at 1.0): this pass 5.3 against 4.5 with it off, 6.0 against 5.2 with a flare lit, and 0.1 to 0.2
 more in the smoke's own.
 
 ## The visor
