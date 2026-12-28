@@ -4,7 +4,25 @@
 #extension GL_GOOGLE_include_directive : require
 layout(location = 0) flat in int v_layer;
 layout(set = 3, binding = 0) uniform Where { vec4 drawn, one; }; // DEPTH: where in the frame it was drawn: top left, size; one over this picture's size. Else the part of the picture that is used; one over the target's; z: 1 if that encodes sRGB itself
-#if defined(DEPTH) || defined(DEPTHS)
+#if defined(LAY)
+// Smoke and fog onto the frame's own samples, before those are smoothed over time (TemporalOptions::smoke_first): where they end at a thing is then as smooth as the thing's edge.
+layout(set = 2, binding = 0) uniform highp sampler2DArray u_color; // the frame; alpha: its depth
+layout(set = 2, binding = 1) uniform highp sampler2DArray u_added; // light, not toned; how much it hides
+layout(set = 3, binding = 1) uniform Lay { vec4 part, added; };    // where in the frame it was drawn, its top left, its bottom right pixel; the part of u_added that is used; 1: mixed as light
+layout(location = 0) out highp vec4 o_color;
+#include "curve.glsl"
+#include "small.glsl"
+void main() {
+    const highp vec4 c = texelFetch(u_color, ivec3(gl_FragCoord.xy, v_layer), 0);
+    const vec4 s = added_at((gl_FragCoord.xy - part.xy) / (part.zw - part.xy + 1.0), c.a);
+    o_color = c;
+    if (max(s.a, max(s.r, max(s.g, s.b))) <= 0.0002) return;
+    o_color.rgb = through(c.rgb, s);
+    // (The smoothing is told by the depth's sign where smoke is that can be seen: two steps of 255, in about the display's space. Fog alone stands as still as what it lies over.)
+    const vec3 by = abs(sqrt(max(o_color.rgb, vec3(0.0))) - sqrt(max(c.rgb, vec3(0.0))));
+    if (max(by.r, max(by.g, by.b)) > 0.008) o_color.a = -max(c.a, 1e-7);
+}
+#elif defined(DEPTH) || defined(DEPTHS)
 layout(set = 2, binding = 0) uniform highp sampler2DArray u_color; // the frame; alpha: its depth
 #ifdef DEPTHS
 // The frame's depths alone, as small as that picture (TemporalOptions::small_depths). Each pixel of smoke, layer over layer, looked into the frame for what is behind it:

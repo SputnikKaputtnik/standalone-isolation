@@ -205,6 +205,8 @@ Options read_options(int argc, char** argv) {
         else if (a == "--no-helmet-shade") o.effects.helmet = false;
         else if (a == "--no-probes") o.effects.probes = false;
         else if (a == "--no-mixed") o.temporal.mixed = false;
+        else if (a == "--smoke-first") o.temporal.smoke_first = std::atoi(next()) != 0;
+        else if (a == "--wafts") o.temporal.wafts = std::strtof(next(), nullptr);
         else if (a == "--fog-first") o.temporal.fog_first = std::atoi(next()) != 0;
         else if (a == "--sparks") o.temporal.sparks = std::clamp(std::atoi(next()), 0, 2);
         else if (a == "--dynamic-room") o.dynamic_room = std::clamp(float(std::atof(next())), 0.02f, 0.4f);
@@ -449,7 +451,7 @@ void write_picture(gr::GpuContext& gpu, const Target& t, const std::string& path
 // What the options ask of the picture, as the debug panel has it.
 Display display_of(const Options& o) {
     Display d;
-    d.msaa = o.msaa, d.taa = o.taa, d.fall = o.temporal.fall, d.blend = o.temporal.blend, d.scale = o.eye_scale, d.upscale = o.upscale, d.dynamic = o.dynamic, d.room = o.dynamic_room, d.forms = o.culling.forms, d.sparks = o.temporal.sparks, d.fog_first = o.temporal.fog_first, d.least = o.dynamic_least;
+    d.msaa = o.msaa, d.taa = o.taa, d.fall = o.temporal.fall, d.blend = o.temporal.blend, d.scale = o.eye_scale, d.upscale = o.upscale, d.dynamic = o.dynamic, d.room = o.dynamic_room, d.forms = o.culling.forms, d.sparks = o.temporal.sparks, d.fog_first = o.temporal.fog_first, d.smoke_first = o.temporal.smoke_first, d.least = o.dynamic_least;
     d.sharpening = o.sharpening, d.rcas = o.rcas, d.qsr_quality = o.qsr_quality, d.space_warp = o.space_warp, d.foveation = o.foveation, d.reflections = int(o.look.reflections), d.quality = o.quality, d.effects = o.effects, d.mixed = o.temporal.mixed, d.lenses = o.lenses, d.depths = o.temporal.depths, d.graded = o.look.graded, d.bounce = o.look.bounce > 0, d.shadows = o.shadows, d.torch = o.torch, d.refresh = o.refresh, d.comfort = o.comfort;
     return d;
 }
@@ -720,7 +722,7 @@ int run_headset(Options& o) {
         o.quality = display.quality, o.shadows = display.shadows, use(o);
         o.culling.forms = display.forms;
         if (level) level->culling = o.culling, level->shadows = o.shadows, level->thin = {o.quality.smoke, o.quality.puffs}, level->glow_reach = o.quality.glow, level->try_torch = display.torch, level->cards = display.comfort.cards, level->effects = o.effects = display.effects;
-        o.temporal.mixed = display.mixed, o.temporal.depths = display.depths, o.temporal.sparks = display.sparks, o.temporal.fog_first = display.fog_first;
+        o.temporal.mixed = display.mixed, o.temporal.depths = display.depths, o.temporal.sparks = display.sparks, o.temporal.fog_first = display.fog_first, o.temporal.smoke_first = display.smoke_first;
         if (level) level->bounce_parts = display.bounce ? o.bounce_parts : 0;
         session->set_settings(settings);
         std::printf("display: %d x %d", w, h);

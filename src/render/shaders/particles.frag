@@ -10,6 +10,9 @@ layout(location = 0) in vec4 v_color;
 layout(location = 1) in vec4 v_uv;
 layout(location = 2) in vec2 v_mix;
 layout(location = 0) out vec4 o_color;
+#ifdef FIRST // smoke, onto the frame before that is smoothed over time (TemporalOptions::smoke_first): into the second picture; of the first it hides what is there, a flame behind it
+layout(location = 1) out vec4 o_first;
+#endif
 layout(set = 2, binding = 0) uniform mediump sampler2D t_picture;
 #ifdef ROUND
 layout(set = 2, binding = 1) uniform mediump sampler3D t_wisps;
@@ -136,4 +139,7 @@ void main() {
 #endif
     if (look.y < 0.5) color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
     o_color = vec4(color * (kind.y > 0.5 ? soft : mix(1.0, much, tint.w)), much * tint.w);
+#ifdef FIRST
+    o_first = o_color, o_color.rgb = vec3(0.0);
+#endif
 }

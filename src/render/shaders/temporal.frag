@@ -8,7 +8,7 @@
 layout(location = 0) flat in int v_layer;
 layout(location = 1) in vec2 v_ndc;
 
-layout(set = 2, binding = 0) uniform highp sampler2DArray u_color;   // linear; alpha: the depth (reversed: 0 nothing drawn)
+layout(set = 2, binding = 0) uniform highp sampler2DArray u_color;   // linear; alpha: the depth (reversed: 0 nothing drawn); below 0: smoke was laid over it (particles_under.frag, LAY)
 layout(set = 2, binding = 1) uniform highp sampler2DArray u_history; // square roots; alpha: its depth
 layout(set = 2, binding = 2) uniform highp sampler2DArray u_movers;  // what moved by itself (movers.frag)
 layout(set = 2, binding = 3) uniform highp sampler2DArray u_left;    // and in the last frame
@@ -25,7 +25,7 @@ layout(set = 3, binding = 0) uniform Temporal {
     vec4 share;     // the new frame's: on the same surface, elsewhere; 1: there is a history; 1: the target encodes sRGB
     vec4 reach;     // standard deviations: on the same surface, elsewhere; and there this much more; 1: the sharp history
     vec4 motion;    // the new frame's share on the same surface as it moves; one over the pixels a frame that takes;
-                    // unused; how much of the trust stays as it moves
+                    // where smoke was laid on it: how many times the new frame's share, and after the point how much of the trust stays; and how much of that as it moves
     vec4 part;   // where in u_color the frame was drawn: its top left, its bottom right pixel
     vec4 before; // the part of u_history the last frame filled, and one over all of it
     vec4 near, far, corners; // the samples' weights: own, above, below, right; left; the corners
@@ -44,33 +44,8 @@ layout(location = 1) out highp vec4 o_history;
 
 #ifdef ADDED
 #include "curve.glsl"
-// Smoke over the picture. It is kept as light, the picture is toned (TemporalOptions::mixed).
-vec3 through(vec3 c, vec4 s) {
-    const vec4 o = over_toned(c, s, added.z > 0.5);
-    return c * (1.0 - o.a) + o.rgb;
-}
-// What the small picture has here. Its texels each belong to the depth the frame has at their middle: at an edge only those count that lie as deep as this
-// pixel, or the smoke behind a thing went over its edge, and the thing's shape into the smoke, in steps as large as those texels.
-vec4 added_at(highp vec2 at, highp float own) {
-    const highp vec2 size_ = vec2(textureSize(u_added, 0).xy), p = at * added.xy * size_;
-    const vec4 plain = textureLod(u_added, vec3(p / size_, float(v_layer)), 0.0);
-    if (max(plain.a, max(plain.r, max(plain.g, plain.b))) <= 0.0002) return vec4(0.0);
-    const highp vec2 used = max(floor(added.xy * size_ + 0.5), 1.0), to_frame = (part.zw - part.xy + 1.0) / used;
-    const ivec2 low = ivec2(floor(p - 0.5)), most = ivec2(used) - 1;
-    const vec2 f = p - 0.5 - vec2(low);
-    vec4 depths;
-    if (added.w > 0.5) { // (all four in one look)
-        if (any(lessThan(low, ivec2(0))) || any(greaterThanEqual(low, most))) return plain; // (the picture's rim)
-        depths = textureGather(u_depths, vec3((vec2(low) + 1.0) / size_, float(v_layer)), 0).wzxy;
-    } else for (int k = 0; k < 4; k++) depths[k] = texelFetch(u_color, ivec3(ivec2(part.xy + (vec2(clamp(low + ivec2(k & 1, k >> 1), ivec2(0), most)) + 0.5) * to_frame), v_layer), 0).a;
-    const vec4 off = abs(depths - own) / max(max(depths, vec4(own)), vec4(1e-6));
-    if (all(lessThan(off, vec4(0.08)))) return plain;
-    vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y) + 0.02;
-    w *= 1.0 - smoothstep(0.08, 0.2, off) * 0.999;
-    vec4 sum = vec4(0.0);
-    for (int k = 0; k < 4; k++) sum += texelFetch(u_added, ivec3(clamp(low + ivec2(k & 1, k >> 1), ivec2(0), most), v_layer), 0) * w[k];
-    return sum / dot(w, vec4(1.0));
-}
+#define OWN_DEPTHS
+#include "small.glsl"
 // Fog and beams go onto each of the frame's samples before they are blended with the last frames': they do not move by themselves, and where they end at a thing is then smoothed
 // over time with the thing's edge. After it, that edge had the frame's own steps, twice as large as what is shown and more. The texel that a sample lies in looked behind itself at
 // that very sample, or (the frame larger than that picture) at one beside it: so there is nothing to compare. (By the depths of the four about it this pass took 1.6 to 1.9 of the Quest's million cycles more, with the fog here or not: it is held by its registers.)
@@ -133,6 +108,9 @@ void main() {
     }
 #endif
     mediump vec3 y = seen(own.rgb), c = max(from_ycc(y), vec3(0.0));
+    // (Smoke goes over what stands still, and the history of that is not its own: less of it is kept there, and only what is near this frame's colors. Else a jet of steam was a blur.)
+    const bool wafts = min(own.a, min(min(n.a, s.a), min(e.a, w.a))) < 0.0;
+    own.a = abs(own.a), n.a = abs(n.a), s.a = abs(s.a), e.a = abs(e.a), w.a = abs(w.a);
     float depth = own.a;
     if (share.z > 0.5) {
         const mediump vec3 yn = seen(n.rgb), ys = seen(s.rgb), ye = seen(e.rgb), yw = seen(w.rgb);
@@ -187,16 +165,16 @@ void main() {
                     covered = any(bvec4(uvec4(greaterThan(before_it, vec4(0.0))) * uvec4(lessThan(textureGather(u_left, vec3(clamp(was * left.xy, vec2(1.0), left.xy - 1.0) * left.zw, float(v_layer)), 2), vec4(1.5))))); // (else a screen)
                 if (covered) same = 0.0, fresh = 0.8;
             }
-            const mediump float moving = min(length((was - uv) * size.xy) * motion.y, 1.0), still = same * mix(1.0, motion.w, moving) * (moves ? 1.0 - OWN_MOVES * min(length((there.xy - stood.xy) * size.xy) * 0.25, 1.0) : 1.0);
+            const mediump float moving = min(length((was - uv) * size.xy) * motion.y, 1.0), still = (wafts ? fract(motion.z) * same : same) * mix(1.0, motion.w, moving) * (moves ? 1.0 - OWN_MOVES * min(length((there.xy - stood.xy) * size.xy) * 0.25, 1.0) : 1.0);
             const mediump vec3 most = deviation * mix(reach.y, reach.x, still) + reach.z * still;
             const mediump vec3 held = clamp(to_ycc(history_at(was)), mean - most, mean + most);
-            c = max(from_ycc(mix(held, y, mix(fresh, max(mix(share.x * counts, motion.x, moving), screen), same))), vec3(0.0));
+            c = max(from_ycc(mix(held, y, mix(fresh, max(mix(share.x * (wafts ? floor(motion.z) : 1.0) * counts, motion.x, moving), screen), same))), vec3(0.0));
         }
     }
 #ifndef HISTORY_ALONE
     mediump vec3 light = c * c;
 #ifdef ADDED
-    const highp vec4 before_it = added_at(gl_FragCoord.xy * size.zw, own.a);
+    const highp vec4 before_it = added_at(gl_FragCoord.xy * size.zw, own.a); // (what moves too fast for the smoothing, or all of it: TemporalOptions::smoke_first)
     if (max(before_it.a, max(before_it.r, max(before_it.g, before_it.b))) > 0.0002) light = through(light, before_it);
 #endif
     o_color = vec4(share.w > 0.5 ? light : pow(light, vec3(1.0 / 2.2)), 1.0);

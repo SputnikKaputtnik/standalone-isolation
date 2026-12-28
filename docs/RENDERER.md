@@ -454,6 +454,7 @@ The panel's Effects tab, to see what each costs (`render/effects.h`):
 | Light shafts | `--no-shafts` |
 | All three mixed as light, else as the display has them | `--no-mixed` |
 | Fog and beams smoothed over time with the frame, else laid on after | `--fog-first 0` |
+| Smoke, too | `--smoke-first 0` |
 | Clothes: their dirt, wear, folds and fuzz | `--no-clothes` |
 | Things and people lit by the walls about them | `--no-probes` |
 | A card of smoke keeps the way it faced as it began; without, a cloud turns after the eyes | `--no-smoke-stays` |
@@ -487,6 +488,17 @@ alone, so they are a little too bright together. Worked out for random colours, 
 
 Fog in the room's own pass, reading colour and depth out of the tile's memory, was looked into first: what lies over each other would have to be read and written in order, and the headset's driver has no
 VK_EXT_rasterization_order_attachment_access (nor has NVIDIA's on the PC).
+
+**Where smoke ends at a thing** (`--smoke-first 1`, `TemporalOptions::smoke_first`; "Smoke smoothed" in the panel). Smoke had the same steps as the fog above, for the same reason. Too many of its cards lie over each other to mix
+each with the frame alone. So smoke, fog and beams are kept as light in the small picture's second one, and a pass of its own (`particles_under.frag`, LAY), as large as the frame is drawn, lays all of it onto the frame's
+samples at once, exactly mixed. What smooths then reads that picture instead of the frame and has nothing of theirs to do; where nothing else lies over the view it is the plain shader again.
+
+- **What stays after the smoothing**: flames, water, sparks, the visor, marks, and the glow and smoke of a flare in a hand. A flame behind smoke is still hidden by it: smoke takes its share off the first picture, too.
+- **Moving smoke**: with the trust that a still surface has, jets of steam became a blur; with none, they showed the frame's own pixels. Where smoke can be seen (the laid picture's depth is below 0 there) the new frame counts
+  twice as much, and 35% of the trust stays (`wafts`).
+- **Not** with RCAS, nor with `--smoke-depths 3`: there it goes on as before.
+
+Seen on the PC at the headset's settings, in the room with the great flame: the steps where steam passes behind the pipes are gone, and the jets keep their shape. Its time on the headset is not measured yet.
 
 ## The visor
 

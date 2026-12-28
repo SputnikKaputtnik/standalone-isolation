@@ -5,7 +5,9 @@
 #include "render/depth_input.h"
 #include "render/shaders/spirv/particles_frag.h"
 #include "render/shaders/spirv/particles_frag_small_reads.h"
+#include "render/shaders/spirv/particles_frag_small_first.h"
 #include "render/shaders/spirv/particles_frag_round_small_reads.h"
+#include "render/shaders/spirv/particles_frag_round_small_first.h"
 #include "render/shaders/spirv/particles_frag_over.h"
 #include "render/shaders/spirv/particles_frag_small.h"
 #include "render/shaders/spirv/particles_frag_round_over.h"
@@ -195,22 +197,24 @@ bool LevelRenderer::follow_particles(const LiveObject& o) {
     return true;
 }
 
-// over: 0 in the frame's own pass; 3 in a small one of their own, 4 in one that reads its own depths (depth_input.h); else onto a finished picture, as the first of so many targets.
+// over: 0 in the frame's own pass; 3 in a small one of their own, 4 in one that reads its own depths (depth_input.h), 5 in the small one, but into its second picture (Over::first); else onto a finished picture, as the first of so many targets.
 void LevelRenderer::make_particle_pipeline(int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat depth, SDL_GPUSampleCount samples, int views, [[maybe_unused]] bool foveated) {
     if (!seeds_) return;
     for (const int kind : {0, 1, 2, 3}) {
     const bool laid = kind & 1, round = kind & 2;
     if (particle_pipelines_[over][kind] || (round && (!over || !effects.round_smoke))) continue; // (right onto the frame, with no depths to look at: cards)
     const bool onto = over == 1 || over == 2;
-    const bool small = over >= 3, reads = over == 4;
+    const bool small = over >= 3, reads = over == 4, first = over == 5;
     const auto vertex = [&](const auto& one, const auto& both) { return views > 1 ? gpu_.create_shader({both, sizeof both, "", "", "", ""}, true, 4, 2, 3) : gpu_.create_shader({one, sizeof one, "", "", "", ""}, true, 4, 2, 3); };
     SDL_GPUShader* const vs = round ? laid ? vertex(shaders::particles_vert_round_laid_spv, shaders::particles_vert_round_laid_multiview_spv) : vertex(shaders::particles_vert_round_spv, shaders::particles_vert_round_multiview_spv)
                                     : laid ? vertex(shaders::particles_vert_laid_spv, shaders::particles_vert_laid_multiview_spv) : vertex(shaders::particles_vert_spv, shaders::particles_vert_multiview_spv);
     SDL_GPUShader* const fs = round && onto ? gpu_.create_shader({shaders::particles_frag_round_over_spv, sizeof shaders::particles_frag_round_over_spv, "", "", "", ""}, false, 5, 2, 0)
                             : round && reads ? gpu_.create_shader({shaders::particles_frag_round_small_reads_spv, sizeof shaders::particles_frag_round_small_reads_spv, "", "", "", ""}, false, 5, 2, 0)
+                            : round && first ? gpu_.create_shader({shaders::particles_frag_round_small_first_spv, sizeof shaders::particles_frag_round_small_first_spv, "", "", "", ""}, false, 5, 2, 0)
                             : round ? gpu_.create_shader({shaders::particles_frag_round_small_spv, sizeof shaders::particles_frag_round_small_spv, "", "", "", ""}, false, 5, 2, 0)
                             : onto ? gpu_.create_shader({shaders::particles_frag_over_spv, sizeof shaders::particles_frag_over_spv, "", "", "", ""}, false, 5, 2, 0)
                             : reads ? gpu_.create_shader({shaders::particles_frag_small_reads_spv, sizeof shaders::particles_frag_small_reads_spv, "", "", "", ""}, false, 5, 2, 0)
+                            : first ? gpu_.create_shader({shaders::particles_frag_small_first_spv, sizeof shaders::particles_frag_small_first_spv, "", "", "", ""}, false, 5, 2, 0)
                             : small ? gpu_.create_shader({shaders::particles_frag_small_spv, sizeof shaders::particles_frag_small_spv, "", "", "", ""}, false, 5, 2, 0)
                                     : gpu_.create_shader({shaders::particles_frag_spv, sizeof shaders::particles_frag_spv, "", "", "", ""}, false, 4, 1, 0);
     if (!vs || !fs) fail("a shader");
@@ -224,7 +228,8 @@ void LevelRenderer::make_particle_pipeline(int over, SDL_GPUTextureFormat color,
     targets[0].blend_state.src_alpha_blendfactor = small ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ZERO, targets[0].blend_state.dst_alpha_blendfactor = small ? SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA : SDL_GPU_BLENDFACTOR_ONE;
     targets[0].blend_state.color_blend_op = targets[0].blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
     targets[1].format = small ? kSmall : depth; // small: the haze's; else (when there are two it is no depth's: the history's, which they are kept out of)
-    targets[1].blend_state.enable_color_write_mask = true;
+    if (first) targets[1].blend_state = targets[0].blend_state, targets[0].blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO; // (what the first picture hides is only its own)
+    else targets[1].blend_state.enable_color_write_mask = true;
     SDL_GPUGraphicsPipelineCreateInfo info{};
     info.vertex_shader = vs, info.fragment_shader = fs;
     info.vertex_input_state = {&buffer, 1, laid ? kLaid : &seed, laid ? 3u : 1u};
@@ -414,7 +419,7 @@ void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& vie
         }
         const bool small = s.tint[3] <= 0 && !sky && std::max(s.size[1], s.size[3]) < 0.08f;
         if (with && !(effects.flare & (small ? Effects::FlareSparks : Effects::FlareFlame))) return;
-        shown_particles_.push_back({&p, s, p.laid ? e.first : 0, p.laid ? e.count : p.count, sky ? 1e6f : away, small ? ShownParticles::Sparks : p.round && effects.round_smoke ? ShownParticles::Round : ShownParticles::Cards});
+        shown_particles_.push_back({&p, s, p.laid ? e.first : 0, p.laid ? e.count : p.count, sky ? 1e6f : away, small ? ShownParticles::Sparks : p.round && effects.round_smoke ? ShownParticles::Round : ShownParticles::Cards, s.tint[3] > 0 && !small && !with});
     };
     for (const auto& [id, e] : emitters_) show(id, e, live_ || try_stop <= 0 ? 0 : try_stop);
     for (size_t k = 0; k < endings_.size(); k++) show(~uint64_t(k), endings_[k].of, endings_[k].at);
@@ -442,12 +447,13 @@ void LevelRenderer::draw_particles(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
     const SDL_GPUTextureSamplerBinding tone = grade();
     SDL_BindGPUFragmentSamplers(pass, over ? 3 : 2, &tone, 1);
     int bound = -1;
-    for (auto& [p, s, first, count, away, as] : shown_particles_) {
+    for (auto& [p, s, first, count, away, as, early] : shown_particles_) {
         if (sparks ? as != ShownParticles::Sparks : over >= 3 && !sparks_small && as == ShownParticles::Sparks) continue;
         const bool round = over && as == ShownParticles::Round;
-        if (const int kind = p->laid + 2 * round; bound != kind) {
-            bound = kind;
-            SDL_BindGPUGraphicsPipeline(pass, particle_pipelines_[over][bound]);
+        const int to = over == 5 && !early ? 3 : over;
+        if (const int kind = p->laid + 2 * round, by = kind + 4 * to; bound != by) {
+            bound = by;
+            SDL_BindGPUGraphicsPipeline(pass, particle_pipelines_[to][kind]);
             const SDL_GPUBufferBinding vb{p->laid ? puff_buffer_ : seeds_, 0};
             SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
         }
@@ -478,15 +484,26 @@ void LevelRenderer::draw_over(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
 
 // All of the above that a level may come to need, before it does. Each was made with the first thing that was drawn by it: a flare, as it was lit, had its sparks' made
 // (about a third of a second on the headset, in one frame).
-void LevelRenderer::make_ready(int views, SDL_GPUTextureFormat color, SDL_GPUTextureFormat history, bool reads) {
+void LevelRenderer::make_ready(int views, SDL_GPUTextureFormat color, SDL_GPUTextureFormat history, bool reads, bool first) {
     const Uint64 began = SDL_GetTicksNS();
     const int over = history == SDL_GPU_TEXTUREFORMAT_INVALID ? 1 : 2, small = reads ? 4 : 3;
     make_particle_pipeline(over, color, history, SDL_GPU_SAMPLECOUNT_1, views, false);
     make_particle_pipeline(small, kSmall, kSmallDepth, SDL_GPU_SAMPLECOUNT_1, views, false);
+    if (first && !reads) make_particle_pipeline(5, kSmall, kSmallDepth, SDL_GPU_SAMPLECOUNT_1, views, false);
     make_visor_pipeline(over, color, history, views), make_visor_pipeline(small, kSmall, kSmallDepth, views);
     for (const Mark m : {Mark::Landing, Mark::Stash}) if (m != Mark::Landing || !ladders_.empty()) make_mark_pipeline(m, over, color, history, views), make_mark_pipeline(m, small, kSmall, kSmallDepth, views);
     if (!fogs_.empty() || !shafts_.empty()) make_haze_pipelines(views, reads);
     if (const double ms = double(SDL_GetTicksNS() - began) / 1e6; ms > 1) std::printf("the pipelines for smoke, fog and visors: %.0f ms\n", ms);
+}
+
+bool LevelRenderer::has_first(bool smoke, bool haze) const {
+    return !look_.albedo && ((smoke && std::any_of(shown_particles_.begin(), shown_particles_.end(), [](const ShownParticles& s) { return s.early; })) ||
+                             (haze && (!shown_shafts_.empty() || std::any_of(shown_fog_.begin(), shown_fog_.end(), [](const ShownFog& f) { return f.is.thick[3] < 1.5f; }))));
+}
+bool LevelRenderer::has_after(bool smoke, bool haze) const {
+    return !look_.albedo && (!shown_visors_.empty() || landing.much > 0 || stash.much > 0 || (!haze && !shown_shafts_.empty()) ||
+                             std::any_of(shown_particles_.begin(), shown_particles_.end(), [&](const ShownParticles& s) { return !(s.early && smoke) && (sparks_small || s.as != ShownParticles::Sparks); }) ||
+                             std::any_of(shown_fog_.begin(), shown_fog_.end(), [&](const ShownFog& f) { return !haze || f.is.thick[3] > 1.5f; }));
 }
 
 bool LevelRenderer::has_sparks() const { return !sparks_small && std::any_of(shown_particles_.begin(), shown_particles_.end(), [](const ShownParticles& s) { return s.as == ShownParticles::Sparks; }) && !look_.albedo; }
@@ -553,15 +570,16 @@ void LevelRenderer::draw_small(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
         behind.frame = on.depths, std::copy_n(all, 4, behind.part), std::copy_n(all + 4, 4, behind.size);
     }
     Over haze = behind;
-    haze.size[3] = !on.haze ? 0.0f : on.mixed ? 1.0f : 2.0f; // (fog.frag, shaft.frag: which of the two)
+    haze.size[3] = !on.haze ? 0.0f : on.first ? 3.0f : on.mixed ? 1.0f : 2.0f; // (fog.frag, shaft.frag: which of the two)
     draw_haze(cmd, pass, views, haze);
     const int over = on.reads ? 4 : 3;
     make_particle_pipeline(over, kSmall, kSmallDepth, SDL_GPU_SAMPLECOUNT_1, views.count, false);
+    if (on.first) make_particle_pipeline(5, kSmall, kSmallDepth, SDL_GPU_SAMPLECOUNT_1, views.count, false);
     const SDL_GPUTextureSamplerBinding frame{on.frame, on.point}, depths{behind.frame, on.point};
     SDL_BindGPUFragmentSamplers(pass, 2, &depths, 1);
     SDL_PushGPUFragmentUniformData(cmd, 1, behind.part, sizeof behind.part + sizeof behind.size);
     look_.srgb_target = true; // (kept as light; what adds it to the picture sees to the rest)
-    draw_particles(cmd, pass, views, over, nullptr);
+    draw_particles(cmd, pass, views, on.first ? 5 : over, nullptr);
     SDL_PushGPUFragmentUniformData(cmd, 1, on.part, sizeof on.part + sizeof on.size); // (the visor shows the frame itself)
     draw_marks(cmd, pass, views, over, kSmall, kSmallDepth, frame);
     draw_visors(cmd, pass, views, over, kSmall, kSmallDepth, frame);
