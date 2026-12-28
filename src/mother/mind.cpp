@@ -25,7 +25,7 @@ namespace {
 using Set = std::set<std::string>;
 
 // From the question to the answer, at the least: when the model has picked it; and when there is something that she must not say, which gives her away.
-constexpr std::chrono::milliseconds kPonders{3500}, kFalters{5000};
+constexpr std::chrono::milliseconds kPonders{3500}, kFalters{8000};
 
 Set split(const char* text) { std::istringstream in(text); return {std::istream_iterator<std::string>(in), {}}; }
 

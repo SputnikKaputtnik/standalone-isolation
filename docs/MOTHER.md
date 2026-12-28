@@ -38,7 +38,7 @@ on the headset, so a new sentence needs no build. `src/mother/mind.*` finds what
 3. "He" and "she" are whoever was spoken of last ("who is kane", "how did he die"), and so is nobody at all ("how old?"). The `@ he` and `@ she` lines on top of the cards name the people.
 4. What is classified she declines, and what she has nothing on she says so. The time is the headset's.
 
-She thinks for 1.8 s before she says anything, and for 3.5 s if the model had to pick. The original does not hurry either. Over what she must not say she falters for 5 s, and only over that. That gives
+She thinks for 1.8 s before she says anything, and for 3.5 s if the model had to pick. The original does not hurry either. Over what she must not say she falters for 8 s, and only over that. That gives
 her away, and so do her lists: ask her if the captain is an android, and she tells you who aboard is registered as human. One name is missing.
 
 ### The language model
