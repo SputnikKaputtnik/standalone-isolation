@@ -320,6 +320,17 @@ private:
     struct Shaft { int sheet; SDL_GPUTexture *dust, *beam; float distance, angle, start, softness, thickness, speed, scale; bool turns; }; // turns: about its length, to the eye
     struct FogNumbers { float place[4], light[4], thick[4], fades[4]; };   // fog.vert's Ball
     struct ShaftNumbers { float rows[12], light[4], fades[4], dust[4]; };  // shaft.vert's Beam
+    // render/planet.cpp
+    struct PlanetKind { uint64_t features; SDL_GPUTexture* pictures[3]; float clear, bright, detail, cycle, speed, scale, push, narrow, boost, falls, slides[2], wraps, rim[3], dark_rim[3], tint[3]; SDL_GPUBuffer *corners, *indices; Uint32 count; };
+    struct Planet { int kind; float rows[12], numbers[20]; };
+    std::map<int, PlanetKind> planet_kinds_; // by their parts
+    std::map<uint64_t, Planet> planets_;     // that the game shows
+    SDL_GPUGraphicsPipeline* planet_pipeline_[2] = {};
+    void find_planets(gr::Uploader& up, const Level& level);
+    bool follow_planet(const LiveObject& object);
+    void make_planet_pipelines(SDL_GPUSampleCount samples);
+    void release_planets(bool all);
+    bool draw_planets(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Look& look, DrawStats& stats);
     void find_haze(gr::Uploader& up, const Level& level);
     bool follow_haze(const LiveObject& object);
     void gather_haze(const Views& views, const std::function<bool(const gr::Vec3&, const gr::Vec3 (&)[3], float)>& in_view);

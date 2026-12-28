@@ -20,15 +20,14 @@ constexpr Known kKnown[] = {
     {12, Missing::ToDo, "PARTICLE with a feature particles.cpp does not know"},
     {13, Missing::ToDo, "RIBBON"},
     {17, Missing::Settled, "ENVIRONMENT decal that only bends the light on what is under it", kDents},
-    {24, Missing::ToDo, "SKIN_OCCLUSION, on characters' heads"},
     {30, Missing::ToDo, "DECAL: blood, burns, acid, cracks"},
     {31, Missing::ToDo, "FOGPLANE without a picture"},
     {32, Missing::ToDo, "FOGSPHERE that lamps light"},
     {43, Missing::ToDo, "REFRACTION: bends what is behind it"},
-    {51, Missing::ToDo, "EFFECT_OVERLAY: boxes of fog"},
+    {51, Missing::ToDo, "EFFECT_OVERLAY: dust or frost on what stands in a box"},
     {52, Missing::ToDo, "TERRAIN"},
     {53, Missing::ToDo, "NONINTERACTIVE_WATER"},
-    {55, Missing::ToDo, "PLANET: a planet, its glow and its sun"},
+    {55, Missing::ToDo, "PLANET, of a kind planet.cpp does not know"},
     {62, Missing::ToDo, "VOLUME_LIGHT: a lamp's light in the air"},
     {33, Missing::Settled, "DEBUG: the makers' own"},
     {42, Missing::Settled, "OCCLUSION_CULLING: tells the game what hides what, not seen"},
@@ -41,7 +40,7 @@ void LevelRenderer::note(const LiveObject& o) {
     const auto owned = owned_.find(o.id);
     const Place* const place = owned != owned_.end() && owned->second >= 0 ? &places_[size_t(owned->second)] : nullptr;
     const auto figure = figures_.find(o.id);
-    const bool special = hazes_.contains(o.id) || emitters_.contains(o.id) || o.type == 0;
+    const bool special = hazes_.contains(o.id) || planets_.contains(o.id) || emitters_.contains(o.id) || o.type == 0;
     const bool placeless = !place && figure == figures_.end() && !special && o.type != 1 && o.type != 4; // (characters need no place)
     if (!judged_.insert({o.first, o.count, placeless}).second && !count_missing) return;
     const auto drawn = [&](int k) {

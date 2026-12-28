@@ -104,6 +104,7 @@ constexpr Family kFamilies[] = {
     {21, -1, {-1, -1, -1}, -1, -1, -1, -1, -1, -1, -1, 9, 12, -1, -1, 1, 3, 7, -1, 5, 4, 41, 43, 42, -1, 8, -1, -1, -1, -1, -1, -1, -1},   // CA_SKIN
     {22, -1, {-1, -1, -1}, -1, -1, -1, -1, -1, -1, -1, 11, 10, -1, -1, 1, 5, 4, -1, 2, 1, 5, 7, 6, -1, 8, -1, -1, -1, -1, -1, -1, -1},     // CA_HAIR
     {23, -1, {-1, -1, -1}, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 2, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, // CA_EYE
+    {24, -1, {-1, -1, -1}, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, 3, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},   // CA_SKIN_OCCLUSION: the dark about eyes and mouths, laid on the skin
     {60, 3, {4, 9, -1}, 10, 2, 5, -1, -1, -1, -1, 15, 17, -1, -1, 0, 1, 2, -1, 6, 5, 9, 10, 11, 4, 7, -1, -1, -1, -1, -1, -1, -1},         // CA_LOW_LOD_CHARACTER
 };
 const Family* family_of(int family) {
@@ -298,6 +299,7 @@ int LevelRenderer::surface(gr::Uploader& up, int material) {
     s.two_sided = feature(f.two_sided) || f.family == 22; // (hair is flat cards)
     rgb(f.glass_tint, s.glass, 1); s.glass[3] = number(f.density, 1);
     s.kind = feature(f.blended[0]) || feature(f.blended[1]) || feature(f.blended[2]) ? Blended : feature(f.cutout) || f.family == 22 ? Cutout : Solid;
+    if (f.family == 24) s.kind = Blended, std::fill_n(s.shine, 4, 0.0f);
     Uint32 flags = 0;
     if (f.family == 21 && number(10, 1) < 0.25f) normal = nullptr; // (how strong it is: only on fingernails, 0.15, which have a ribbed pipe's)
     if (normal) flags |= Normal;
@@ -311,6 +313,7 @@ int LevelRenderer::surface(gr::Uploader& up, int material) {
     const bool colored = feature(f.vertex_color) && !feature(f.no_vertex_color); // (elsewhere it weighs layers)
     if (colored && !layered && (s.kind != Blended || f.family == 17)) flags |= VertexColor;
     if (colored && f.family == 17 && !feature(52) && s.kind == Blended) flags |= VertexAlpha;
+    if (f.family == 24) flags |= VertexColor | VertexAlpha;
     if (s.kind == Blended) flags |= IsBlended;
     if (feature(f.emissive)) {
         flags |= Emissive;
@@ -451,7 +454,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
     auto family = [&](int renderable) { return mats.shaders[size_t(mats.materials[size_t(level.renderables[size_t(renderable)].material)].shader)].family; };
     for (const Placement& p : level.placements) {
         if ((p.cull & 4) && !live) continue; // not rendered
-        const Chain c = chain(level, p.first, p.count, [&](int k) { return drawable(k) && (family(k) == 17 || family(k) == 61); }); // environment surfaces, and small lamps' light on theirs
+        const Chain c = chain(level, p.first, p.count, [&](int k) { const int f = drawable(k) ? family(k) : 0; return f == 17 || f == 61 || f == 60 || f == 22; }); // environment surfaces, small lamps' light on theirs, and what lies there of the dead: hair, and how a body looks from afar
         const auto& t = p.transform;
         const int group = int(groups_.size());
         for (const Submesh* s : c.heads) {
@@ -485,6 +488,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
     for (auto& t : threads) t.join();
     for (const Placed& p : placed) if (Mesh& m = meshes[size_t(p.model)]; family(p.renderable) == 61 && m.normals.size() != m.positions.size()) // (it is not lit: it has none)
         m.normals.assign(m.positions.size(), {0, 1, 0}), m.sides.assign(m.positions.size(), 1);
+    for (const int k : skinned) if (family(k) == 24) for (auto& c : meshes[size_t(level.renderables[size_t(k)].model)].colors) c[3] *= c[3]; // (its shader squares it)
 
     if (live) { // her hands: their joints, and her arms cut behind the wrist
         auto hers = [&](size_t i) { return !meshes[i].positions.empty() && level.submeshes[i].model.find("_FP\\") != std::string::npos; };
@@ -659,6 +663,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
     find_housings(level, meshes);
     find_particles(up, level);
     find_haze(up, level);
+    find_planets(up, level);
     if (live) flare_ = find_flare(folder);
     if (live) find_helmets(up, level);
     if (bounce_) for (Place& p : places_) { // what is in no lightmap: one texel for all its parts
@@ -1387,10 +1392,10 @@ void LevelRenderer::follow(const LiveFrame& frame, const LiveLists& lists) {
     clock_was_ = clock_, clock_ = frame.clock;
     steady_.tell(clock_);
     told_.assign(puffs, puffs + frame.puffs);
-    for (uint32_t i = 0; i < frame.removed; i++) stop(removed[i]), hazes_.erase(removed[i]), leave(removed[i]);
+    for (uint32_t i = 0; i < frame.removed; i++) stop(removed[i]), hazes_.erase(removed[i]), planets_.erase(removed[i]), leave(removed[i]);
     for (uint32_t i = 0; i < frame.changed; i++) {
         LiveObject o = changed[i];
-        if (follow_particles(o) || follow_haze(o)) { leave(o.id); continue; }
+        if (follow_particles(o) || follow_haze(o) || follow_planet(o)) { leave(o.id); continue; }
         const bool glows = o.hidden & LIVE_GLOWS;
         o.hidden &= uint8_t(~LIVE_GLOWS); // (what is left: whether it is shown, and whose it is)
         if (o.type == 0) { // a light
@@ -1805,6 +1810,7 @@ void LevelRenderer::make_pipelines(SDL_GPUTextureFormat color, SDL_GPUTextureFor
     }
     for (SDL_GPUShader* s : {vs, bent, fs[0][0], fs[0][1], fs[1][0], fs[1][1]}) SDL_ReleaseGPUShader(gpu_.device(), s);
     make_particle_pipeline(0, color, depth, samples, views, foveated);
+    make_planet_pipelines(samples);
     if (live_ && !mover_pipelines_[0]) make_mover_pipelines(views);
 }
 
@@ -1876,6 +1882,7 @@ void LevelRenderer::set_samples(SDL_GPUSampleCount samples) {
     for (auto& form : pipelines_) for (auto& skinned : form) for (auto& kind : skinned) for (auto*& p : kind) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
     for (auto*& p : particle_pipelines_[0]) if (p) SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), p), p = nullptr;
     SDL_ReleaseGPUGraphicsPipeline(gpu_.device(), hide_pipeline_), hide_pipeline_ = nullptr;
+    release_planets(false);
     make_pipelines(made_.color, made_.depth, samples, made_.views, made_.foveated);
 }
 
@@ -1895,6 +1902,7 @@ LevelRenderer::~LevelRenderer() {
     if (seeds_) SDL_ReleaseGPUBuffer(d, seeds_);
     if (wisps_) SDL_ReleaseGPUTexture(d, wisps_);
     release_haze();
+    release_planets(true);
     for (auto& skinned : shadow_pipelines_) for (auto& cut : skinned) for (auto* p : cut) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     if (caster_buffer_) SDL_ReleaseGPUBuffer(d, caster_buffer_);
     if (caster_staging_) SDL_ReleaseGPUTransferBuffer(d, caster_staging_);
@@ -2245,7 +2253,7 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     DrawStats stats;
     stats.cull_ms = cull_ms_;
     look_ = look;
-    if (drawn_.empty()) return stats;
+    if (drawn_.empty() && planets_.empty()) return stats;
     if (hidden.how[0] > 0) {
         SDL_BindGPUGraphicsPipeline(pass, hide_pipeline_);
         SDL_PushGPUVertexUniformData(cmd, 0, &hidden, sizeof hidden);
@@ -2278,8 +2286,10 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     SDL_PushGPUVertexUniformData(cmd, 0, matrices, sizeof matrices);
     SDL_PushGPUFragmentUniformData(cmd, 0, &frame, sizeof frame);
     int bound = -1, surface = -1;
+    bool outside = false;
     for (const Drawn& d : drawn_) {
         const Surface& s = surfaces_[size_t(d.surface)];
+        if (s.kind == Blended && !std::exchange(outside, true) && draw_planets(cmd, pass, look, stats)) bound = surface = -1;
         const int front = culling.faces && !s.two_sided;
         const int whole = (s.flags[0] & (Glass | Eye | Adds)) != 0, inside = d.inside && !whole && !d.skinned && s.kind == Solid && inside_[front] && !(s.flags[0] & ~kInsideMay), form = d.skinned || whole || inside ? -1 : form_of(s, d.strips), wanted = inside ? 90 + front : form >= 0 ? 100 + form * 2 + front : ((whole * 2 + d.skinned) * Kinds + s.kind) * 2 + front;
         if (wanted != bound) {
@@ -2317,6 +2327,7 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
         stats.triangles += size_t(g.index_count) / 3 * d.count;
         stats.lean += form >= 0;
     }
+    if (!outside) draw_planets(cmd, pass, look, stats);
     if (!look.depth_in_alpha && !look.albedo && !shown_particles_.empty()) draw_particles(cmd, pass, views, 0, &stats); // (else: draw_over)
     return stats;
 }

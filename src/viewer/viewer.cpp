@@ -210,6 +210,7 @@ Options read_options(int argc, char** argv) {
         else if (a == "--no-clothes") o.effects.clothes = false;
         else if (a == "--no-helmet-shade") o.effects.helmet = false;
         else if (a == "--no-housings") o.effects.housings = false;
+        else if (a == "--no-planets") o.effects.planets = false;
         else if (a == "--no-probes") o.effects.probes = false;
         else if (a == "--no-mixed") o.temporal.mixed = false;
         else if (a == "--smoke-first") o.temporal.smoke_first = std::atoi(next()) != 0;

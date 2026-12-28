@@ -753,6 +753,14 @@ around a moving thing is not taken along with it: a margin of 0.75 texels, from 
 the motion of what spins very fast is for wheels and fans: nothing in the first level comes near that. Meta says nothing of hands but that rendered controllers, near and
 fast, are the hard case, above all seen through; that plain backgrounds show it most; and that motion and depth larger than asked for add nothing.
 
+## The planet
+
+`render/planet.cpp`: the gas giant outside the first two levels' windows, its glow and its sun (family 55, CA_PLANET). The running game places them within 10 m of the middle of the world and its shader
+throws them five million times as far, so here they are drawn infinitely far, the way they lie from that middle, behind all that is solid and before the first thing that is seen through. Two pictures lie over
+each other, to the fourth power, and a third says which way they flow; one side is lit, from where the game says its sun is; light gathers at the rim, more on the lit side and against the light. All of it is as bright
+whatever the exposure. A glow whose strength is 0 (as both are in the first level until a script lights them) is not drawn: the game lays it down black. The first level's sun had its corona from the particles
+already. The exponents and places are the game's; the order (sun, glow, planet) is ours, as it sorts them by places that are a metre apart. "Planet" on the panel's page Light, `--no-planets`.
+
 ## Not done yet
 
 Diffuse bias and
