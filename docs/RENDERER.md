@@ -406,21 +406,13 @@ What was found, and what follows from it:
   settings alternated within one run are compared here. And in play the size wanders by 0.04 for one setting: what is under that is given in cycles, not in size.
 - The clock was 599 MHz in all of this, the headset on its charger at 42 degrees; 640 has been seen (above), which is 7% more of everything.
 
-### Faint lamps by turns
+### Faint lamps by turns: tried, and taken out
 
-Off (2026-12-27): lights were seen to flicker and to have a checkerboard in the headset with the build that has it on. Two faults of it that would do that: what is faint goes by the middle of a cell, so
-where the strong lamps do not reach, in their shadow or beside a spot's cone, the faint ones are all the light there is, and one pixel has none of it and the next twice; and where foveation shades
-blocks of 2 x 2, `gl_FragCoord` is the same way round in every block, so all of them change over at once.
-
-`--faint-turns 1` (`Culling::faint_turns`; "Faint lamps by turns" in the panel; only with temporal antialiasing). A cell's lamps are in order, the brightest first; the last of them that
-together, each where it is strongest in the cell, come to no more than a quarter of what the others are at its middle, are its faint ones, if there are two or more. A pixel works out every other one of those and counts it twice,
-its four neighbors the rest, and in another frame it is the other way round: the smoothing over time puts them together. Which way round goes by the golden ratio, not frame about: the jitter's first number is
-right or left of the middle frame about, too, and each place would have had the same half for good. Where there is no history a pixel is mixed with its neighbors, half and half (`temporal.frag`).
-
-Counted in the running game, the heavy room, lamps that light a pixel, of all and by turns: 1.25 and 0.90 with empty hands, 1.22 and 0.91 with a flare, 1.37 and 1.12 from another spot; places in a list that are looked at
-3.5 to 4.1, and 2.6 to 3.2. `--check-shimmer 1 --part 0.5`, tech_hub: shimmer 0.20 to 0.22 with the head still, 0.82 to 0.92 looking about, 0.70 to 0.77 walking, 0.84 to 0.90 turning; in the second level's hall no
-difference. With a threshold of 1 in place of a quarter it is 1.03 looking about, for half as many lamps more. Fifteen instructions more, and no register. On the headset in
-that room (2026-12-27, two rounds by turns, at 1.0) the room's pass takes 8.45 million cycles against 8.75 with it off, and 9.06 against 9.62 with a flare lit.
+For a day (2026-12-27) a pixel worked out every other one of its cell's faint lamps, twice as strong, and its neighbors the rest, the other way round in another frame, for the smoothing over time to put together. It saved
+0.3 million cycles of the room's 8.75 in the heavy room and 0.57 of 9.62 with a flare lit. In the headset lights flickered and had a checkerboard. Two reasons in the code, neither of which the shimmer check
+(0.02 to 0.1 of 255 more) could show: what was faint went by the middle of a cell, so where the strong lamps do not reach, in their shadow or beside a spot's cone, the faint ones were all the light there is, and one
+pixel had none of it and the next twice; and where foveation shades blocks of 2 x 2, `gl_FragCoord` is the same way round in every block, so all of them changed over at once. Whatever goes by a pixel's place has to
+be thought through for the second, which only the headset has.
 
 ### A flare, and frames that are missed
 
@@ -657,7 +649,6 @@ chooses the other's. The panel's Light tab changes between the two as it runs (a
 | - so many of its puffs drawn at the least (flames and soft balls; never cards of smoke, nor a flare's), each the stronger for it; one keeps its place all its life, so none goes out before its time | `--puffs` | 0.5 | 1: all |
 | How far out a flare's glow in a hand is drawn, of its ball | `--glow` | 0.75 | 1 |
 | Lamps' shadows with something moving in them, drawn anew every other frame, half of them in each | `--lamp-turns` | 1 | 0 |
-| A cell's faint lamps by turns, half of them a pixel (seen as flicker and a checkerboard: below) | `--faint-turns` | 0 | 0 |
 | Enlarging, fewer pixels worked out towards the view's edges, as the foveation of the frame itself has it. Off: the shading falls from 3.7 to 2.7 ms, but it is then done in tiles, whose copying out takes 0.9, and dynamic resolution settled lower with it, twice of two | `--coarse-edges` | 0 | 0 |
 | Anisotropy | `--anisotropy` | 4 | 16 |
 | Lamps in a cell of the grid, the brightest there | `--cell-lamps` | 48 | 128 |

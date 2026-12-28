@@ -18,7 +18,6 @@ struct Quality {
     int lamp_map;    // a side of the lamps' shadow maps (ShadowOptions')
     int samples;     // of the frame's that a pixel shown is made of when it is enlarged: 5, or 9 with the corners (TemporalOptions')
     bool lamp_turns; // lamps' shadows with something moving in them are drawn anew every other frame (ShadowOptions')
-    bool faint_turns; // a cell's faint lamps by turns, half of them a pixel (Culling's)
     bool coarse_edges; // enlarging, fewer pixels are worked out towards the view's edges, as foveation has it (TemporalOptions')
     float smallest;  // a thing's radius, of how far off it is, under which it is not drawn (Culling's)
     bool movement;   // the pictures of what moved as large as the frame, else half, a side (Temporal's)
@@ -26,7 +25,7 @@ struct Quality {
     bool operator==(const Quality&) const = default;
 };
 
-inline constexpr Quality kQuest{0.5f, 8.0f, 1.0f, 0.5f, 4, 48, 512, 5, true, false, false, 0.002f, false, 0.75f}, kPc{1, 0, 1, 1, 16, 128, 1024, 9, false, false, false, 0.0005f, true, 1};
+inline constexpr Quality kQuest{0.5f, 8.0f, 1.0f, 0.5f, 4, 48, 512, 5, true, false, 0.002f, false, 0.75f}, kPc{1, 0, 1, 1, 16, 128, 1024, 9, false, false, 0.0005f, true, 1};
 #if defined(__ANDROID__)
 inline constexpr Quality kHere = kQuest;
 #else

@@ -104,7 +104,6 @@ int main(int argc, char** argv) {
         expect("smoke of flares", [](Display& w) { w.effects.flare_smoke = true; }, [&] { click(279, 623); });
         expect("the depths small", [](Display& w) { w.depths = 2; }, [&] { click(352, 128); });
         expect("a flare's glow whole or not", [](Display& w) { w.quality.glow = w.quality.glow < 1 ? 1 : kQuest.glow; }, [&] { click(352, 218); });
-        expect("faint lamps by turns or not", [](Display& w) { w.quality.faint_turns = !w.quality.faint_turns; }, [&] { click(352, 398); });
         expect("fog laid on after the smoothing", [](Display& w) { w.fog_first = false; }, [&] { click(352, 308); });
         expect("all that no lens shows", [](Display& w) { w.lenses = false; }, [&] { click(352, 263); });
         expect("smoke as the game's frames come", [](Display& w) { w.effects.steady_smoke = false; }, [&] { click(352, 578); });

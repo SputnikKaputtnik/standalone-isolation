@@ -51,7 +51,7 @@ struct Light {
     vec4 up;                // and how near it begins
 };
 layout(std430, set = 2, binding = 13) readonly buffer Lights { Light lights[]; };
-layout(std430, set = 2, binding = 14) readonly buffer Cells { uvec2 cells[]; }; // first; how many, and above that how many of them are strong
+layout(std430, set = 2, binding = 14) readonly buffer Cells { uvec2 cells[]; }; // first, count
 layout(std430, set = 2, binding = 15) readonly buffer Lists { uvec4 lists[]; }; // a cell's lights: the ball that holds all it lights (its radius in half precision, the lower 16 bits of w), the light's number above
 struct Room { vec4 at, low, high; mediump vec4 color; }; // where its cube was taken (w: its walls are known), its walls, its color and glow
 layout(std430, set = 2, binding = 16) readonly buffer Rooms { Room rooms[]; }; // as in t_cubes
@@ -62,7 +62,7 @@ layout(set = 3, binding = 0) uniform Frame {
     ivec4 grid_size; // and reflections: 0 none, 1 as if far away, 2 as if on the room's walls
     mediump vec4 look; // exposure, ambient, 1: the target encodes sRGB itself, 1: albedo alone
     mediump vec4 round; // the light that goes round: how strong (0: none, the ambient instead), the ambient beside it; how far apart a shadow's texels are asked (0: once); how much what can be used glows now
-    mediump vec4 button;  // how much a button for a finger shines now; what has to be found; what goes into her pockets, at rest; which half of a cell's faint lamps the even pixels have (below 0: all have all)
+    mediump vec4 button;  // how much a button for a finger shines now; what has to be found; what goes into her pockets, at rest
     vec4 cue;             // where what has to be found shines, fading out so far off (0: all of it)
     vec4 window[3];       // INSIDE: from the world to where that window is a circle of radius 1 in the plane 0; the head's side is above that
 };
@@ -260,11 +260,7 @@ void main() {
     const ivec3 cell = ivec3(floor((v_pos - grid_origin.xyz) / grid_origin.w));
     if (look.w < 0.5 && all(greaterThanEqual(cell, ivec3(0))) && all(lessThan(cell, grid_size.xyz))) {
         const uvec2 list = cells[cell.x + grid_size.x * (cell.y + grid_size.y * cell.z)];
-        // The faint ones, last in the list, take turns: a pixel has every other one, for twice what it is, its neighbors the rest, and in another frame it is the other way round.
-        const uint count = list.y & 0xffffu, strong = button.w < 0.0 ? count : list.y >> 16;
-        const uint faint = strong + (uint(gl_FragCoord.x) + uint(gl_FragCoord.y) + uint(max(button.w, 0.0)) & 1u);
-        for (uint i = strong > 0u ? 0u : faint; i < count; i = i + 1u < strong ? i + 1u : i < strong ? faint : i + 2u) {
-            const half counts = i < strong ? 1.0 : 2.0;
+        for (uint i = 0u; i < list.y; ++i) {
             const uvec4 entry = lists[list.x + i]; // (one after another in memory: most of a cell's lights are turned away here)
             const vec3 off = uintBitsToFloat(entry.xyz) - v_pos;
             const float ball = unpackHalf2x16(entry.w).x;
@@ -293,7 +289,7 @@ void main() {
                 const half s1 = along + from, s2 = along + to;
                 const half facing = max(n_q * (angle_to(s2, away) - angle_to(s1, away)) + n_a * 0.5 * log2((s2 * s2 + away * away) / max(s1 * s1 + away * away, 0.001)), 0.0);
                 const vec4 color = lights[id].color;
-                half3 light = min(color.rgb * (fall_off(d, color.w, more) * facing), vec3(5000.0)) * counts;
+                half3 light = min(color.rgb * (fall_off(d, color.w, more) * facing), vec3(5000.0));
                 if (INSIDE != 0u) light *= let_in(way);
                 lit += light;
                 if (shape.w > 0.0) {
@@ -343,7 +339,7 @@ void main() {
                 }
             }
             if (INSIDE != 0u) cone *= let_in(w);
-            const half3 color = min(from.rgb * (fall_off(d, from.w, more.xy) * cone), vec3(5000.0)) * beam * counts;
+            const half3 color = min(from.rgb * (fall_off(d, from.w, more.xy) * cone), vec3(5000.0)) * beam;
             half facing = clamp(n_l, 0.0, 1.0);
             if (shape.z > 0.0) { // light through a little
                 const float k = clamp((n_l + 0.25 * shape.z) / (1.0 + 0.25 * shape.z), 1e-3, 1.0);

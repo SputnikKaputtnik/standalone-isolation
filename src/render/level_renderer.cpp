@@ -1370,7 +1370,7 @@ static Uint32 half_over(float x) {
 void LevelRenderer::fill_grid(Grid& grid) const {
     const size_t most_here = size_t(culling.lamps); // in a cell: the brightest there
     grid.records.clear(), grid.balls.clear(), grid.entries.clear(), grid.lists.clear();
-    grid.fullest = grid.cut = grid.turns = grid.steady = 0;
+    grid.fullest = grid.cut = 0;
     for (const Lit& lit : lit_) {
         const Light& l = lit.light;
         const float most = std::max({l.color[0], l.color[1], l.color[2]}) * l.visibility;
@@ -1431,13 +1431,9 @@ void LevelRenderer::fill_grid(Grid& grid) const {
                         }
                         if (widest * std::sqrt(std::max(whole - along * along, 0.0f)) - along * std::sqrt(std::max(1 - widest * widest, 0.0f)) > ball) continue;
                     }
-                    const auto fall = [&](float d) {
-                        const float past = std::max(d - l.begin, 0.0f), part = std::min(past / std::max(reach - l.begin, 1e-4f), 1.0f);
-                        return (1 - part * part * (3 - 2 * part)) / (past * past + std::max(l.defocus, 1e-4f));
-                    };
-                    float middle = 0;
-                    for (size_t a = 0; a < 3; a++) { const float d = grid_[a] + (float(at[a]) + 0.5f) * kCell - l.position[a]; middle += d * d; }
-                    grid.entries.push_back({Uint32(x + grid_size_[0] * (y + grid_size_[1] * z)), std::bit_cast<Uint32>(most * fall(away)), id, std::bit_cast<Uint32>(most * fall(std::sqrt(middle)))});
+                    const float past = std::max(away - l.begin, 0.0f), part = std::min(past / std::max(reach - l.begin, 1e-4f), 1.0f);
+                    const float fall = (1 - part * part * (3 - 2 * part)) / (past * past + std::max(l.defocus, 1e-4f));
+                    grid.entries.push_back({Uint32(x + grid_size_[0] * (y + grid_size_[1] * z)), std::bit_cast<Uint32>(most * fall), id});
                 }
     }
     // By cell, the brightest first (a positive number's bits are in its order).
@@ -1451,20 +1447,7 @@ void LevelRenderer::fill_grid(Grid& grid) const {
         grid.fullest = std::max(grid.fullest, end - i);
         grid.cut += end - i > most_here;
         grid.table[cell * 2] = Uint32(grid.lists.size());
-        // Its faint ones, last: all of them together, where each is strongest in the cell, are at most so much of what the others are at its middle. (level.frag: they may take turns.)
-        constexpr float kFaint = 0.25f;
-        float rest = 0, before = 0;
-        size_t strong = count;
-        for (size_t k = 0; k < count; k++) before += std::bit_cast<float>(grid.entries[i + k][3]);
-        while (strong > 0) {
-            const auto& e = grid.entries[i + strong - 1];
-            rest += std::bit_cast<float>(e[1]), before -= std::bit_cast<float>(e[3]);
-            if (rest > kFaint * before) break;
-            strong--;
-        }
-        if (count - strong < 2) strong = count; // (one alone is not worth it: there it would be all or nothing)
-        grid.turns += count - strong, grid.steady += strong;
-        grid.table[cell * 2 + 1] = Uint32(count) | Uint32(strong) << 16;
+        grid.table[cell * 2 + 1] = Uint32(count);
         for (size_t k = 0; k < count; k++) {
             const Uint32 id = grid.entries[i + k][2];
             const std::array<float, 4>& b = grid.balls[id];
@@ -1503,8 +1486,8 @@ void LevelRenderer::make_grid(gr::Vec3 low, gr::Vec3 high) {
     fill_grid(grid);
     find_strips(grid);
     char text[200];
-    std::snprintf(text, sizeof text, "; %zu of %zu lights lit, grid %d x %d x %d, at most %zu in a cell, %zu cells cut, %zu places in them, %zu more by turns", grid.records.size(), lit_.size(), grid_size_[0], grid_size_[1],
-                  grid_size_[2], grid.fullest, grid.cut, grid.steady, grid.turns);
+    std::snprintf(text, sizeof text, "; %zu of %zu lights lit, grid %d x %d x %d, at most %zu in a cell, %zu cells cut", grid.records.size(), lit_.size(), grid_size_[0], grid_size_[1],
+                  grid_size_[2], grid.fullest, grid.cut);
     summary_ = text;
     gr::Uploader up(gpu_.device());
     lights_ = up.buffer(kLightsRead, grid.records.data(), Uint32(grid.records.size() * sizeof(LightRecord)));
@@ -2087,9 +2070,6 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     frame.size[3] = int(look.reflections);
     frame.look[0] = look.exposure; frame.look[1] = look.ambient; frame.look[2] = look.srgb_target; frame.look[3] = look.albedo;
     frame.round[0] = bounce_ ? look.bounce * BounceLight::kOnSurfaces : 0; frame.round[1] = look.bounce_ambient; frame.round[2] = shadows.filter ? 1.0f : 0.0f; frame.round[3] = look.glow;
-    // Which half of the faint lamps a pixel has (level.frag): over as often as not, but in no step with the jitter, or each place would always get the same half.
-    turn_ += 0.6180339887, turn_ -= std::floor(turn_);
-    frame.button[3] = culling.faint_turns && look.depth_in_alpha ? (turn_ < 0.5 ? 0.0f : 1.0f) : -1.0f;
     for (const Button& b : buttons_) frame.button[0] = std::max(frame.button[0], b.glow);
     std::copy_n(cue_at, 4, frame.cue), frame.button[1] = look.cue, frame.button[2] = look.calls;
     for (const Elsewhere& e : elsewhere) if (e.worn && suit_helmets_.contains(e.place)) { // (level.frag, let_in; its pieces are all made in one place, so any one's will do)
