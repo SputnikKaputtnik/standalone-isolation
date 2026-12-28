@@ -34,7 +34,7 @@ def model(path, to):
             p = 'bert.encoder.layer.%d.' % i
             for n in ('self.query', 'self.key', 'self.value', 'output.dense'): dense(p + 'attention.' + n)
             norm(p + 'attention.output.LayerNorm'), dense(p + 'intermediate.dense'), dense(p + 'output.dense'), norm(p + 'output.LayerNorm')
-        for n in ('bert.pooler.dense', 'fits', 'is', 'found'): dense(n)
+        for n in ('bert.pooler.dense', 'fits', 'kind', 'found'): dense(n)
 
 
 def words(vocab, questions, to):
