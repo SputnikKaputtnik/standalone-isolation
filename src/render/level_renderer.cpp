@@ -313,6 +313,7 @@ int LevelRenderer::surface(gr::Uploader& up, int material) {
     const bool colored = feature(f.vertex_color) && !feature(f.no_vertex_color); // (elsewhere it weighs layers)
     if (colored && !layered && (s.kind != Blended || f.family == 17)) flags |= VertexColor;
     if (colored && f.family == 17 && !feature(52) && s.kind == Blended) flags |= VertexAlpha;
+    if (colored && f.family == 20 && !layered && s.kind == Blended) flags |= VertexColor | VertexAlpha; // (as its shaders do: a neck Taylor has beside her own, over her collar, is at 0)
     if (f.family == 24) flags |= VertexColor | VertexAlpha;
     if (s.kind == Blended) flags |= IsBlended;
     if (feature(f.emissive)) {
