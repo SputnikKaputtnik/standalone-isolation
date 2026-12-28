@@ -8,7 +8,7 @@
 struct Ball {
     vec4 place;  // its middle and its size
     vec4 light;  // its colour times how strong; how opaque
-    vec4 thick;  // how dense; one over how softly it meets what stands in it (0: hard); how much of its size there is anything to see in (below 0: that is less than there is, and it fades out towards it); 1: what stands in it cuts it short
+    vec4 thick;  // how dense; one over how softly it meets what stands in it (0: hard); how much of its size there is anything to see in (below 0: that is less than there is, and it fades out towards it); 1 (and 2 more if it goes with a hand): what stands in it cuts it short
     vec4 fades;  // times the distance, and this: twice
 };
 layout(location = 0) in vec3 a_way;

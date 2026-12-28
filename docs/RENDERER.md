@@ -439,6 +439,7 @@ The panel's Effects tab, to see what each costs (`render/effects.h`):
 | Fog | `--no-fog` |
 | Light shafts | `--no-shafts` |
 | All three mixed as light, else as the display has them | `--no-mixed` |
+| Fog and beams smoothed over time with the frame, else laid on after | `--fog-first 0` |
 | Clothes: their dirt, wear, folds and fuzz | `--no-clothes` |
 | Things and people lit by the walls about them | `--no-probes` |
 | A card of smoke keeps the way it faced as it began; without, a cloud turns after the eyes | `--no-smoke-stays` |
@@ -450,6 +451,13 @@ The panel's Effects tab, to see what each costs (`render/effects.h`):
 Where smoke and fog find what is behind them (`--smoke-depths`, `TemporalOptions::depths`; the same picture each way, to the pixel for 0 and 1): 0 in the frame, before all else, as it was;
 1, what is used, there too, but only once a card's own picture has something to show at that pixel; 2 in a picture of the frame's depths alone that is as small as the smoke's ("Small depths" in the
 panel). "The heavy room, pass by pass" has what each takes.
+
+**Where fog and beams end at a thing** (`--fog-first 1`, `TemporalOptions::fog_first`; "Fog smoothed" in the panel). They are drawn in the smoke's pass, into a second picture of their own
+(`haze.glsl`, LAID), and go onto each of the frame's samples, by its depth, before those are blended with the last frames'. Laid over what the smoothing had made, as the smoke is, they ended
+in the frame's own steps: on the Quest that is drawn at 0.5 to 0.65 and shown at 1.2, so steps two pixels large and more along an edge that is smooth without fog. (Seen best at the lit
+window high up in the second level's hall, behind the door by the ladder's top.) Two cheaper ways were not enough: the depths of five samples weighed by how near they were taken, and
+how much of a pixel is the near thing's read from the smoothed colours, which says nothing where both sides are dark. With the smoke stay: a flare's glow in a hand, which moves, and all of it
+if the picture is sharpened (RCAS). It takes the mixing as light five times a pixel in place of once, where there is fog; not timed on the headset yet.
 
 ## The visor
 

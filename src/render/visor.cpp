@@ -205,7 +205,7 @@ void LevelRenderer::make_visor_pipeline(int over, SDL_GPUTextureFormat color, SD
         b.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE, b.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
         b.src_alpha_blendfactor = small ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ZERO, b.dst_alpha_blendfactor = small ? SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA : SDL_GPU_BLENDFACTOR_ONE;
         b.color_blend_op = b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-        targets[1].format = second, targets[1].blend_state.enable_color_write_mask = true;
+        targets[1].format = small ? LevelRenderer::kSmall : second, targets[1].blend_state.enable_color_write_mask = true;
         SDL_GPUGraphicsPipelineCreateInfo info{};
         info.vertex_shader = vs, info.fragment_shader = fs;
         info.vertex_input_state = {&buffer, 1, has, 2};
@@ -214,7 +214,7 @@ void LevelRenderer::make_visor_pipeline(int over, SDL_GPUTextureFormat color, SD
         info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
         info.depth_stencil_state.enable_depth_test = small;
         info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
-        info.target_info = {targets, small ? 1 : Uint32(over), small ? second : SDL_GPU_TEXTUREFORMAT_INVALID, small, 0, 0, 0};
+        info.target_info = {targets, small ? 2 : Uint32(over), small ? second : SDL_GPU_TEXTUREFORMAT_INVALID, small, 0, 0, 0};
 #ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER
         if (views > 1) {
             info.props = SDL_CreateProperties();

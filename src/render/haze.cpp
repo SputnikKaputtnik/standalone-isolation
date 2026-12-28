@@ -153,7 +153,7 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
             if (!(reach > 0)) return;
             // A flare's glow, held at arm's length, is over nearly all of the view and next to nothing in most of it.
             const bool shorter = (with || known) && glow_reach < reach;
-            FogNumbers f{{at.x, at.y, at.z, size}, {n[0] * n[3], n[1] * n[3], n[2] * n[3], std::min(n[4], 1.0f)}, {n[5], has & kSoftly && n[7] > 0 ? 1 / n[7] : 0, shorter ? -glow_reach : reach, has & kCutShort ? 1.0f : 0.0f}, {0, 1, 0, 1}};
+            FogNumbers f{{at.x, at.y, at.z, size}, {n[0] * n[3], n[1] * n[3], n[2] * n[3], std::min(n[4], 1.0f)}, {n[5], has & kSoftly && n[7] > 0 ? 1 / n[7] : 0, shorter ? -glow_reach : reach, (has & kCutShort ? 1.0f : 0.0f) + (with || known ? 2.0f : 0.0f)}, {0, 1, 0, 1}};
             bool gone = false;
             const float nearest = std::max(away - size, 0.0f), farthest = away;
             for (int k = 0; k < 2; k++) if (has & (k ? kFadesAgain : kFades)) { // all of it at the first, none at the second, whichever is nearer
@@ -203,12 +203,13 @@ void LevelRenderer::make_haze_pipelines(int views) {
         const SDL_GPUVertexBufferDescription buffer{0, fog ? 12 : Uint32(sizeof(Corner)), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
         const SDL_GPUVertexAttribute has[4] = {{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0}, {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(Corner, normal)},
                                                {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(Corner, uv)}, {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(Corner, color)}};
-        SDL_GPUColorTargetDescription target{};
-        target.format = kSmall;
-        auto& b = target.blend_state;
+        SDL_GPUColorTargetDescription targets[2] = {}; // the small picture, and the haze's own (haze.glsl, LAID)
+        targets[0].format = kSmall;
+        auto& b = targets[0].blend_state;
         b.enable_blend = true;
         b.src_color_blendfactor = b.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE, b.dst_color_blendfactor = b.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
         b.color_blend_op = b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+        targets[1] = targets[0];
         SDL_GPUGraphicsPipelineCreateInfo info{};
         info.vertex_shader = vs, info.fragment_shader = fs;
         info.vertex_input_state = {&buffer, 1, has, fog ? 1u : 4u};
@@ -218,7 +219,7 @@ void LevelRenderer::make_haze_pipelines(int views) {
         info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
         info.depth_stencil_state.enable_depth_test = true; // (a ball lies before all, fog.vert: it is only kept off what the lenses do not show)
         info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
-        info.target_info = {&target, 1, kSmallDepth, true, 0, 0, 0};
+        info.target_info = {targets, 2, kSmallDepth, true, 0, 0, 0};
 #ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER
         if (views > 1) {
             info.props = SDL_CreateProperties();

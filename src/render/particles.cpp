@@ -216,7 +216,7 @@ void LevelRenderer::make_particle_pipeline(int over, SDL_GPUTextureFormat color,
     targets[0].blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE, targets[0].blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
     targets[0].blend_state.src_alpha_blendfactor = small ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ZERO, targets[0].blend_state.dst_alpha_blendfactor = small ? SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA : SDL_GPU_BLENDFACTOR_ONE;
     targets[0].blend_state.color_blend_op = targets[0].blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-    targets[1].format = depth; // (when there are two it is no depth's: the history's, which they are kept out of)
+    targets[1].format = small ? kSmall : depth; // small: the haze's; else (when there are two it is no depth's: the history's, which they are kept out of)
     targets[1].blend_state.enable_color_write_mask = true;
     SDL_GPUGraphicsPipelineCreateInfo info{};
     info.vertex_shader = vs, info.fragment_shader = fs;
@@ -226,7 +226,7 @@ void LevelRenderer::make_particle_pipeline(int over, SDL_GPUTextureFormat color,
     info.multisample_state.sample_count = samples;
     info.depth_stencil_state.enable_depth_test = !onto;
     info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
-    info.target_info = {targets, onto ? Uint32(over) : 1, onto ? SDL_GPU_TEXTUREFORMAT_INVALID : depth, !onto, 0, 0, 0};
+    info.target_info = {targets, onto ? Uint32(over) : small ? 2u : 1u, onto ? SDL_GPU_TEXTUREFORMAT_INVALID : depth, !onto, 0, 0, 0};
 #ifdef SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_VIEW_COUNT_NUMBER
     if (views > 1) {
         info.props = SDL_CreateProperties();
@@ -537,7 +537,9 @@ void LevelRenderer::draw_small(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
         const float all[8] = {0, 0, on.used[0], on.used[1], on.size[0], on.size[1], 1, on.size[3]};
         behind.frame = on.depths, std::copy_n(all, 4, behind.part), std::copy_n(all + 4, 4, behind.size);
     }
-    draw_haze(cmd, pass, views, behind);
+    Over haze = behind;
+    haze.size[3] = on.haze ? 1.0f : 0.0f; // (fog.frag, shaft.frag: which of the two)
+    draw_haze(cmd, pass, views, haze);
     make_particle_pipeline(3, kSmall, kSmallDepth, SDL_GPU_SAMPLECOUNT_1, views.count, false);
     const SDL_GPUTextureSamplerBinding frame{on.frame, on.point}, depths{behind.frame, on.point};
     SDL_BindGPUFragmentSamplers(pass, 2, &depths, 1);

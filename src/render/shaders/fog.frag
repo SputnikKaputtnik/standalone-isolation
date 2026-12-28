@@ -9,7 +9,7 @@ layout(location = 2) flat in vec4 v_light;
 layout(location = 3) flat in vec4 v_thick;
 layout(location = 4) flat in vec4 v_fades;
 layout(location = 5) flat in int v_view;
-layout(location = 0) out vec4 o_color; // light, not toned; how much it hides
+LAID; // light, not toned; how much it hides
 layout(set = 2, binding = 0) uniform highp sampler2DArray u_color; // the frame; alpha: its depth
 FRAME;
 
@@ -20,7 +20,7 @@ void main() {
     const float s = sqrt(half_way), solid = BEHIND(v_view) * len * gl_FragCoord.w; // (along this ray)
     const float into = max(-along - s, 0.0);
     if (into >= solid) discard;
-    const float out_of = max(-along + s, 0.0), end = v_thick.w > 0.5 ? min(out_of, solid) : out_of;
+    const float out_of = max(-along + s, 0.0), end = mod(v_thick.w, 2.0) > 0.5 ? min(out_of, solid) : out_of;
     const float nearest = min(length(v_from.xyz + v_ray / len * clamp(-along, into, end)) / size, 1.0);
     float thin = 1.0 + nearest;
     thin *= thin, thin *= thin, thin *= thin, thin *= thin; // (to the 16th)
@@ -28,5 +28,5 @@ void main() {
     much *= clamp(into * v_fades.x + v_fades.y, 0.0, 1.0) * clamp(into * v_fades.z + v_fades.w, 0.0, 1.0);
     if (v_thick.z < 0.0) much *= 1.0 - smoothstep(0.6, 1.0, nearest / -v_thick.z); // (cut short: LevelRenderer::glow_reach)
     if (v_thick.y > 0.0) much *= 0.5 - 0.5 * cos(3.14159274 * min((solid - into) * v_thick.y, 1.0));
-    o_color = vec4(v_light.rgb * much, much);
+    LAY(vec4(v_light.rgb * much, much), v_thick.w > 1.5)
 }

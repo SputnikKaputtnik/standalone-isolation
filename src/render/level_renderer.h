@@ -93,14 +93,14 @@ public:
     // What the smoothing over time would only make a haze of (falling drops), drawn onto what it has made, if draw() was to leave the depth
     // in the frame's alpha. part, size: movers.frag's; history: the format of a second target, which gets nothing.
     struct Over { SDL_GPUTextureFormat format, history; bool srgb; SDL_GPUTexture* frame; SDL_GPUSampler* point; float part[4], size[4]; // (size's last, for draw_small: 1: smoke looks for what is behind it before all else)
-                  SDL_GPUTexture* depths = nullptr; float used[2] = {}; }; // depths: for draw_small, the frame's depths alone, as small as its target, of which so much is used
+                  SDL_GPUTexture* depths = nullptr; float used[2] = {}; bool haze = false; }; // depths: for draw_small, the frame's depths alone, as small as its target, of which so much is used. haze: fog and beams go to its second target (but a flare's glow, that goes with a hand)
     void draw_over(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);
     // Sparks and drops, small things that only add their light, are left out of the small picture (they were squares, there): these onto what is shown.
     void draw_sparks(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);
     bool has_sparks() const;
     bool sparks_small = false; // they go into the small picture all the same
     void make_ready(int views, SDL_GPUTextureFormat color, SDL_GPUTextureFormat history); // color, history: Over's format and history
-    // The same into a small picture of its own: `depth` holds the frame's depths already (kSmallDepth, a fresh kSmall).
+    // The same into a small picture of its own: `depth` holds the frame's depths already (kSmallDepth, two fresh kSmall: the second is for the haze alone).
     static constexpr SDL_GPUTextureFormat kSmall = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT /* (alpha: how much it hides) */, kSmallDepth = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     float covered() const { return covered_; }
     bool has_over() const { return (!shown_particles_.empty() || !shown_visors_.empty() || landing.much > 0 || stash.much > 0 || has_haze()) && !look_.albedo; }
