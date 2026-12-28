@@ -96,7 +96,7 @@ def main():
 
     # This tool, the lifter and what the lifted code is compiled with.
     copy('tools/setup', 'app', 'setup.py', 'game.py', 'fetch.py', 'apk.py', 'mother.py')
-    copy('src/mother', 'app/mother', 'cards.txt')
+    copy('src/mother', 'app/mother', 'cards.txt', 'questions.txt')
     copy('tools/setup/readme', '', 'README.txt', 'README-WINDOWS.txt', 'README-LINUX.txt', 'isolation.bat', 'isolation.sh')
     copy('tools/recomp', 'app/recomp', 'lift_all.py', 'lift.py', 'image.py')
     copy('tools/recomp/runtime', 'app/recomp/runtime', *(n for n in os.listdir(os.path.join(ROOT, 'tools/recomp/runtime')) if n.endswith('.h') or n == 'quest.c'))

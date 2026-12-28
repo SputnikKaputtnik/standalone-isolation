@@ -1,67 +1,56 @@
 #!/usr/bin/env python3
-"""MU-TH-UR's language model as src/mother/model.cpp reads it:   python3 pack_model.py <the model's folder> <out folder>
+"""MU-TH-UR's model as src/mother/model.cpp reads it:   python3 pack_model.py <the model's folder> <model.safetensors> <questions> <out folder>
 
-The model is HuggingFaceTB/SmolLM2-360M-Instruct (Apache License 2.0) after train_model.py: config.json, model.safetensors, vocab.json, merges.txt and
-tokenizer_config.json. Its weights get 8 bits each: 32 in a row share a scale. Needs numpy. Out come model.bin (407 MB) and words.bin (1 MB)."""
-import json, os, struct, sys
+The folder is that of cross-encoder/ms-marco-TinyBERT-L2-v2 (Apache License 2.0), for its vocab.txt; the second file is what it has become by training. `questions` has a question
+a line, all that it was trained with: how often a word is in them tells what a mistyped one was meant to be. Needs numpy. Out come model.bin (18 MB) and words.bin (0.3 MB)."""
+import collections, json, os, re, struct, sys
 import numpy as np
 
 
 def tensors(path):
-    """name -> its numbers, one at a time."""
     size, = struct.unpack('<Q', open(path, 'rb').read(8))
     all_ = np.memmap(path, 'u1', 'r')
     names = json.loads(bytes(all_[8:8 + size]))
     def read(name):
         is_ = names[name]
+        if is_['dtype'] != 'F32': raise SystemExit('weights of a kind this does not know: ' + is_['dtype'])
         begin, end = is_['data_offsets']
-        raw = all_[8 + size + begin:8 + size + end]
-        if is_['dtype'] == 'BF16': x = (raw.view('<u2').astype('<u4') << 16).view('<f4')
-        elif is_['dtype'] in ('F16', 'F32'): x = raw.view('<f2' if is_['dtype'] == 'F16' else '<f4').astype('<f4')
-        else: raise SystemExit('weights of a kind this does not know: ' + is_['dtype'])
-        return x.reshape(is_['shape'])
+        return all_[8 + size + begin:8 + size + end].view('<f4').reshape(is_['shape'])
     return read
 
 
-def model(folder, to):
-    c, read = json.load(open(os.path.join(folder, 'config.json'))), tensors(os.path.join(folder, 'model.safetensors'))
+def model(path, to):
+    read, layers = tensors(path), 2
     with open(to, 'wb') as f:
-        f.write(struct.pack('<8i', 0x3148544D, *(c[n] for n in ('hidden_size', 'intermediate_size', 'num_hidden_layers', 'num_attention_heads', 'num_key_value_heads', 'vocab_size')), 0))
-        def matrix(name):
-            w = read(name)
-            w = w.reshape(w.shape[0], -1, 32)
-            scale = np.abs(w).max(2) / 127
-            f.write(scale.astype('<f4').tobytes() + np.rint(w / np.maximum(scale, 1e-12)[..., None]).astype('i1').tobytes())
-        def vector(name): f.write(read(name).astype('<f4').tobytes())
-        matrix('model.embed_tokens.weight')
-        for i in range(c['num_hidden_layers']):
-            p = f'model.layers.{i}.'
-            vector(p + 'input_layernorm.weight')
-            for n in 'qkvo': matrix(p + f'self_attn.{n}_proj.weight')
-            vector(p + 'post_attention_layernorm.weight')
-            for n in ('gate', 'up', 'down'): matrix(p + f'mlp.{n}_proj.weight')
-        vector('model.norm.weight')
+        def write(name): f.write(read(name).astype('<f4').tobytes())
+        def dense(name): f.write(read(name + '.weight').T.astype('<f4').tobytes()), write(name + '.bias') # (the weights of each input side by side)
+        def norm(name): write(name + '.weight'), write(name + '.bias')
+        e = 'bert.embeddings.'
+        words, wide = read(e + 'word_embeddings.weight').shape
+        f.write(struct.pack('<8i', 0x3142544D, words, wide, read('bert.encoder.layer.0.intermediate.dense.weight').shape[0], layers, wide // 64, read(e + 'position_embeddings.weight').shape[0], 0))
+        for n in ('word', 'position', 'token_type'): write(e + n + '_embeddings.weight')
+        norm(e + 'LayerNorm')
+        for i in range(layers):
+            p = 'bert.encoder.layer.%d.' % i
+            for n in ('self.query', 'self.key', 'self.value', 'output.dense'): dense(p + 'attention.' + n)
+            norm(p + 'attention.output.LayerNorm'), dense(p + 'intermediate.dense'), dense(p + 'output.dense'), norm(p + 'output.LayerNorm')
+        for n in ('bert.pooler.dense', 'fits', 'is', 'found'): dense(n)
 
 
-def words(folder, to):
-    """The words' bytes, by number, and which two of them make another: the first pair first."""
-    at = json.load(open(os.path.join(folder, 'vocab.json'), encoding='utf-8'))
-    special = {t['content'] for t in json.load(open(os.path.join(folder, 'tokenizer_config.json'), encoding='utf-8'))['added_tokens_decoder'].values()}
-    # Its files show every byte as a letter: those that are none of their own are numbered from 256 on.
-    own = [*range(33, 127), *range(161, 173), *range(174, 256)]
-    byte = {chr(b): b for b in own} | {chr(256 + i): b for i, b in enumerate(b for b in range(256) if b not in own)}
-    pairs = [l.split(' ') for l in open(os.path.join(folder, 'merges.txt'), encoding='utf-8').read().split('\n') if l and not l.startswith('#version')]
+def words(vocab, questions, to):
+    all_ = [l.rstrip('\n') for l in open(vocab, encoding='utf8')]
+    count = collections.Counter()
+    for q in open(questions, encoding='utf8'): count.update(set(re.findall('[a-z]+', q.lower().replace("'", ''))))
+    often = {w: n for w, n in sorted(count.items()) if n > 2}
     with open(to, 'wb') as f:
-        f.write(struct.pack('<3I', 0x31575448, len(at), len(pairs)))
-        for w in sorted(at, key=at.__getitem__):
-            b = w.encode() if w in special else bytes(byte[c] for c in w)
-            f.write(bytes([len(b)]) + b)
-        for a, b in pairs: f.write(struct.pack('<3I', at[a], at[b], at[a + b]))
+        f.write(struct.pack('<3I', 0x3157544D, len(all_), len(often)))
+        for w in all_: b = w.encode(); f.write(bytes([len(b)]) + b)
+        for w, n in often.items(): f.write(bytes([len(w)]) + w.encode() + struct.pack('<I', n))
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3: raise SystemExit(__doc__)
-    folder, out = sys.argv[1:]
+    if len(sys.argv) != 5: raise SystemExit(__doc__)
+    folder, trained, questions, out = sys.argv[1:]
     os.makedirs(out, exist_ok=True)
-    model(folder, os.path.join(out, 'model.bin')), words(folder, os.path.join(out, 'words.bin'))
+    model(trained, os.path.join(out, 'model.bin')), words(os.path.join(folder, 'vocab.txt'), questions, os.path.join(out, 'words.bin'))
     for n in ('model.bin', 'words.bin'): print('%s: %d bytes' % (n, os.path.getsize(os.path.join(out, n))))

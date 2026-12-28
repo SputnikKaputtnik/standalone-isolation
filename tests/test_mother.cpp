@@ -1,8 +1,10 @@
+#include "mother/model.h"
 #include "../tools/recomp/runtime/muthr.h"
 #include "viewer/mother.h"
 
 #include "test_framework.h"
 
+#include <set>
 #include <chrono>
 #include <cstring>
 #include <fstream>
@@ -162,12 +164,12 @@ TEST(mother_lets_the_model_choose) {
     // Without a model a line of ~ leads nowhere, with one it helps to find its sentence.
     CHECK(!cards.straight("what size is this vessel"));
     cards.learns(nullptr);
-    CHECK(!cards.near("what size is the vessel").empty() && cards.near("what size is the vessel")[0]->text == "The Torrens is about 300 meters long.");
+    CHECK(!cards.near("what size is the vessel").empty() && cards.near("what size is the vessel")[0].fact->text == "The Torrens is about 300 meters long.");
     CHECK(cards.near("which size", 1).size() == 1 && cards.near("xyzzy").empty());
     using Pick = Cards::Pick;
     const auto says = [&](const char* question, const char* wanted, decltype(Pick::kOpen) is) {
-        return cards.answer(question, [&](const std::string&, const std::vector<const Cards::Fact*>& facts) -> std::optional<Pick> {
-            for (size_t i = 0; i < facts.size(); i++) if (facts[i]->text.starts_with(wanted)) return Pick{int(i), is};
+        return cards.answer(question, [&](const std::string&, const std::vector<Cards::Found>& facts) -> std::optional<Pick> {
+            for (size_t i = 0; i < facts.size(); i++) if (facts[i].fact->text.starts_with(wanted)) return Pick{int(i), is};
             return Pick{-1, Pick::kOpen};
         });
     };
@@ -177,6 +179,63 @@ TEST(mother_lets_the_model_choose) {
     CHECK(says("do we have some doctor in our crew", "There is no", Pick::kNo) == "Negative. There is no doctor aboard.");
     CHECK(says("how high is that payment", "The payment", Pick::kOpen).starts_with("Unable to clarify"));
     CHECK(says("which size has that ship", "nothing", Pick::kOpen) != "The Torrens is about 300 meters long.");
+    // More questions from their own file, each under its sentence: what is under none that she has is left out. They find it, and lead nowhere by themselves.
+    CHECK(cards.near("is a surgeon around").empty());
+    std::istringstream more("# more\nThere is no doctor aboard.\n~ is a surgeon around / who treats the wounded\nNothing of hers.\n~ is a pilot around\n");
+    cards.more(more), cards.learns([](const std::string& word) { return std::vector<float>{word.starts_with("s") ? 1.0f : 0.0f, word.starts_with("s") ? 0.0f : 1.0f}; });
+    const auto found = cards.near("the surgeon");
+    CHECK(!found.empty() && found[0].fact->text == "There is no doctor aboard." && !found[0].asked.empty() && found[0].asked[0] == "is a surgeon around");
+    CHECK(!cards.straight("is a surgeon around"));
+}
+
+TEST(mother_sees_through_mistyped_words) {
+    iso::Spelling s;
+    s.counts("How old is the Torrens / who is the captain / when do we arrive / is she alive");
+    CHECK(s.better("hwo old si the torens") == "hwo old si the torens"); // (she does not know the language yet)
+    s.knows({{"how", 90}, {"who", 60}, {"is", 90}, {"the", 90}, {"when", 40}, {"do", 50}, {"we", 50}, {"old", 20}, {"captain", 9}, {"painting", 0}, {"wo", 0}, {"##ing", 5}});
+    CHECK(s.better("how old is the torrens?") == "how old is the torrens?");
+    CHECK(s.better("hwo old si the torens") == "how old is the torrens"); // the wrong order, one too few
+    CHECK(s.better("who is the captaim") == "who is the captain" && s.better("who is the vaptain") == "who is the captain"); // the key beside it
+    CHECK(s.better("when do we arrrive") == "when do we arrive" && s.better("is she alibe") == "is she alive");
+    CHECK(s.better("whois the captain") == "who is the captain" && s.better("who is the cap tain") == "who is the captain"); // spaces
+    CHECK(s.better("who is the painting") == "who is the painting" && s.better("who is xyzzy 937") == "who is xyzzy 937"); // what is a word, and what is like none
+}
+
+TEST(mother_reads_words_in_pieces) {
+    const std::filesystem::path at = std::filesystem::temp_directory_path() / "iso_mother_words";
+    std::filesystem::create_directories(at);
+    {
+        std::ofstream out(at / "words.bin", std::ios::binary);
+        const auto number = [&out](uint32_t x) { out.write(reinterpret_cast<const char*>(&x), 4); };
+        const auto word = [&out](const std::string& w) { out.put(char(w.size())), out << w; };
+        const std::vector<std::string> all{"[PAD]", "the", "torrens", "tor", "##ren", "##s", "?", "300", "'"};
+        number(0x3157544d), number(uint32_t(all.size())), number(1);
+        for (const std::string& w : all) word(w);
+        word("the"), number(7);
+    }
+    {
+        const iso::Words words(at / "words.bin");
+        CHECK(words.numbers("the torrens?") == (std::vector<int>{1, 2, 6}));
+        CHECK(words.numbers(" tors torren's ") == (std::vector<int>{3, 5, 3, 4, 8, 100})); // (nothing begins with that s: a word it cannot read)
+        CHECK(words.known().at("the") == 7 && words.known().at("tor") == 0 && !words.known().contains("##s") && !words.known().contains("[PAD]"));
+    }
+    const auto refuses = [&at] { try { const iso::Model model(at / "words.bin"); } catch (const std::exception&) { return true; } return false; };
+    CHECK(refuses()); // that is no model
+    std::filesystem::remove_all(at);
+}
+
+TEST(mother_has_a_sentence_for_all_of_her_questions) {
+    const std::filesystem::path at = std::filesystem::path(__FILE__).parent_path() / "../src/mother";
+    std::ifstream in(at / "cards.txt", std::ios::binary), more(at / "questions.txt", std::ios::binary);
+    if (!in || !more) SKIP("the sources are not here");
+    std::set<std::string> sentences;
+    for (std::string line; std::getline(in, line);) if (const size_t text = line.find(' '); text != line.npos) sentences.insert(line.substr(text + 1));
+    int count = 0, lost = 0;
+    for (std::string line; std::getline(more, line);) {
+        if (line.empty() || line[0] == '#' || line.starts_with("~ ")) continue;
+        if (count++; !sentences.contains(line)) lost++, std::printf("  no card says \"%s\"\n", line.c_str());
+    }
+    CHECK(count > 100 && lost == 0);
 }
 
 TEST(mother_finds_every_question_of_her_own_cards) {

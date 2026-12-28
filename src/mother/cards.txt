@@ -130,7 +130,7 @@ E The left engine was overhauled in the summer of 2137.
 == CARGO | cargo, freight, load, hold, carrying, storage, tow
 E The Torrens carries no commercial cargo on this journey.
 ? what is the cargo / how much cargo do we carry / what cargo do we carry / what is in the cargo hold / what are we carrying
-? is the cargo hold empty / are there any perishable goods in the cargo hold
+? show me the cargo manifest / can i see the cargo manifest / what is in the cargo manifest / what is listed in the cargo manifest / cargo manifest / is the cargo hold empty / are there any perishable goods in the cargo hold
 ~ what kind of supplies are there / is there any spare parts / are there supplies for a crew of two months / is the cargo hold full of supplies
 E The cargo hold contains spare parts, water and food for two months.
 ? is the torrens able to tow / can the torrens tow heavy loads / can the torrens tow small loads

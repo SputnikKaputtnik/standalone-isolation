@@ -1,13 +1,11 @@
 #pragma once
 
-// A small language model of the Llama kind (SmolLM2) on the processor, for MU-TH-UR's answers: weights of 8 bits, two threads, no library. Its files are made by
-// tools/mother/pack_model.py. One caller at a time; `stop` may be set by another thread, and ends what is being done within some milliseconds.
+// A small BERT (two layers of 128) on the processor, for MU-TH-UR: it says how well a sentence of her cards answers a question. One thread, no library; its two files are made by
+// tools/mother/pack_model.py. It can only judge, and makes no text.
 
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
+#include <array>
 #include <filesystem>
-#include <memory>
+#include <map>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -15,34 +13,41 @@
 
 namespace iso {
 
-// Text to the numbers that the model reads, and back. (ASCII; what else is there goes byte by byte.)
+// Text in small letters to the numbers that the model reads. (ASCII; what else is there is left out.)
 class Words {
 public:
+    static constexpr int kStart = 101, kEnd = 102; // before all that it reads; after the question and after the sentence
     explicit Words(const std::filesystem::path& file);
     std::vector<int> numbers(std::string_view text) const;
-    std::string text(const std::vector<int>& numbers) const; // (without those that are no text)
+    // The words of the language, and how often they were in the questions it learnt from. (For mother/spelling.h.)
+    const std::map<std::string, int>& known() const { return known_; }
 
 private:
-    void piece(std::string_view bytes, std::vector<int>& to) const;
-    std::vector<std::string> all_;
-    std::unordered_map<uint64_t, std::pair<int, int>> pairs_; // two that stand side by side: how early they become one, and which
-    int bytes_[256];
+    std::unordered_map<std::string, int> at_; // (a piece that goes on with a word has ## before it)
+    std::map<std::string, int> known_;
 };
 
 class Model {
 public:
-    static constexpr int kLongest = 512, kEnd = 2; // numbers in all; the one that ends what it says
+    static constexpr int kLongest = 128; // numbers in all
+    struct Verdict { float fits; std::array<float, 3> is; }; // more than 0: it is an answer; and whether that is neither yes nor no, a yes, or a no
     explicit Model(const std::filesystem::path& file);
-    ~Model();
-    // What it says after `prompt`, at most `most` of them, each time the likeliest. kEnd is the last unless it was cut off.
-    std::vector<int> answer(const std::vector<int>& prompt, int most, int threads, const std::atomic<bool>& stop);
+    // `words`: how well the sentence was found by its words, how much better than the next one, and which place it had, by tens.
+    Verdict judge(const std::vector<int>& question, const std::vector<int>& sentence, const std::array<float, 3>& words) const;
     // What some numbers mean, as a direction: two that point the same way are of the same matter.
     std::vector<float> meaning(const std::vector<int>& numbers) const;
 
 private:
-    struct Parts;
-    std::unique_ptr<Parts> p_;
-    mutable std::vector<float> middle_;
+    struct Dense { int from = 0, to = 0; const float *weights = nullptr, *more = nullptr; }; // (the weights of each input side by side)
+    struct Norm { const float *by = nullptr, *more = nullptr; };
+    struct Layer { Dense q, k, v, out; Norm after; Dense up, down; Norm last; };
+    void normal(std::vector<float>& x, const Norm& n) const;
+    int words_ = 0, wide_ = 0, inner_ = 0, heads_ = 0;
+    std::vector<float> file_, middle_;
+    const float *word_ = nullptr, *place_ = nullptr, *kind_ = nullptr;
+    Norm first_;
+    std::vector<Layer> layers_;
+    Dense whole_, fits_, is_, found_;
 };
 
 } // namespace iso

@@ -24,6 +24,8 @@ namespace {
 
 using Set = std::set<std::string>;
 
+constexpr std::chrono::milliseconds kPonders{3500};
+
 Set split(const char* text) { std::istringstream in(text); return {std::istream_iterator<std::string>(in), {}}; }
 
 const Set kSmall = split("a an the is are was were be been do does did of to in on at for with and or by from it its this that these those there what who whom whose which when where why how can could will "
@@ -135,7 +137,7 @@ bool either(const std::vector<std::string>& w, std::initializer_list<const char*
 } // namespace
 
 bool Cards::read(std::istream& in) {
-    topics_.clear(), facts_.clear(), rare_.clear(), asked_.clear(), begins_.clear(), people_.clear();
+    topics_.clear(), facts_.clear(), rare_.clear(), asked_.clear(), begins_.clear(), people_.clear(), spelling_ = {};
     std::vector<std::string> open, more; // the questions for the next fact, and more that only help to find it
     for (std::string line; std::getline(in, line);) {
         const auto trimmed = [](std::string s) { const size_t a = s.find_first_not_of(" \t\r\n"); return a == s.npos ? std::string() : s.substr(a, s.find_last_not_of(" \t\r\n") + 1 - a); };
@@ -144,9 +146,10 @@ bool Cards::read(std::istream& in) {
             std::vector<std::string>& keys = topics_.emplace_back();
             const size_t bar = line.find('|');
             std::istringstream rest(bar == line.npos ? "" : line.substr(bar + 1));
-            for (std::string k; std::getline(rest, k, ',');) if (k = lower(trimmed(k)); !k.empty()) keys.push_back(k);
+            for (std::string k; std::getline(rest, k, ',');) if (k = lower(trimmed(k)); !k.empty()) keys.push_back(k), spelling_.counts(k);
         } else if (line.starts_with("@ he ") || line.starts_with("@ she ")) {
             const bool she = line[2] == 's';
+            spelling_.counts(line.substr(2));
             std::istringstream rest(line.substr(she ? 6 : 5));
             for (std::string one; std::getline(rest, one, '/');) {
                 std::istringstream names(one);
@@ -155,6 +158,7 @@ bool Cards::read(std::istream& in) {
             }
         } else if (line.starts_with("? ") || line.starts_with("~ ")) {
             std::istringstream rest(line.substr(2));
+            spelling_.counts(line.substr(2));
             for (std::string k; std::getline(rest, k, '/');) (line[0] == '?' ? open : more).push_back(lower(trimmed(k)));
         } else if (line.size() > 3 && std::string_view("SFHEW=").find(line[0]) != std::string_view::npos && !topics_.empty()) {
             const bool secret = line[1] == '!';
@@ -163,7 +167,7 @@ bool Cards::read(std::istream& in) {
             Fact f{line.substr(secret ? 3 : 2), secret, int(topics_.size()) - 1, {}, line[0] == '='};
             for (const std::string& k : open) if (!k.ends_with('*')) f.asked.push_back(k);
             f.asked.insert(f.asked.end(), more.begin(), more.end()), open.clear(), more.clear();
-            f.words = core(f.text);
+            f.words = core(f.text), spelling_.counts(f.text);
             if (f.text.find("years old") != f.text.npos) f.words.insert("age");
             if (f.text.find("was born") != f.text.npos) f.words.insert("birth");
             facts_.push_back(std::move(f));
@@ -174,6 +178,19 @@ bool Cards::read(std::istream& in) {
     const auto together = std::count_if(facts_.begin(), facts_.end(), [](const Fact& f) { return !f.apart; });
     for (const auto& [w, c] : count) rare_[w] = std::log(1 + double(together) / c);
     return !facts_.empty();
+}
+
+void Cards::more(std::istream& in) {
+    std::map<std::string, size_t> at;
+    for (size_t n = 0; n < facts_.size(); n++) at[facts_[n].text] = n;
+    Fact* of = nullptr;
+    for (std::string line; std::getline(in, line);) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        if (!line.starts_with("~ ")) { const auto is = at.find(line); of = is == at.end() ? nullptr : &facts_[is->second]; continue; }
+        if (!of) continue;
+        for (size_t from = 2, end; from < line.size(); from = end + 3) end = std::min(line.find(" / ", from), line.size()), of->asked.push_back(line.substr(from, end - from));
+    }
 }
 
 std::vector<int> Cards::people(const std::string& text) const {
@@ -236,29 +253,23 @@ void Cards::learns(const Meaning& meaning) {
         const Fact& f = facts_[n];
         Set keys, all = texts_.emplace_back(alikes(f.text));
         for (const std::string& k : topics_[size_t(f.topic)]) keys.merge(alikes(k));
-        keys_.push_back(std::move(keys)), lines_.push_back({n, {}, {}});
-        for (const std::string& q : f.asked) { const Set k = alikes(q); lines_.push_back({n, k, {}}), all.insert(k.begin(), k.end()); }
+        keys_.push_back(std::move(keys)), lines_.push_back({n, nullptr, {}, {}});
+        for (const std::string& q : f.asked) { const Set k = alikes(q); lines_.push_back({n, &q, k, {}}), all.insert(k.begin(), k.end()); }
         for (const std::string& w : all) count[w]++;
     }
     for (const auto& [w, c] : count) weight_[w] = std::log(1 + float(facts_.size()) / float(c));
     for (const Set& k : keys_) for (const std::string& w : k) weight_.emplace(w, std::log(1 + float(facts_.size()) / 8));
     if (!meaning) return;
     std::map<std::string, size_t> at;
-    size_t q = 0;
-    for (size_t i = 0; i < lines_.size(); i++) {
-        Line& l = lines_[i];
-        const bool first = i == 0 || lines_[i - 1].fact != l.fact;
-        q = first ? 0 : q + 1;
-        for (const std::string& w : bare(first ? facts_[l.fact].text : facts_[l.fact].asked[q - 1])) {
-            const auto [is, fresh] = at.emplace(w, means_.size());
-            if (fresh) means_.push_back(meaning(w));
-            const auto rare = weight_.find(alike(w));
-            l.all.emplace_back(is->second, rare == weight_.end() ? 3.0f : rare->second);
-        }
+    for (Line& l : lines_) for (const std::string& w : bare(l.asked ? *l.asked : facts_[l.fact].text)) {
+        const auto [is, fresh] = at.emplace(w, means_.size());
+        if (fresh) means_.push_back(meaning(w));
+        const auto rare = weight_.find(alike(w));
+        l.all.emplace_back(is->second, rare == weight_.end() ? 3.0f : rare->second);
     }
 }
 
-std::vector<const Cards::Fact*> Cards::near(const std::string& question, size_t most) const {
+std::vector<Cards::Found> Cards::near(const std::string& question, size_t most) const {
     if (texts_.size() != facts_.size()) return {}; // (nothing learnt)
     const auto rare = [this](const std::string& w) { const auto at = weight_.find(w); return at == weight_.end() ? 3.0f : at->second; };
     Set k;
@@ -272,12 +283,12 @@ std::vector<const Cards::Fact*> Cards::near(const std::string& question, size_t 
     }
     const auto sum = [&](const Set& s) { float all = 0; for (const std::string& w : k) if (s.contains(w)) all += rare(w); return all; };
     const float whole = std::max(sum(k), 1e-6f);
-    std::vector<float> asked(facts_.size()), means(facts_.size());
-    for (const Line& l : lines_) if (!l.words.empty()) {
+    std::vector<float> asked(facts_.size()), means(facts_.size()), shares(lines_.size()), meant(lines_.size()); // (the last two for each line, the first for each fact its best)
+    for (size_t n = 0; n < lines_.size(); n++) if (const Line& l = lines_[n]; !l.words.empty()) {
         const float both = sum(l.words);
         float either = whole;
         for (const std::string& w : l.words) if (!k.contains(w)) either += rare(w);
-        asked[l.fact] = std::max(asked[l.fact], both / either);
+        shares[n] = both / either, asked[l.fact] = std::max(asked[l.fact], shares[n]);
     }
     if (const std::vector<std::string> w = bare(question); meaning_ && !w.empty()) {
         std::vector<std::vector<float>> like; // each word of the question with each of the cards
@@ -289,18 +300,26 @@ std::vector<const Cards::Fact*> Cards::near(const std::string& question, size_t 
             for (size_t i = 0; i < means_.size(); i++) to[i] = std::inner_product(m.begin(), m.end(), means_[i].begin(), 0.0f);
             by.push_back(rare(alike(x))), all += by.back();
         }
-        for (const Line& l : lines_) if (!l.all.empty()) {
+        for (size_t n = 0; n < lines_.size(); n++) if (const Line& l = lines_[n]; !l.all.empty()) {
             float a = 0, b = 0, of = 0;
             for (size_t i = 0; i < w.size(); i++) { float m = -1; for (const auto& [at, r] : l.all) m = std::max(m, like[i][at]); a += m * by[i]; }
             for (const auto& [at, r] : l.all) { float m = -1; for (const auto& x : like) m = std::max(m, x[at]); b += m * r, of += r; }
-            means[l.fact] = std::max(means[l.fact], a / all + 0.5f * b / of);
+            meant[n] = a / all + 0.5f * b / of, means[l.fact] = std::max(means[l.fact], meant[n]);
         }
     }
     std::vector<std::pair<float, size_t>> p;
     for (size_t n = 0; n < facts_.size(); n++) if (const float is = 0.5f * sum(texts_[n]) / whole + asked[n] + sum(keys_[n]) / whole + means[n]; is > 0) p.emplace_back(-is, n);
     std::sort(p.begin(), p.end());
-    std::vector<const Fact*> found;
-    for (size_t i = 0; i < p.size() && i < most; i++) found.push_back(&facts_[p[i].second]);
+    p.resize(std::min(p.size(), most));
+    std::vector<Found> found;
+    for (const auto& [is, n] : p) {
+        std::vector<std::pair<float, const std::string*>> like;
+        for (auto l = std::lower_bound(lines_.begin(), lines_.end(), n, [](const Line& x, size_t of) { return x.fact < of; }); l != lines_.end() && l->fact == n; l++)
+            if (const size_t i = size_t(l - lines_.begin()); l->asked && meant[i] > 0) like.emplace_back(meant[i] + shares[i], l->asked);
+        std::stable_sort(like.begin(), like.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        Found& f = found.emplace_back(Found{&facts_[n], -is, {}});
+        for (size_t i = 0; i < like.size() && i < 4; i++) f.asked.push_back(*like[i].second);
+    }
     return found;
 }
 
@@ -364,7 +383,8 @@ std::string Cards::now() {
     return at;
 }
 
-std::string Cards::answer(const std::string& typed, const Picks& picks) {
+std::string Cards::answer(const std::string& asks, const Picks& picks) {
+    const std::string typed = spelling_.better(lower(asks));
     const std::vector<std::string> w = words(typed);
     const std::string q = joined(w);
     count_++;
@@ -382,10 +402,12 @@ std::string Cards::answer(const std::string& typed, const Picks& picks) {
     const std::string question = named(typed);
     const Fact* only = straight(question);
     for (size_t i = 1; !only && i < 4 && question != q; i++) only = straight(named(typed, i));
-    std::vector<const Fact*> f = only ? std::vector{only} : near(question);
-    const std::optional<Pick> pick = only || f.empty() ? std::nullopt : picks(question, f);
-    if (pick) f = pick->which < 0 || pick->which >= int(f.size()) ? std::vector<const Fact*>{} : std::vector{f[size_t(pick->which)]};
-    else if (!only) f = find(question);
+    const std::vector<Found> may = only ? std::vector<Found>{} : near(question);
+    const std::optional<Pick> pick = may.empty() ? std::nullopt : picks(question, may);
+    std::vector<const Fact*> f;
+    if (only) f = {only};
+    else if (!pick) f = find(question);
+    else if (pick->which >= 0 && pick->which < int(may.size())) f = {may[size_t(pick->which)].fact};
     if (f.empty()) return kNothing[size_t(count_) % std::size(kNothing)];
     topic_ = f[0]->topic;
     const std::vector<int> asked = people(question), told = f[0]->secret ? std::vector<int>{} : people(f[0]->text);
@@ -402,9 +424,29 @@ std::string Cards::answer(const std::string& typed, const Picks& picks) {
     return (pick->is == Pick::kYes ? "Affirmative. " : "Negative. ") + f[0]->text;
 }
 
+Cards::Picks picking(const Words& words, const Model& model) {
+    // As it was trained (tools/mother/train_model.py): the question with each sentence by itself, and after that the questions which are known for it.
+    return [&words, &model](const std::string& question, const std::vector<Cards::Found>& facts) -> std::optional<Cards::Pick> {
+        const std::vector<int> asks = words.numbers(question);
+        float most = 0; // (what none of them has)
+        Cards::Pick pick;
+        for (size_t i = 0; i < facts.size(); i++) {
+            std::string text = lower(facts[i].fact->text);
+            for (const std::string& q : facts[i].asked) text += " / " + q;
+            const float is = facts[i].points, next = facts[is < facts[0].points || facts.size() < 2 ? 0 : 1].points;
+            const auto place = std::find_if(facts.begin(), facts.end(), [is](const Cards::Found& f) { return f.points == is; }) - facts.begin();
+            const Model::Verdict v = model.judge(asks, words.numbers(text), {is, is - next, float(place) / 10});
+            if (v.fits <= most) continue;
+            const auto says = std::max_element(v.is.begin(), v.is.end()) - v.is.begin();
+            most = v.fits, pick.which = int(i), pick.is = says == 1 ? Cards::Pick::kYes : says == 2 ? Cards::Pick::kNo : Cards::Pick::kOpen;
+        }
+        return pick;
+    };
+}
+
 Mind::Mind(std::filesystem::path folder) : folder_(std::move(folder)) {}
 Mind::~Mind() {
-    { const std::lock_guard hold(lock_); ends_ = true, stop_ = true; }
+    { const std::lock_guard hold(lock_); ends_ = true; }
     news_.notify_all();
     if (thread_.joinable()) thread_.join();
 }
@@ -414,7 +456,7 @@ void Mind::wake() {
     news_.notify_all();
 }
 void Mind::sleep() {
-    { const std::lock_guard hold(lock_); awake_ = false, asked_ = false, stop_ = true, answer_.reset(); }
+    { const std::lock_guard hold(lock_); awake_ = false, asked_ = false, answer_.reset(); }
     news_.notify_all();
 }
 void Mind::ask(const std::string& question) {
@@ -439,47 +481,41 @@ void Mind::lives() {
     Cards cards;
     bool known = false;
     if (std::ifstream in(folder_ / "cards.txt"); in) known = cards.read(in);
+    if (std::ifstream in(folder_ / "questions.txt"); in) cards.more(in);
     if (!known) std::printf("mother: no cards in %s\n", folder_.string().c_str());
     std::unique_ptr<Words> words;
     std::unique_ptr<Model> model;
-    const Cards::Picks picks = [&](const std::string& question, const std::vector<const Cards::Fact*>& facts) -> std::optional<Cards::Pick> {
+    bool thought = false;
+    const Cards::Picks picks = [&](const std::string& question, const std::vector<Cards::Found>& facts) -> std::optional<Cards::Pick> {
         if (!model) return std::nullopt;
-        // As it was trained (tools/mother/train_model.py): the question, the sentences with a letter each, the question again. It says a letter, or N, and may add yes or no.
-        std::vector<int> p;
-        for (size_t count = facts.size(); count > 0; count--) {
-            std::string text = "Question: " + question + "\n";
-            for (size_t i = 0; i < count; i++) text += std::string(1, char('A' + i)) + " " + facts[i]->text + "\n";
-            if (p = words->numbers(text + "Question: " + question + "\nAnswer:"); p.size() + 3 <= size_t(Model::kLongest)) break;
-        }
         const Clock::time_point from = Clock::now();
-        const std::vector<int> said = model->answer(p, 3, 2, stop_);
-        const std::string a = said.empty() ? "" : words->text(said);
-        std::printf("mother: %zu read, picked%s, %.2f s\n", p.size(), a.c_str(), since(from));
-        if (a.size() < 2) return std::nullopt;
-        return Cards::Pick{a[1] >= 'A' && a[1] < 'A' + int(facts.size()) ? a[1] - 'A' : -1, a.find(" yes") != a.npos ? Cards::Pick::kYes : a.find(" no") != a.npos ? Cards::Pick::kNo : Cards::Pick::kOpen};
+        const std::optional<Cards::Pick> pick = picking(*words, *model)(question, facts);
+        std::printf("mother: picked %d of %zu, %.3f s\n", pick->which + 1, facts.size(), since(from)), thought = true;
+        return pick;
     };
     std::unique_lock hold(lock_);
     for (;;) {
         news_.wait(hold, [&] { return ends_ || (awake_ ? anew_ || asked_ : model != nullptr); });
         if (ends_) return;
-        if (!awake_) { hold.unlock(), cards.learns(nullptr), model.reset(), words.reset(), std::printf("mother: asleep\n"), hold.lock(); continue; }
+        if (!awake_) { hold.unlock(), cards.learns(nullptr), cards.spells({}), model.reset(), words.reset(), std::printf("mother: asleep\n"), hold.lock(); continue; }
         if (std::exchange(anew_, false)) {
-            stop_ = false, hold.unlock();
+            hold.unlock();
             cards.forget();
             if (!model && known) try {
                 const Clock::time_point from = Clock::now();
                 words = std::make_unique<Words>(folder_ / "words.bin"), model = std::make_unique<Model>(folder_ / "model.bin");
-                model->answer({1}, 1, 1, stop_); // (all of it is read once, so that the first question need not wait for it)
-                cards.learns([&](const std::string& word) { return model->meaning(words->numbers(" " + word)); });
+                cards.learns([&](const std::string& word) { return model->meaning(words->numbers(word)); }), cards.spells(words->known());
                 std::printf("mother: awake after %.2f s\n", since(from));
             } catch (const std::exception& e) { model.reset(), std::printf("mother: no language model (%s)\n", e.what()); }
             hold.lock();
             continue;
         }
         const std::string question = question_;
-        asked_ = false, hold.unlock();
+        const Clock::time_point from = Clock::now();
+        asked_ = false, thought = false, hold.unlock();
         const std::string said = known ? cards.answer(question, picks) : question.find("time") != question.npos ? Cards::now() : "Unable to compute. Language module offline.";
         hold.lock();
+        if (thought) news_.wait_until(hold, from + kPonders, [&] { return ends_ || !awake_ || anew_ || asked_; }); // (a question that is new to her takes her longer)
         if (awake_ && !anew_ && !asked_) answer_ = said;
     }
 }
