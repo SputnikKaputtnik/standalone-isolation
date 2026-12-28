@@ -46,6 +46,7 @@ public:
     // Answers a question, in small letters. `picks` has the model choose from what is near.
     std::string answer(const std::string& question, const Picks& picks);
     void forget() { topic_ = -1, count_ = 0, secret_.clear(), last_ = {-1, -1}, latest_ = -1; } // someone else sits there
+    bool falters() const { return falters_; } // the last answer was about something that must not be told
     static std::string now(); // the time as she says it
 
 private:
@@ -67,6 +68,7 @@ private:
     std::vector<std::vector<float>> means_;
     std::map<std::string, size_t> asked_, begins_; // questions, and what they may begin with: which fact
     Spelling spelling_;
+    bool falters_ = false;
     std::string secret_; // what was asked for last and must not be told
     int topic_ = -1, count_ = 0;
 };

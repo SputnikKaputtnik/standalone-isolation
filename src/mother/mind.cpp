@@ -24,7 +24,8 @@ namespace {
 
 using Set = std::set<std::string>;
 
-constexpr std::chrono::milliseconds kPonders{3500};
+// From the question to the answer, at the least: when the model has picked it; and when there is something that she must not say, which gives her away.
+constexpr std::chrono::milliseconds kPonders{3500}, kFalters{5000};
 
 Set split(const char* text) { std::istringstream in(text); return {std::istream_iterator<std::string>(in), {}}; }
 
@@ -52,7 +53,7 @@ const std::map<std::string, const char*> kGreets = {
     {"greetings", "Interface ready. State your inquiry."}, {"good morning", "Interface ready. State your inquiry."},
     {"good evening", "Interface ready. State your inquiry."}, {"goodbye", "Interface standing by."}, {"bye", "Interface standing by."}, {"good night", "Interface standing by."}, {"thanks", "Acknowledged."},
     {"thank you", "Acknowledged."}};
-const char* const kNothing[] = {"Insufficient data.", "Unable to compute. Rephrase the inquiry.", "No record found.", "Unable to clarify."};
+const char* const kNothing[] = {"Insufficient data.", "Unable to compute. Rephrase the inquiry.", "No record found."}; // ("Unable to clarify." is for what she must not say)
 
 bool small(char c) { return c >= 'a' && c <= 'z'; }
 bool digit(char c) { return c >= '0' && c <= '9'; }
@@ -391,7 +392,7 @@ std::string Cards::answer(const std::string& asks, const Picks& picks) {
     const std::string typed = spelling_.better(lower(asks));
     const std::vector<std::string> w = words(typed);
     const std::string q = joined(w);
-    count_++;
+    count_++, falters_ = false;
     if (q.empty()) return "State your inquiry.";
     if (const auto g = kGreets.find(std::regex_replace(q, std::regex("^(?:ok|okay|mother) | (?:mother|mom|mum|muthur|mu-th-ur|there)$"), "")); g != kGreets.end()) return g->second;
     if (matches(q, "\\bwhat(?:'s| is)? (?:the )?(?:current |exact |ship )?time(?: is it| now| right now)?$|\\b(?:current|ship|local) time$|^time(?: now)?$|\\btell me the time$|\\bhow late is it$|\\bclock$")) return now();
@@ -401,6 +402,7 @@ std::string Cards::answer(const std::string& asks, const Picks& picks) {
     if (matches(q, "\\bchances?\\b")) return "Does not compute.";
     if (w.size() < 5 && matches(q, "^(?:why|why not|explain|clarify|more|continue)$|\\b(?:enhance(?:ment)?|clarification)\\b")) {
         const std::string t = std::exchange(secret_, {});
+        falters_ = !t.empty();
         return t.empty() ? "Specify the subject of the inquiry." : "No further enhancement. " + t;
     }
     const std::string question = named(typed);
@@ -421,6 +423,7 @@ std::string Cards::answer(const std::string& asks, const Picks& picks) {
         else if (std::count_if(told.begin(), told.end(), is) == 1) last_[she] = *std::find_if(told.begin(), told.end(), is);
     }
     latest_ = !asked.empty() ? asked.back() : told.size() == 1 ? told[0] : -1;
+    falters_ = f[0]->secret;
     if (f[0]->secret) return std::exchange(secret_, f[0]->text) == f[0]->text ? "Access denied. " + f[0]->text : "Unable to clarify.";
     // Yes or no only where it was asked for, and never against the sentence.
     if (!pick || pick->is == Pick::kOpen || !matches(question, "^(?:is|isn't|are|was|were|do|does|did|can|could|has|have|had|will|would|should|am)\\b") ||
@@ -519,7 +522,7 @@ void Mind::lives() {
         asked_ = false, thought = false, hold.unlock();
         const std::string said = known ? cards.answer(question, picks) : question.find("time") != question.npos ? Cards::now() : "Unable to compute. Language module offline.";
         hold.lock();
-        if (thought) news_.wait_until(hold, from + kPonders, [&] { return ends_ || !awake_ || anew_ || asked_; }); // (a question that is new to her takes her longer)
+        if (cards.falters() || thought) news_.wait_until(hold, from + (cards.falters() ? kFalters : kPonders), [&] { return ends_ || !awake_ || anew_ || asked_; });
         if (awake_ && !anew_ && !asked_) answer_ = said;
     }
 }

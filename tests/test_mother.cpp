@@ -177,7 +177,11 @@ TEST(mother_lets_the_model_choose) {
     CHECK(says("is the ship of the torrens kind old", "The Torrens is nineteen", Pick::kYes) == "Affirmative. The Torrens is nineteen years old.");
     CHECK(says("do we have some doctor in our crew", "There is no", Pick::kYes) == "There is no doctor aboard."); // (nor against the sentence)
     CHECK(says("do we have some doctor in our crew", "There is no", Pick::kNo) == "Negative. There is no doctor aboard.");
+    CHECK(!cards.falters());
     CHECK(says("how high is that payment", "The payment", Pick::kOpen).starts_with("Unable to clarify"));
+    CHECK(cards.falters() && says("how high is that payment", "The payment", Pick::kOpen).starts_with("Access denied") && cards.falters()); // (she takes her time over it)
+    CHECK(says("clarify", "", Pick::kOpen).starts_with("No further enhancement") && cards.falters());
+    for (int i = 0; i < 8; i++) CHECK(!says("which size has that ship", "nothing", Pick::kOpen).starts_with("Unable to clarify") && !cards.falters()); // that is for what she must not say
     CHECK(says("which size has that ship", "nothing", Pick::kOpen) != "The Torrens is about 300 meters long.");
     // More questions from their own file, each under its sentence: what is under none that she has is left out. They find it, and lead nowhere by themselves.
     CHECK(cards.near("is a surgeon around").empty());
