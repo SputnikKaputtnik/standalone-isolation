@@ -46,6 +46,27 @@ public:
     bool any_in_hand(const Things& t) const { return of(t.held(0)) || of(t.held(1)); }
     bool seen(const Things& t) const { for (const int h : {0, 1}) if (const One* f = of(t.held(h)); f && f->burns()) return true; return false; }
 
+    // What is to be heard of them, at the ears, as the game's own has it in her hand (EQUIPMENT\FLARE_HELD): sparks while one is struck, then that it catches, and that it burns. What one that lies sounds like
+    // is the game's to play, at the one that it has there; one let go of fades until then. An event by its name; "-": that one ends, "@" and so many ms from now.
+    std::vector<const char*> sounds(const Things& t) {
+        bool strikes = false, burns = false;
+        int caught = 0, thrown = 0;
+        for (const One& f : all_) {
+            const bool held = t.all[size_t(f.thing)].hand >= 0;
+            strikes |= held && !f.capped() && !f.burns() && !f.out(), burns |= held && f.burns(), caught += f.burns() || f.out(), thrown += !held && f.burns();
+        }
+        std::vector<const char*> all;
+        if (strikes != strikes_) all.push_back(strikes ? "Play_WPN_Flare_Burn_First_Spark" : "-Play_WPN_Flare_Burn_First_Spark");
+        if (caught > caught_ && burns) all.push_back("Play_WPN_FLARE_Ignite_B");
+        if (burns != burns_) {
+            if (burns) all.insert(all.end(), {"Play_Flare_Held", "Play_WPN_Flare_Hold_metal_Debris"});
+            else all.insert(all.end(), {thrown > thrown_ ? "-Play_Flare_Held@1500" : "-Play_Flare_Held", "-Play_WPN_Flare_Hold_metal_Debris"});
+        }
+        if (thrown > thrown_) all.push_back("Play_Flare_Throw");
+        strikes_ = strikes, burns_ = burns, caught_ = caught, thrown_ = thrown;
+        return all;
+    }
+
     // Before Things::frame. What the game has put into her hand is hers no longer to hold: it goes back to being counted, and one of these comes to the player's hand, the one
     // it was chosen for (`wants`, or -1), or else the right one, or the other, if they `may` take one. No more of them than she has.
     void comes(Things& t, const Things::Hand (&hands)[2], const bool (&may)[2], const LiveHeld& game, int wants, float dt, const World& world) {
@@ -143,6 +164,8 @@ private:
     int comes_ = -1, numbers_ = 0;
     bool sent_ = false;       // the game has been asked to put away what it holds
     float waits_ = 0, scene_ = 0;
+    bool strikes_ = false, burns_ = false; // what is heard just now,
+    int caught_ = 0, thrown_ = 0;          // and how many burn, and do so in no hand
 };
 
 } // namespace iso

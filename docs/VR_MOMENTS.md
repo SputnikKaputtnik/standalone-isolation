@@ -163,6 +163,10 @@ The game shows a flare at a hand of its own, lights it with X and drops it where
 So nothing waits for the game's own model, nothing is struck twice, **each hand can hold a burning one**, and the game's own flare never burns in her hand. Fire and light are ours as well (`render/flare_fire.h`). Time is the
 game's: they stand still while it does. If a scene of the game's takes her hands, what burns falls and what does not goes into her pockets. One that is out can still be held; let go of, it is gone 5 s later.
 
+Its sounds are the game's, by name, at the ears (`Flares::sounds`): `Play_WPN_Flare_Burn_First_Spark` while it is struck, then `Play_WPN_FLARE_Ignite_B` once, and `Play_Flare_Held` and `Play_WPN_Flare_Hold_metal_Debris` for as
+long as any hand has one that burns; `Play_Flare_Throw` as one is let go of. `Play_Flare_Burn`, where one lies, is played by the game's own there. That all of them begin, once each and in that order, was seen in the list of what plays
+(`ISO_SOUNDS=1`), though the game's held flare, whose script loads them, is put away by then.
+
 A thing lies once it has been within 2 cm of where it is for a second, though it trembles (`Things::fall`): one dropped between two others hopped by millimetres for ever, in some 5% of 900 pits tried, and a flare there would never
 have been told to the game.
 

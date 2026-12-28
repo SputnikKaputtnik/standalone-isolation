@@ -3,6 +3,9 @@
 
 #include "viewer/flares.h"
 
+#include <map>
+#include <string>
+
 using namespace iso;
 using V = Things::V;
 
@@ -157,4 +160,18 @@ TEST(a_scene_takes_her_hands_from_the_player) {
     p.asked.clear(), p.wait(4);
     CHECK(p.things.held(0) < 0 && p.things.held(1) < 0 && p.flares.all().size() == 1 && p.flares.all()[0].burns()); // the unlit one is in her pockets,
     CHECK(!p.did(ASK_SPEND) && p.did(ASK_LAY)); // the other on the floor
+}
+
+TEST(what_is_heard_of_flares_begins_once_and_ends) {
+    Play p(2);
+    std::map<std::string, int> on; // (how often each has begun, less how often it was ended)
+    const auto hear = [&](float seconds) { for (int k = 0; k < int(seconds / kFrame); k++) { p.frames(1); for (const std::string s : p.flares.sounds(p.things)) if (s[0] == '-') on[s.substr(1, s.find('@') - 1)]--; else on[s]++; } };
+    const auto is = [&](const char* s) { return on[s]; };
+    p.draw(), p.hold(1), hear(0.1f); CHECK(on.empty());
+    p.press[1] = true, hear(1); CHECK(is("Play_WPN_Flare_Burn_First_Spark") == 1 && is("Play_Flare_Held") == 0);
+    hear(3); CHECK(is("Play_WPN_Flare_Burn_First_Spark") == 0 && is("Play_WPN_FLARE_Ignite_B") == 1 && is("Play_Flare_Held") == 1 && is("Play_WPN_Flare_Hold_metal_Debris") == 1);
+    p.game.count = 1, p.wants = 0, p.draw(), p.hold(0), p.press[0] = true, hear(5); // the second: its sparks and that it catches are heard, burning is as it was
+    CHECK(is("Play_WPN_FLARE_Ignite_B") == 2 && is("Play_Flare_Held") == 1 && is("Play_WPN_Flare_Burn_First_Spark") == 0);
+    p.hand[1].grip = 0, hear(1); CHECK(is("Play_Flare_Throw") == 1 && is("Play_Flare_Held") == 1);
+    p.hand[0].grip = 0, hear(1); CHECK(is("Play_Flare_Throw") == 2 && is("Play_Flare_Held") == 0 && is("Play_WPN_Flare_Hold_metal_Debris") == 0);
 }

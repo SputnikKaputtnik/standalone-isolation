@@ -916,6 +916,7 @@ private:
         const float passed = float(std::clamp(now - flare_clock_, 0.0, 0.1));
         flare_clock_ = now;
         if (const int lit = own_.frame(things_, pressed, gripped, level.scene_hands, carries_.count, passed, world)) lights_ = lit >> 1, std::printf("moment: a flare lit, ours\n");
+        for (const char* s : own_.sounds(things_)) sounds_.push_back(s);
         flare_near_ |= own_.any_in_hand(things_);
         if (const int h = own_.unlit(things_); h >= 0) unlit_ = h;
         bool lies = !under_.empty();
