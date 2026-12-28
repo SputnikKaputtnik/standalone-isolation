@@ -92,7 +92,7 @@ static void end_it(int i) {
     thrown[i].slot = 0;
 }
 // Burning, into the world: as 0xC070D0, which has it lie where it is let go of.
-static int throw_it(uint64_t item, const LiveAsk* ask) {
+static int throw_it(uint64_t item, const LiveAsk* ask, float left) {
     const uint64_t list = AT(uint64_t, THROWN);
     int free = 0;
     while (free < MOST_THROWN && AT(uint8_t, list + 8 + 0x18 * (uint64_t)free)) free++;
@@ -100,7 +100,6 @@ static int throw_it(uint64_t item, const LiveAsk* ask) {
     const uint64_t slot = list + 8 + 0x18 * (uint64_t)free;
     float rows[12], goes[3];
     memcpy(rows, ask->rows, sizeof rows), memcpy(goes, ask->goes, sizeof goes);
-    const float left = left_of(item);
     floats(left, left);
     call(SPAWN, (const uint64_t[8]){list, slot, AT(uint64_t, item + 0x90), P(rows), P(goes)});
     const uint64_t of = AT(uint64_t, slot + 8), entity = of ? AT(uint64_t, of + 0x10) : 0;
@@ -113,6 +112,15 @@ static int throw_it(uint64_t item, const LiveAsk* ask) {
     return 1;
 }
 
+// The light of a flare in her hand, as others see it: what the script of the game's own says 3 s after it is lit, and as it goes out (0xEE98F0, 0xEDEE30; read at 0x103A63C).
+static void light_seen(int is) {
+    static int was;
+    const uint64_t game = AT(uint64_t, GAME), of = game ? AT(uint64_t, game + 0xB8) : 0;
+    if (of && is) AT(float, of + 0x320) = 5;
+    else if (of && was) AT(float, of + 0x320) = -1;
+    was = of && is;
+}
+
 void carried_step(const LiveHead* head) {
     const LiveAsk* const ask = &head->ask;
     const uint64_t all = inventory(), item = call && all ? flare() : 0;
@@ -120,6 +128,7 @@ void carried_step(const LiveHead* head) {
     nothing = head->on && head->wheel;
     if (item) hints(head->on && head->flares && held(all, item));
     if (call) wheel_light();
+    light_seen(head->on && head->flares & 2 && own_first_person());
     const double now = own_clock(), dt = now - before;
     before = now;
     if (!own_paused() && dt < 0.5) for (int i = 0; i < KNOWN; i++) thrown[i].left -= (float)dt;
@@ -151,9 +160,19 @@ void carried_step(const LiveHead* head) {
         }
         else is = 1;
         break;
-    case ASK_THROW: if (lit && throw_it(item, ask)) empty_hand(all, item); is = 1; break;
-    case ASK_AWAY: if (has && !lit) empty_hand(all, item); is = 1; break;
+    case ASK_THROW: if (lit && throw_it(item, ask, left_of(item))) empty_hand(all, item); is = 1; break;
+    case ASK_AWAY: if (has) empty_hand(all, item); is = 1; break;
     case ASK_DROP: if (has && !lit) run(ONE_FEWER, all, 0, 0, 0), empty_hand(all, item); is = 1; break;
+    case ASK_SPEND: { // (0xBC15B0 counts what is in her hand: for as long that is this)
+        if (slot_of(all, item) < 0) break; // (what is just being picked up is there a few frames later)
+        const uint64_t other = AT(uint64_t, all + 0x50E0);
+        AT(uint64_t, all + 0x50E0) = item;
+        run(ONE_FEWER, all, 0, 0, 0);
+        AT(uint64_t, all + 0x50E0) = other, is = 1;
+        break;
+    }
+    case ASK_LAY: throw_it(item, ask, ask->left), is = 1; break;
+    case ASK_END: { const int i = lies(ask->of); if (i >= 0) end_it(i); is = 1; break; }
     default: is = 1;
     }
     if (is || ++waited > 90) done = ask->number, waited = 0;

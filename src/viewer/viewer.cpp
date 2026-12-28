@@ -159,6 +159,8 @@ Options read_options(int argc, char** argv) {
         else if (a == "--knows-stash") o.comfort.knows_stash = true;
         else if (a == "--flares") o.comfort.flares = true;
         else if (a == "--no-flares") o.comfort.flares = false;
+        else if (a == "--own-flares") o.comfort.own_flares = true;
+        else if (a == "--game-flares") o.comfort.own_flares = false;
         else if (a == "--hand-size") o.comfort.hand_size = std::clamp(std::strtof(next(), nullptr), 0.8f, 1.5f);
         else if (a == "--hand-lean") o.comfort.hand_lean = std::strtof(next(), nullptr);
         else if (a == "--try-grips") o.try_grips = next(); // (a folder: a picture of every loose thing of the level in the right hand, from two sides)
@@ -937,6 +939,7 @@ int run_headset(Options& o) {
                 const size_t number = line.find_first_of("0123456789");
                 moments.try_flare(!says("back") && !says("unlit"), number == line.npos ? 3.5f : std::stof(line.substr(number)), says("back"), says("take"), says("drop"), says("over") ? 170.0f : says("tilt") ? 90.0f : 0.0f);
                 moments.try_catch(says("quick") ? 3 : says("toss") ? 1 : says("pass") ? 2 : says("swap") ? 4 : 0, says("wrong"));
+                if (says("both")) moments.try_both(); // (what they have is for "give flare left|right" and "strike left|right")
             }
             else if (line.starts_with("shot ")) shot_next = line.substr(5); // (a picture of both eyes, as it goes on)
             else if (line.starts_with("solid ") && level) { // "solid X Y Z RADIUS FILE": the triangles that are solid there, nine floats each, to find a way through them
@@ -952,7 +955,8 @@ int run_headset(Options& o) {
                     std::fclose(f), std::printf("solid: %zu triangles\n", near.size());
                 }
             }
-            else if (line == "give flare") moments.give_flare();
+            else if (line.starts_with("give flare")) moments.give_flare(line.ends_with("left") ? 0 : line.ends_with("right") ? 1 : -1);
+            else if (line.starts_with("strike")) moments.try_strike(line.ends_with("left") ? 0 : 1);
             else if (line.starts_with("sound ") && game) game->sound(sounds_asked.emplace_back(line.substr(6)).c_str()); // (as game_sound has it)
             else if (line.starts_with("jump ")) jump_to(std::stoi(line.substr(5)), line.ends_with(" seen")); // which of kLevelStarts
             else if (line.starts_with("press ")) ordered = Presses(line.substr(6)), ordered_since = now;
@@ -1174,7 +1178,7 @@ int run_headset(Options& o) {
             const auto& picks = moments.picks();
             game->head({1, person.heading(at_head), look_up < 5 ? look_up : head_up, {person.went()[0], person.went()[1]}, double(SDL_GetTicksNS()) / 1e9, moments.clock(),
                         uint32_t(points[0].is) + uint32_t(points[1].is) * 2, {{points[0].from.x, points[0].from.y, points[0].from.z}, {points[1].from.x, points[1].from.y, points[1].from.z}}, {{points[0].along.x, points[0].along.y, points[0].along.z}, {points[1].along.x, points[1].along.y, points[1].along.z}}, use_hands.wants(), uint32_t(takes.is) + takes.in, {takes.at.x, takes.at.y, takes.at.z},
-                        panel_open ? 0 : moments.screen().state(), {moments.screen().x(), moments.screen().y()}, screen_roll, moments.touched(), {moments.touched_at().x, moments.touched_at().y, moments.touched_at().z}, {picks[0], picks[1], picks[2], picks[3], picks[4], picks[5]}, {wish[0], wish[1]}, moments.ask(), wheel.nothing() && display.comfort.wheel, moments.games_flare(), climbs, {climb[0], climb[1], climb[2]}, rungs != nullptr,
+                        panel_open ? 0 : moments.screen().state(), {moments.screen().x(), moments.screen().y()}, screen_roll, moments.touched(), {moments.touched_at().x, moments.touched_at().y, moments.touched_at().z}, {picks[0], picks[1], picks[2], picks[3], picks[4], picks[5]}, {wish[0], wish[1]}, moments.ask(), wheel.nothing() && display.comfort.wheel, moments.flares(), climbs, {climb[0], climb[1], climb[2]}, rungs != nullptr,
                         moments.at_keypad(), {moments.keypad_at().x, moments.keypad_at().y, moments.keypad_at().z}, moments.keyed(), moments.key()});
         } else if (no_ladder(); game) game->head({0, 0, 0, {person.went()[0], person.went()[1]}, double(SDL_GetTicksNS()) / 1e9, moments.clock(), 0, {}, {}, 0, 0, {}, 0, {}, 0, moments.touched(), {}, {}, {}, moments.ask(), 0, 0, 0, {}, 0, 0, {}, moments.keyed(), moments.key()});
         if (game && moments.frame(dt, live.flags & LIVE_FIRST_PERSON, SDL_GetTicksNS() - last_scene > 500'000'000)) temporal->restart();

@@ -34,8 +34,9 @@ typedef struct LivePickup { uint32_t number; float at[3]; } LivePickup;
 // What she has in her hand of what she carries (tools/recomp/runtime/carried.c), and what the player's hand would do with it: one thing at a time, until the
 // frame says that it was done.
 typedef struct LiveHeld { uint32_t is, lit, count, did; float left, begins; } LiveHeld; // 1: a flare, 0: nothing that we know; how many she has; LiveAsk::number of the last that was done; seconds it still burns; seconds until one taken up burning does so by itself again (carried.c)
-enum { ASK_NOTHING, ASK_GIVE, ASK_HOLD, ASK_LIGHT, ASK_THROW, ASK_AWAY, ASK_DROP, ASK_TAKE }; // one more in her pockets; into her hand; lit (and into her hand before that); thrown, burning; back into her pockets; out of her hand and no longer hers; one that was thrown into her hand again, burning on
-typedef struct LiveAsk { uint32_t number, what; float rows[12], goes[3]; uint32_t of; } LiveAsk; // thrown: from where, its z the way its burning end is, and how fast, m/s; of: the number that the one to take was thrown by
+enum { ASK_NOTHING, ASK_GIVE, ASK_HOLD, ASK_LIGHT, ASK_THROW, ASK_AWAY, ASK_DROP, ASK_TAKE, ASK_SPEND, ASK_LAY, ASK_END }; // one more in her pockets; into her hand; lit (and into her hand before that); thrown, burning; back into her pockets; out of her hand and no longer hers; one that was thrown into her hand again, burning on
+typedef struct LiveAsk { uint32_t number, what; float rows[12], goes[3]; uint32_t of; float left; } LiveAsk; // thrown: from where, its z the way its burning end is, and how fast, m/s; of: the number that the one to take was thrown by
+// ASK_SPEND: one of those in her pockets is used up; ASK_LAY: one lies burning at `rows`, for `left` seconds more, unseen (for whoever looks for her, and to be heard); ASK_END: that one, `of`, is gone.
 
 // The ladder near her, if any (tools/recomp/runtime/ladder.c): its foot, on the floor in the plane of its rungs. What it is like is in the level's own things (LevelRenderer::ladders).
 typedef struct LiveLadder { uint32_t is; float foot[3]; uint32_t may; } LiveLadder; // is: its number and 1; may: it can be used now
@@ -124,7 +125,7 @@ typedef struct LiveHead {
     float wish[2];    // how she is meant to walk, m/s over the world's x and z, whatever stops her
     LiveAsk ask;
     uint32_t wheel;   // 1: as the game's wheel closes, what it is at stays in her pockets (the hand points at nothing in it)
-    uint32_t flares;  // 1: a flare is lit and thrown by the player's own hand: the game's hints of how to are not for them
+    uint32_t flares;  // 1: a flare is lit and thrown by the player's own hand: the game's hints of how to are not for them; and 2: one burns in a hand, and others see its light
     uint32_t climbs;  // 1: she goes to `climb` with nothing to stop her, and does not fall (hand over hand on a ladder); 2: and is crouched;
     float climb[3];   // where her feet are to be
     uint32_t ladders; // 1: the ladder she is at is climbed by hand: the game does not offer it

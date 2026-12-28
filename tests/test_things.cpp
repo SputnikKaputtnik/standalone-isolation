@@ -206,3 +206,22 @@ TEST(a_thing_held_that_goes_on_with_other_axes_stays_where_it_is) { // (a flare 
     for (int i = 0; i < 12; i++) step(t, hand({0, 1.2f, 0}, 1));
     CHECK(gap(t.all[1].now.at, was.at) < 0.001f && Grips::angle(t.all[1].now, now) < 0.01f);
 }
+
+TEST(a_thing_wedged_between_others_lies_in_the_end) { // (a flare trembled there for ever, and the game was never told that it lies)
+    struct Pit { float left, right, leans[2], high, at, lean, yaw; }; // two walls, a floor, a ledge across it; and how a flare falls in: found by trying 900
+    for (const Pit& p : {Pit{0.0768f, 0.1272f, {0.4678f, -0.4673f}, 0.0154f, -0.0541f, 1.4981f, 0.7007f}, Pit{0.0746f, 0.0452f, {-0.1641f, -0.5970f}, 0.0266f, 0.0983f, 0.7774f, 0.7325f}, Pit{0.0967f, 0.1002f, {0.4101f, -0.3173f}, 0.0144f, -0.0320f, 1.3623f, 1.1948f},
+                         Pit{0.1111f, 0.0916f, {0.5120f, -0.3239f}, 0.0157f, 0.0785f, 0.8556f, 2.8608f}, Pit{0.1184f, 0.0340f, {-0.1609f, -0.0276f}, 0.0481f, 0.0880f, 1.3979f, 0.0983f}, Pit{0.1070f, 0.0345f, {0.4891f, 0.2787f}, 0.0701f, 0.0001f, 0.1176f, 2.6523f}}) {
+        const auto pit = [&](const V&, float, std::vector<Things::Triangle>& out) {
+            square(out, {-5, 0, -5}, {10, 0, 0}, {0, 0, 10}), square(out, {-p.left, 0, -5}, {-p.leans[0], 1, 0}, {0, 0, 10}), square(out, {p.right, 0, -5}, {p.leans[1], 1, 0}, {0, 0, 10});
+            square(out, {-5, p.high, p.at}, {10, 0, 0}, {0, 0, 0.02f}), square(out, {-5, 0, p.at}, {10, 0, 0}, {0, p.high, 0});
+        };
+        Things t = one({0, -1000, 0}, {0.02f, 0.144f, 0.017f});
+        Things::Thing& flare = t.all[0];
+        using namespace gt3r::render;
+        flare.now.at = {0, 0.4f, 0}, flare.now.y = {std::sin(p.lean) * std::cos(p.yaw), std::cos(p.lean), std::sin(p.lean) * std::sin(p.yaw)};
+        flare.now.z = normalize(cross(V{0.3f, 0.1f, 1}, flare.now.y)), flare.now.x = cross(flare.now.y, flare.now.z), flare.out = flare.awake = true;
+        const Things::Hand none[2] = {};
+        for (int i = 0; i < 12 * 72 && flare.awake; i++) t.frame(kFrame, none, kEye, pit);
+        CHECK(!flare.awake && flare.out && flare.now.at.y > 0);
+    }
+}

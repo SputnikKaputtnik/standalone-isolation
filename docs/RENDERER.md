@@ -208,6 +208,8 @@ The original's picture is what is aimed at, not a limit. What is kept though the
   every level, by which the game's own shader multiplies, and its own renderer on the PC shows none. Its puffs grow broad and dark red as they age, so only the first 0.35 of each one's life is seen (`kBurns`, `particles.cpp`).
 - A flare's smoke and flames rise. The game has them go along the flare, whichever way that points, and swing with it. Here each puff leaves the way the burning end points, bends up and stays in the world
   where it is (`LevelRenderer::set_free`); sparks fly from where they were struck.
+- A flare burns the same wherever it is (`render/flare_fire.h`): thrown and lying it keeps its great light and its flame. The original's light of one in the world is weak where the camera
+  does not see it, 0.3 m far at the bottom of a shaft and 2.6 m in plain view, against 4 m in the hand. Each hand can have one that burns.
 
 ## Particles
 

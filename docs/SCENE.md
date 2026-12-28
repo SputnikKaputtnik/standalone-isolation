@@ -304,7 +304,9 @@ hand's (docs/VR_MOMENTS.md, "Flares", "The wheel"). The functions were found wit
     light where she is. `HeldItem_AINotifier`, for all its name, only writes the seconds left into the item (+0xAC, +0xB0).
   - Thrown: 2 s after `place_item` its `SUSPICIOUSITEMACTIVEFLARE` begins, a thing worth a look for whoever is within 20 m (up to 3 of them, who then search), at the place of the game's own model of it. It ends as the flare does.
   - So they go to where the game's flare lies, not to where ours is seen. Six thrown at 2 m/s on the PC, in one place: the five that were read lay 0.24, 0.67, 0.74, 1.11 and 1.43 m from ours, two of them 0.65 m lower.
-- **A flare's fire, our own** (`src/render/flare_fire.h`; `LevelRenderer::fires`; not in play yet). What the game draws of one is a dozen systems of particles, balls of fog and lamps, each a surface of
+- **For flares of ours** (docs/VR_MOMENTS.md, "Flares"; `carried.c`): one fewer in her pockets with none in her hand is `0xBC15B0` with `I+0x50E0` set to the item for that call; it also clears what is left of
+  an empty slot. One that lies burning with nobody having held it: `0xC06550` and `place_item` as for a throw, without a speed. Her light is the number above, written each frame while a hand has a burning one.
+- **A flare's fire, our own** (`src/render/flare_fire.h`; `LevelRenderer::fires`). What the game draws of one is a dozen systems of particles, balls of fog and lamps, each a surface of
   the level (`reds.bin`). Which ones the levels' scripts say: `commands.pak` lists, for each script, what it shows, 40 bytes each, with the surface's number (`src/formats/flare.h` reads them on the player's
   machine). The scripts `FLARE_VFX\FX_EMERGENCY_FLARE_HELD` (16), `FLARE_SPARK_VFX` (5), `FLARE_STRIKE` (4) and `WEAPONS\FLARE\BASE` (3) have theirs in the same order in all 36 levels, under other numbers.
   - How they move and shine was written down frame by frame from one of the game's, from being struck to being thrown (2026-12-28). Struck: 3 s of sparks (200 a second) and a weak light. Then flame: 48 puffs a

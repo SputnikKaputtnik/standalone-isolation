@@ -75,6 +75,12 @@ public:
         held_[h] = as, grip_[h] = grip;
         if (!same) in_[h] = in_[h] * turned, flies_[h] = 0, pull_[h] = {}, count_[h] = 0;
     }
+    // Out of whichever hand has it, to fall.
+    void drop(int i) {
+        Thing& t = all[size_t(i)];
+        if (t.hand >= 0) held_[t.hand] = -1, grip_[t.hand] = nullptr;
+        t.hand = -1, t.awake = t.out, t.kept = false, t.speed = t.spin = {};
+    }
     // No longer ours: it is where the level has it.
     void forget(int i) {
         Thing& t = all[size_t(i)];
@@ -322,6 +328,10 @@ private:
             const bool rests = touches >= 3 && length(t.speed) < 0.06f && length(t.spin) * length(h) < 0.06f;
             near->still = rests ? near->still + step : 0;
         }
+        // One wedged between two things may tremble or hop for ever, by millimetres: it lies, too, once it has been about where it is for a second. (In the air nothing is.)
+        near->about += dt;
+        if (near->about <= dt || length(t.now.at - near->was.at) > 0.02f || length(t.now.y - near->was.y) > 0.15f || length(t.now.z - near->was.z) > 0.15f) near->was = t.now, near->about = std::min(near->about, dt);
+        if (near->about > 1) near->still = 1;
         if (near->still > 0.4f || t.now.at.y < t.rest.at.y - 30) { // (at rest; or fallen out of the world: back where it was)
             if (near->still <= 0.4f) t.out = false;
             t.awake = false, t.speed = t.spin = {};
@@ -330,7 +340,7 @@ private:
     }
 
     struct Was { Stand at; float dt = 0; };
-    struct Solid { int of; V at; float age; std::vector<Triangle> solid; float still = 0; };
+    struct Solid { int of; V at; float age; std::vector<Triangle> solid; float still = 0, about = 0; Stand was{}; }; // about: seconds that it has been near `was`
     struct Seen { int of; bool is; float age; };
     static constexpr size_t kKept = 8;
     static constexpr float kFast = 9; // metres a second, on the way to the hand

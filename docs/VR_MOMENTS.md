@@ -148,7 +148,29 @@ Most of them are in no file of the level: the game makes them as it goes. The re
 
 ## Flares
 
-The game shows a flare at a hand of its own, lights it with X and drops it where she stands when she takes something else. Here it is in the player's hand (`Moments::give`):
+The game shows a flare at a hand of its own, lights it with X and drops it where she stands when she takes something else. Here flares are **things of ours** (`viewer/flares.h`, since 2026-12-28): capped, struck
+(3 s), burning (till 120 s), out; in a hand, on their way, or lying. The game keeps count of those in her pockets and hands them out, and is told what its world has to know:
+
+| what happens | what the game does |
+| --- | --- |
+| one is chosen on its wheel | puts one into her hand. It is taken out of it at once, still counted, and one of ours comes to the player's |
+| struck, or let go of unlit | counts one fewer (`ASK_SPEND`) |
+| one burns in a hand, either or both | others see a light where she is (`LiveHead::flares`, 2) |
+| one has come to rest, burning | has its own lie there, unseen, for as long as ours burns (`ASK_LAY`): what others come to look for, and its sound |
+| that one is taken again | its own is ended (`ASK_END`) |
+| an unlit one is put away at her chest | counts one more, if it did not count it still |
+
+So nothing waits for the game's own model, nothing is struck twice, **each hand can hold a burning one**, and the game's own flare never burns in her hand. Fire and light are ours as well (`render/flare_fire.h`). Time is the
+game's: they stand still while it does. If a scene of the game's takes her hands, what burns falls and what does not goes into her pockets. One that is out can still be held; let go of, it is gone 5 s later.
+
+A thing lies once it has been within 2 cm of where it is for a second, though it trembles (`Things::fall`): one dropped between two others hopped by millimetres for ever, in some 5% of 900 pits tried, and a flare there would never
+have been told to the game.
+
+Seen on the PC (2026-12-28): one in each hand, both burning; the count right after each step; the number for her light 5, and -1 once both are let go of; the game's own within a millimetre of ours, for three that were dropped, one of
+them after it had been taken up again. The game's own flare, the old way, gives the same number at the same times. Not seen: anybody who comes for one; there was nobody at that place.
+
+**The old way** is there behind `--game-flares` ("Ours" off, on the debug menu's "Moving" page; it changes once no flare is about): the game's own flare, seen where the player's hand has it (`Moments::give`, `flare`, `burning`).
+What follows is true of both, but for what is said of the game's own flare in her hand and in the world.
 
 - It comes to the right hand, or to the left one if that is busy, its burning end on the thumb's side. It stays there without a grip until it has been gripped once; from then on it is let go of
   like any other thing.
@@ -171,7 +193,7 @@ How it is held was set by hand (`Grips::kAuthored`), as is worth it for what is 
 entry serves both hands, bare and gloved. Measured with the bare hand's skin, not its bones: nowhere more than 2 mm in the flare. (The bones alone said it was clear when it was not.) All other
 things are held as worked out ("How a thing sits in the hand").
 
-The debug menu's "Moving" page has "Flares": off, and all is the game's again; and a button that puts one more into her hand. `--orders`: "give flare", "flare" (lit and thrown), "flare unlit" (thrown as it is), "flare back"
+The debug menu's "Moving" page has "Flares": off, and all is the game's again; and a button that puts one more into her hand. `--orders`: "give flare" (or "give flare left"), "strike left", "flare both 24" (both hands before her, for what those two put there; the left one lets go 4 s after the right), "flare" (lit and thrown), "flare unlit" (thrown as it is), "flare back"
 
 A flare that is held unlit has "RT IGNITE" (LT in the left hand) beside it, drawn by us (`viewer/hint.h`), until one has ever been lit, whichever way: that is kept with the viewer's own settings (`--knows-flares`), as the game's saves have
 no room of ours. "Hint" in the debug menu has it back. The game's own words for its own buttons are put away while the player's hand has the flare.

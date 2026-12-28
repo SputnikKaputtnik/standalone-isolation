@@ -30,6 +30,7 @@ struct Comfort {
     bool calls = true;       // what goes into her pockets pulses slowly where it lies (glow.h, Call)
     bool knows_flares = false; // she has lit a flare: the player needs no telling how
     bool knows_stash = false;  // and has put something away at her chest
+    bool own_flares = true;  // flares are things of ours (viewer/flares.h); off: the game's own, seen where the hands have them
     bool flares = true;      // the flare she holds is in the player's hand, lit and thrown by it; off: the game's own way
     float hand_size = 1.2f;  // times the game's own mesh of them: its cups and cans are 1.3 times life size, her hands are not
     float hand_lean = 25;    // degrees that her hands are tipped back about the controllers' grips, as a hand round a handle is

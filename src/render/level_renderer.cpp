@@ -1040,6 +1040,30 @@ int LevelRenderer::copy_of(int loose, bool cap) {
     return one_of(to);
 }
 
+int LevelRenderer::new_flare() {
+    constexpr float kCap = 0.1158f; // metres from the flare's own place, along it (as the game has it in her hand)
+    std::vector<int> to;
+    for (const bool cap : {false, true}) for (size_t i = spares_from_; i < places_.size(); i++) {
+        Place& p = places_[i];
+        const int m = p.owner || p.parts.empty() || p.count <= 0 ? -1 : level_.renderables[size_t(p.first)].model;
+        if (m < 0 || level_.submeshes[size_t(m)].model.find("WEAPONS\\FLARE\\BASE\\") == std::string::npos || is_cap(int(i)) != cap) continue;
+        p.owner = kOurs, p.shown = p.known = true, p.emits = {};
+        const float rows[12] = {1, 0, 0, 0, 0, 1, 0, -1000 + (cap ? kCap : 0), 0, 0, 1, 0};
+        std::copy_n(rows, 12, p.rows);
+        for (const int k : p.parts) {
+            Part& part = parts_[size_t(k)];
+            std::copy_n(rows, 12, part.instance.rows);
+            for (int c = 0; c < 4; c++) part.instance.vertex_scale[c] = part.instance.diffuse_scale[c] = 1, part.instance.atlas[c] = float(c >= 2);
+            part.instance.emits = 0, put(part);
+        }
+        to.push_back(int(i));
+        break;
+    }
+    if (to.size() == 2) if (const int is = one_of(to); is >= 0) return is;
+    for (const int k : to) places_[size_t(k)].owner = 0, places_[size_t(k)].shown = false;
+    return -1;
+}
+
 void LevelRenderer::give_back(int loose) {
     if (loose < 0 || size_t(loose) >= loose_.size()) return; // (of a level that is gone)
     for (const int i : loose_[size_t(loose)].places) if (Place& p = places_[size_t(i)]; p.owner == kOurs) p.owner = 0, p.shown = false;
