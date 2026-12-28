@@ -28,7 +28,7 @@ void main() {
     thin *= thin, thin *= thin, thin *= thin, thin *= thin; // (to the 16th)
     float much = (1.0 - exp((into - end) * v_thick.x / thin)) * v_light.a;
     much *= clamp(into * v_fades.x + v_fades.y, 0.0, 1.0) * clamp(into * v_fades.z + v_fades.w, 0.0, 1.0);
-    if (v_thick.z < 0.0) much *= 1.0 - smoothstep(0.6, 1.0, nearest / -v_thick.z); // (cut short: LevelRenderer::glow_reach)
+    if (v_thick.z < 0.0) much *= 1.0 - smoothstep(0.2, 1.0, nearest / -v_thick.z); // (cut short: LevelRenderer::glow_reach)
     if (v_thick.y > 0.0) much *= 0.5 - 0.5 * cos(3.14159274 * min((solid - into) * v_thick.y, 1.0));
     LAY(vec4(v_light.rgb * much, much), v_thick.w > 1.5, behind)
 }

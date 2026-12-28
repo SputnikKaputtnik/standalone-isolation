@@ -19,7 +19,6 @@ layout(set = 2, binding = 5) uniform mediump sampler3D t_grade;    // (level.fra
 #include "tone.glsl"
 #ifndef OVER
 #include "as_light.glsl"
-#include "curve.glsl"
 #endif
 VISOR(set = 3);
 layout(set = 3, binding = 1) uniform Frame { vec4 drawn, one; }; // where in it the frame was drawn: top left, size; one over the picture's size

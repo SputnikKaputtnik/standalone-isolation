@@ -204,7 +204,8 @@ The original's picture is what is aimed at, not a limit. What is kept though the
 - A flare's smoke, while a hand has it, where cards do not stay so: each of its cards faces the eyes by itself. All of them facing one way, as elsewhere, they were seen edge on from the hand that holds it. Out of the hand it turns as all smoke does.
 - What moves by the game's clock (smoke, flames, sparks, the dust in beams) goes evenly from picture to picture (`--no-steady-smoke`: without; "Smoke that goes evenly" below).
 - That smoke is off to begin with (`--flare-smoke`, the panel's Effects tab): white and at arm's length it took most of the view. Its flame, sparks and glow are always there.
-- A flare's flame burns as strong as `kFlame` says, by eye. In its material it has a strength of 0, by which the game's own shader multiplies.
+- A flare's flame is made by eye, from a picture of the original: short (about 4.5 times as tall as the flare is wide), white hot, orange only at its tips. In this build's data its material has a strength of 0 in
+  every level, by which the game's own shader multiplies, and its own renderer on the PC shows none. Its puffs grow broad and dark red as they age, so only the first 0.35 of each one's life is seen (`kBurns`, `particles.cpp`).
 - A flare's smoke and flames rise. The game has them go along the flare, whichever way that points, and swing with it. Here each puff leaves the way the burning end points, bends up and stays in the world
   where it is (`LevelRenderer::set_free`); sparks fly from where they were struck.
 
@@ -270,6 +271,9 @@ Two hard edges in strong light had other causes. How bright the frame is behind 
 red had just passed 1 was taken for one, twelve times too bright, in speckled patches; it now goes over little by little. And smoke under 0.4% was left out, which next to a flare is seen: it now begins from nothing there.
 
 The small picture holds light, not yet toned: what lies in it is mixed with the frame as light and toned once, together (`curve.glsl`, `temporal.frag`).
+Light of a strong colour keeps its own hue on the way there (`as_light.glsl`). It was toned, which cuts its strongest part at 1, and made as bright again as it had been, which gave what was cut to the other parts, and
+once more over the frame: a flare's glow, (1, 0.12, 0) in the game, was yellow. Against toning the sum once, 60,000 colours over greys: deep ones were off by 4.0 of 255 (95% under 23, at most 100) and are by 0.2 (2.1, 5.6);
+greys by 0.3 both ways. It is 37 instructions of 458 in `particles.frag`, with as many registers. Not timed on the headset.
 
 ### Smoke that goes evenly
 

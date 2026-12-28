@@ -41,7 +41,9 @@ bool drawn_here(uint64_t f) {
 }
 constexpr Uint32 kMostPuffs = 3600;
 constexpr float kSmoke = 1; // and smoke, which hides what is behind it: all of it, as in the game
-constexpr float kFlame = 0.6f; // how strong a flare's flame is, by eye
+// A flare's flame, by eye against a picture of the original: of each puff's life this share is seen, from white hot to orange, thinner and thinner from that part of the share on.
+constexpr float kBurns = 0.35f, kHot = 240, kTip = 1, kThins = 0.3f;
+bool flame(const auto& of) { return of.look[2] == 0 && of.tint[3] <= 0 && of.size[3] > 0.08f; }
 constexpr float kRoundInSmoke = 0.5f; // and of what goes round, by eye; the game's own number in the second level's first room is a quarter over what this gives
 constexpr float kLight = 0.3f; // how much of the light that comes by a drop sends to the eye: by eye, against the original, added as light (an sRGB target)
 void fail(const char* what) { throw std::runtime_error(std::string("particles: ") + what + ": " + SDL_GetError()); }
@@ -273,6 +275,7 @@ void LevelRenderer::set_free() {
             born.push_back(b ? *b : now);
             Born& of = born.back();
             of.number = q.number, of.age = q.age;
+            if (flame(p.is)) q.life *= kBurns;
             const gr::Vec3 d = gr::normalize(of.z), k = gr::cross(d, up);
             const float c = gr::dot(d, up);
             const auto turned = [&](const gr::Vec3& v) { return c < -0.98f ? v : v + gr::cross(k, v) + gr::cross(k, gr::cross(k, v)) * (1 / (1 + c)); }; // (as what turns its way up turns it)
@@ -390,7 +393,13 @@ void LevelRenderer::gather_particles(SDL_GPUCommandBuffer* cmd, const Views& vie
             covered += std::min(seen * seen * s.shape[0], 1.0f);
         }
         // A flare's flame: made for it, and in its material with a strength of 0 (the game's shader multiplies by that, too). Here it burns, with or without the smoke.
-        if (with && s.look[2] == 0 && s.tint[3] <= 0 && s.size[3] > 0.08f) s.look[2] = kFlame;
+        // Later in their lives its puffs are broad and dark red, and it was twice as tall as in the original.
+        if (with && flame(s)) {
+            const auto then = [&](float a, float b) { return a + (b - a) * kBurns; };
+            s.look[2] = 1, s.life[2] = kHot, s.life[3] = kTip, s.size[2] = then(s.size[0], s.size[2]), s.size[3] = then(s.size[1], s.size[3]), s.shape[3] = kThins;
+            if (s.tint_end[3] > 0) for (int c = 0; c < 3; c++) s.tint_end[c] = s.tint[c] + (s.tint_mid[c] - s.tint[c]) * std::min(kBurns / s.tint_end[3], 1.0f);
+            s.tint_end[3] = 0;
+        }
         // Much smoke before the eyes: fewer of the puffs of those systems that cover the most of the view, none of a spark's nor a flare's. (Not
         // of smoke in cards: fewer, each is seen to turn.)
         if (p.laid && !with && thin.most > 0 && covered_ > thin.most && (s.tint[3] <= 0 || (p.round && effects.round_smoke))) {
