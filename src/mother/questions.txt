@@ -536,8 +536,6 @@ Humor is not installed.
 ~ did brett ever tell jokes / can the ship's main computer play games / has humor been disabled / was humor not included / did someone remove humor / has anyone set humor to off / was there no humor option installed / did we forget to put in humor / was humor left out / did someone switch off the humor / was humor not part of the setup / ur no humor / why no joke / u left out humor / did someone disable humor / is there no humor
 The inquiry is outside the scope of this interface.
 ~ is this inquiry allowed / does this inquiry fall within your duties / are we authorized to look into this / can we proceed with this inquiry / is this inquiry something you can handle / does this inquiry fit your role / can you deal with this inquiry / are you responsible for this inquiry / is this inquiry okay
-Four.
-~ what is 4 in numbers / can you tell me 4 / write 4 here / how do you spell 4 / what is it, 4 / put 4 there / 4, you got it / display 4 / make it 4 / wanna see 4 / 4 plz / got 4 / is it 4 / aren't you 4 / 4, right
 This interface is for inquiry only, and ship controls are on the bridge.
 ~ what do i do to access controls / where are the controls located / i need to reach the ship's controls, can i do that here / are the controls on the bridge / is this just for asking questions / can i operate the ship's controls from here / do i need to go to the bridge for controls / wat up with controls / r the controls on the bridge / ctrls r here / can i access controls from here / do i need to go to the bridge
 Emergency destruct can only be started by the captain on the bridge.

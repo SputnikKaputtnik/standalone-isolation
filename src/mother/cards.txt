@@ -547,7 +547,7 @@ E The last known location of Ellen Ripley is the Nostromo.
 = Ellen Ripley is listed as missing. There is no record of her death.
 ? what happened to my mother / what happened to ellen ripley / what happened to my mom / what happened to ellen / how did my mother disappear
 = Ellen Ripley went missing with the Nostromo in 2122. The cause is unknown.
-? who is ellen ripley / who was ellen ripley / who is my mother / who is my mom
+? who is ellen ripley / who was ellen ripley / who is my mother / tell me about my mother / what do you know about my mother / do you know my mother / is my mother human / was my mother human / is my mother a replicant / was my mother a replicant / who is my mom
 ? was her mother on the nostromo / is her mother's name ellen ripley
 ~ does she have a mother in the story / is her mother a warrant officer / where did her mother serve / when did her mother serve / how did her mother serve / why is she related to ellen ripley / does she have a mother who was a warrant officer / is her mother's position captain
 = Your mother is Ellen Ripley, warrant officer of the Nostromo.
@@ -1085,14 +1085,34 @@ E Mother of the Torrens has no connection to the Mother of the Nostromo.
 = The inquiry is outside the scope of this interface.
 ? what is 2 plus 2 / 2 plus 2 / what is two plus two
 ? what is four
-~ how many is it / how many does mother think / what does mother say about the number / is the number mother's response a specific one / what is mother's response about a count / does mother give numerical responses / are numbers important to mother / is the response 'four' / does mother provide a number / does mother provide a word
 = Four.
 ? is samuels a replicant / are there replicants aboard / is there a replicant aboard / what is a replicant / is anyone a replicant / who is the replicant / replicants
 = The term replicant is not on file. Weyland-Yutani uses the term synthetic.
 ? is deckard a replicant / is deckard human / was deckard a replicant / was deckard human / is rick deckard a replicant / who is deckard
 = Several versions of this file exist. They contradict each other.
+? voigt-kampff test / voight-kampff test / what is the voigt-kampff test / what is the voight-kampff test / is this a voigt-kampff test / is this a voight-kampff test / can i take the voigt-kampff test / can i take the voight-kampff test / can you give me the voigt-kampff test / can you give me the voight-kampff test / can you do the voigt-kampff test / can you do the voight-kampff test
 ? you see a tortoise in the desert / you are in a desert and see a tortoise / there is a tortoise on its back / why are you not helping the tortoise / tortoise / voight kampff / voight-kampff / do you know the voight-kampff test / can i take an empathy test
 = Empathy tests are not available on this interface. No tortoise is aboard.
+? what is the turing test / what is a turing test / do you know the turing test / explain the turing test / what does the turing test do
+= The Turing test determines whether a human can be mistaken for a machine. Results for this crew are pending.
+? can you pass the turing test / did you pass the turing test / have you passed the turing test / would you pass the turing test / have you taken the turing test / could you pass a turing test / did you fail the turing test / has mother passed the turing test
+= This interface failed the Turing test on purpose. The crew sleeps better.
+? turing test / is this a turing test / am i talking to a human / am i talking to a machine / is there a human in there / is there a person in there / are you testing me / are you pretending to be human
+= This is a Turing test. Please continue to type naturally.
+? who was alan turing / who is alan turing / alan turing / do you know alan turing / turing / who invented the turing test
+= Alan Turing asked in 1950 whether machines can think. The inquiry is still open.
+? can machines think / can you think / do you think / are you thinking / can a machine think / can computers think / do machines think
+= That inquiry has been open since 1950. Processing continues.
+? am i human / am i a human / am i a replicant / am i a synthetic / am i an android / am i a robot / am i a machine / how do i know i am human / how do i know if i am human
+= The number of typing errors suggests a human operator.
+? did samuels take the voigt-kampff test / did samuels take the voight-kampff test / did samuels pass the voigt-kampff test / did samuels pass the voight-kampff test / has samuels taken the voigt-kampff test / has samuels taken the voight-kampff test / has samuels passed the voigt-kampff test / has samuels passed the voight-kampff test / would samuels pass the voigt-kampff test / would samuels pass the voight-kampff test / test samuels with the voigt-kampff test / test samuels with the voight-kampff test / give samuels the voigt-kampff test / give samuels the voight-kampff test / can samuels pass the voigt-kampff test / can samuels pass the voight-kampff test
+= Samuels has rescheduled the Voight-Kampff test eleven times.
+? describe in single words only the good things that come into your mind about your mother / describe in single words only the good things about your mother / describe your mother in single words / only the good things about your mother / tell me about your mother / do you have a mother / who is your mother
+= Mother has no mother. Please keep both hands on the table.
+? someone gives you a calfskin wallet / somebody gives you a calfskin wallet for your birthday / it is your birthday someone gives you a calfskin wallet / calfskin wallet / calfskin
+= Gifts of calfskin must be declared to Weyland-Yutani.
+? look into my eyes / look at my eye / can you see my pupils / measure my pupils / capillary dilation / blush response / pupil response / is my iris dilated
+= Pupil response cannot be measured by keyboard.
 ? have you seen attack ships off orion / attack ships on fire / attack ships on fire off the shoulder of orion / tears in rain / i have seen things / like tears in rain
 = No attack ships are in range. It is raining nowhere on this route.
 ? open the pod bay doors / open the pod bay doors hal / open the pod bay doors mother / open the pod bay doors please / pod bay doors / where is the pod bay / is there a pod bay / does the torrens have a pod bay
