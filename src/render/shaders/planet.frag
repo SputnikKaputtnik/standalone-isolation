@@ -1,6 +1,5 @@
 #version 450
 // As the game has it: two pictures over each other, stirred by a third that says which way they flow; lit from one side; and light at its rim.
-// What it gives is as bright whatever the exposure.
 #extension GL_GOOGLE_include_directive : require
 precision highp float;
 layout(location = 0) in vec3 v_normal;
@@ -19,7 +18,7 @@ layout(set = 3, binding = 1) uniform Planet {
     vec4 rim;      // its colour, on the lit side; how narrow
     vec4 dark_rim; // and on the other
     vec4 fades;    // where the light begins, how it falls; how clear it is at the rim: a power; and how opaque it is
-    vec4 shows;    // its tint, how bright; 
+    vec4 shows;    // its tint; how bright, the exposure in it
     vec4 how;      // how much more its rim has against the light; 1: the target encodes sRGB itself
 };
 

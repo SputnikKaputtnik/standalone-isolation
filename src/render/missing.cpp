@@ -28,7 +28,6 @@ constexpr Known kKnown[] = {
     {52, Missing::ToDo, "TERRAIN"},
     {53, Missing::ToDo, "NONINTERACTIVE_WATER"},
     {55, Missing::ToDo, "PLANET, of a kind planet.cpp does not know"},
-    {62, Missing::ToDo, "VOLUME_LIGHT: a lamp's light in the air"},
     {33, Missing::Settled, "DEBUG: the makers' own"},
     {42, Missing::Settled, "OCCLUSION_CULLING: tells the game what hides what, not seen"},
 };
@@ -46,6 +45,7 @@ void LevelRenderer::note(const LiveObject& o) {
     const auto drawn = [&](int k) {
         if (special && k == int(o.first)) return true;
         if (not_yet_on(k)) return true; // (left out by choice)
+        if (o.type == 0 && air_kinds_.contains(k)) return true; // (a lamp's beam, haze.cpp)
         if (figure != figures_.end()) return std::any_of(figure->second.parts.begin(), figure->second.parts.end(), [&](const FigurePart& p) { return p.renderable == k; });
         if (!place) return false;
         return std::any_of(place->parts.begin(), place->parts.end(), [&](int p) { return parts_[size_t(p)].renderable == k; });

@@ -108,7 +108,7 @@ public:
     // Of that, what goes onto the frame before it is smoothed over time (TemporalOptions::smoke_first): smoke, fog and beams that no hand has; and what does not: flames, water, visors, marks.
     bool has_first(bool smoke, bool haze) const;
     bool has_after(bool smoke, bool haze) const;
-    bool has_haze() const { return !shown_fog_.empty() || !shown_shafts_.empty(); }
+    bool has_haze() const { return !shown_fog_.empty() || !shown_shafts_.empty() || !shown_air_.empty(); }
     void draw_small(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);
     // Another number of samples for the passes from here on (none being drawn): the pipelines made again.
     void set_samples(SDL_GPUSampleCount samples);
@@ -346,6 +346,14 @@ private:
     std::map<uint64_t, Haze> hazes_;   // those that are on, by the game's object
     struct ShownFog { float away; FogNumbers is; };
     struct ShownShaft { const Shaft* of; ShaftNumbers is; };
+    struct AirNumbers { float place[4], way[4], across[4], up[4], light[4], shape[4], map[4]; }; // beam.glsl's Beam
+    struct Air { Light lamp; float color[3], thick; };
+    std::set<int> air_kinds_;          // the parts that are a lamp's light in the air
+    std::map<uint64_t, Air> airs_;     // those that are on, by the game's object
+    std::vector<AirNumbers> shown_air_;
+    float air_turn_ = 0;
+    SDL_GPUGraphicsPipeline* air_pipeline_[2] = {};
+    void follow_air(uint64_t id, const Light& lamp, uint32_t first, uint32_t count, const uint8_t* constants);
     std::vector<ShownFog> shown_fog_;      // this frame's, the farthest first
     std::vector<ShownShaft> shown_shafts_; // by what they are drawn with
     SDL_GPUGraphicsPipeline *fog_pipeline_[2] = {}, *shaft_pipeline_[2] = {}; // the second: in a pass that reads its own depths

@@ -3,6 +3,9 @@
 #include "render/level_renderer.h"
 
 #include "render/depth_input.h"
+#include "render/shaders/spirv/air_frag.h"
+#include "render/shaders/spirv/air_vert.h"
+#include "render/shaders/spirv/air_vert_multiview.h"
 #include "render/shaders/spirv/fog_frag.h"
 #include "render/shaders/spirv/fog_vert.h"
 #include "render/shaders/spirv/fog_vert_multiview.h"
@@ -18,7 +21,7 @@
 namespace iso {
 namespace {
 constexpr uint64_t bit(int k) { return uint64_t(1) << k; }
-constexpr int kFogFamily = 32, kShaftFamily = 31;
+constexpr int kFogFamily = 32, kShaftFamily = 31, kAirFamily = 62;
 constexpr size_t kMostAtOnce = 64; // haze.glsl's MOST
 // The features' numbers (CathodeLib's ShaderTypes.cs). The fog's:
 constexpr uint64_t kCutShort = bit(4), kDense = bit(5), kSoftly = bit(6), kFades = bit(9), kFadesAgain = bit(10), kFogKnown = bit(0) | bit(1) | bit(2) | kCutShort | kDense | kSoftly | kFades | kFadesAgain | bit(11) | bit(13);
@@ -36,6 +39,7 @@ void LevelRenderer::find_haze(gr::Uploader& up, const Level& level) {
         if (r.material_source || r.model_source || r.material < 0 || r.model < 0 || size_t(r.material) >= materials_.materials.size()) continue;
         const size_t m = size_t(r.material);
         const Shader& s = materials_.shaders[size_t(materials_.materials[m].shader)];
+        if (s.family == kAirFamily) air_kinds_.insert(int(k));
         if (s.family == kFogFamily && s.features & kDense && !(s.features & ~kFogKnown)) fogs_[int(k)] = s.features;
         if (s.family != kShaftFamily || s.features & ~kShaftKnown || (s.features & (kDust | kPicture)) != (kDust | kPicture)) continue;
         auto picture = [&](size_t slot) -> SDL_GPUTexture* {
@@ -99,6 +103,10 @@ void LevelRenderer::find_haze(gr::Uploader& up, const Level& level) {
         ball_ = up.buffer(SDL_GPU_BUFFERUSAGE_VERTEX, at.data(), Uint32(at.size() * 4));
         ball_indices_ = up.buffer(SDL_GPU_BUFFERUSAGE_INDEX, faces.data(), Uint32(faces.size() * 2)), ball_count_ = Uint32(faces.size());
     }
+    if (!live_) for (size_t k = 0; k < level.placements.size(); k++) if (const Placement& p = level.placements[k]; p.count > 1 && !(p.cull & 4) && p.first >= 0 && air_kinds_.contains(p.first + 1)) {
+        const int m = level.renderables[size_t(p.first)].material;
+        follow_air(k + 1, make_light(p.transform, p.constants.data(), m < 0 ? nullptr : &materials_.materials[size_t(m)]), uint32_t(p.first), uint32_t(p.count), p.constants.data());
+    }
     if (!live_) for (size_t k = 0; k < level.placements.size(); k++) { // (all the beams; the level's file does not say how thick its fog is)
         const Placement& p = level.placements[k];
         if (!shafts_.contains(p.first)) continue;
@@ -111,9 +119,19 @@ void LevelRenderer::find_haze(gr::Uploader& up, const Level& level) {
 
 void LevelRenderer::release_haze() {
     SDL_GPUDevice* const d = gpu_.device();
-    for (auto* p : {fog_pipeline_[0], fog_pipeline_[1], shaft_pipeline_[0], shaft_pipeline_[1]}) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
+    for (auto* p : {fog_pipeline_[0], fog_pipeline_[1], shaft_pipeline_[0], shaft_pipeline_[1], air_pipeline_[0], air_pipeline_[1]}) if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
     for (const Sheet& s : sheets_) SDL_ReleaseGPUBuffer(d, s.corners), SDL_ReleaseGPUBuffer(d, s.indices);
     for (SDL_GPUBuffer* b : {ball_, ball_indices_}) if (b) SDL_ReleaseGPUBuffer(d, b);
+}
+
+// A lamp whose next part is its light in the air. The game has a number that lets it come on slowly (its constants' 12th); it counts that up as it draws the lamp's shadows, which here it never does: so that is not asked for.
+void LevelRenderer::follow_air(uint64_t id, const Light& lamp, uint32_t first, uint32_t count, const uint8_t* constants) {
+    bool has = false;
+    for (uint32_t k = 1; k < count; k++) has |= air_kinds_.contains(int(first + k));
+    if (!has || lamp.type != Light::Spot || !(lamp.outer > 0.02f)) { airs_.erase(id); return; }
+    Air& a = airs_[id];
+    a.lamp = lamp;
+    std::memcpy(a.color, constants + 64, 12), std::memcpy(&a.thick, constants + 76, 4);
 }
 
 // 1: what the object is, is fog or a beam that is drawn here.
@@ -150,7 +168,7 @@ std::array<LevelRenderer::Haze, 4> LevelRenderer::glow_of(const Burning& b, size
 }
 
 void LevelRenderer::gather_haze(const Views& views, const std::function<bool(const gr::Vec3&, const gr::Vec3 (&)[3], float)>& in_view) {
-    shown_fog_.clear(), shown_shafts_.clear();
+    shown_fog_.clear(), shown_shafts_.clear(), shown_air_.clear();
     const gr::Vec3 middle = views.count > 1 ? (views.eye[0] + views.eye[1]) * 0.5f : views.eye[0];
     const float exposure = std::max(look_.exposure, 0.1f);
     auto seen = [&](const gr::Vec3& at, float reach) { const gr::Vec3 half[3] = {{reach, 0, 0}, {0, reach, 0}, {0, 0, reach}}; return in_view(at, half, reach); };
@@ -214,17 +232,30 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
     for (const auto& [id, h] : hazes_) add(h, false);
     for (const Haze& h : as_was) add(h, true);
     for (const auto& [id, b] : burning_) { size_t count = 0; const auto of = glow_of(b, count); for (size_t k = 0; k < count; k++) add(of[k], true); }
+    air_turn_ = std::fmod(air_turn_ + 0.61803399f, 1.0f);
+    if (effects.air) for (const auto& [id, a] : airs_) {
+        const Light& l = a.lamp;
+        const gr::Vec3 at{l.position[0], l.position[1], l.position[2]}, way{l.axis[2][0], l.axis[2][1], l.axis[2][2]};
+        if (shown_air_.size() == kMostAtOnce || !(std::max({a.color[0], a.color[1], a.color[2]}) * a.thick * exposure > kLeast) || (!dark.empty() && darkened(at)) || !seen(at + way * (l.end * 0.5f), l.end * std::max(0.5f / std::min(l.outer, 1.0f), 0.5f))) continue;
+        LightRecord shaped{};
+        shape_beam(shaped, l);
+        AirNumbers n{{at.x, at.y, at.z, l.end}, {way.x, way.y, way.z, l.begin}, {}, {}, {a.color[0], a.color[1], a.color[2], a.thick}, {l.outer, l.inner, std::max(l.defocus, 1e-3f), 0}, {l.near, air_turn_, 0, 0}};
+        if (const auto map = map_of_.find(id); map != map_of_.end()) n.shape[3] = float(map->second);
+        std::copy_n(shaped.across, 4, n.across), std::copy_n(shaped.up, 3, n.up), n.up[3] = l.features & Light::Square ? 1.0f : 0.0f;
+        shown_air_.push_back(n);
+    }
     std::stable_sort(shown_fog_.begin(), shown_fog_.end(), [](const ShownFog& a, const ShownFog& b) { return a.away > b.away; });
     std::stable_sort(shown_shafts_.begin(), shown_shafts_.end(), [](const ShownShaft& a, const ShownShaft& b) { return a.of < b.of; });
 }
 
 void LevelRenderer::make_haze_pipelines(int views, bool reads) {
-    for (const bool fog : {true, false}) {
-        SDL_GPUGraphicsPipeline*& made = (fog ? fog_pipeline_ : shaft_pipeline_)[reads];
+    for (const int kind : {0, 1, 2}) {
+        const bool fog = kind == 1, air = kind == 2;
+        SDL_GPUGraphicsPipeline*& made = (air ? air_pipeline_ : fog ? fog_pipeline_ : shaft_pipeline_)[reads];
         if (made) continue;
         const auto vertex = [&](const auto& one, const auto& both) { return views > 1 ? gpu_.create_shader({both, sizeof both, "", "", "", ""}, true, 1, 2, 0) : gpu_.create_shader({one, sizeof one, "", "", "", ""}, true, 1, 2, 0); };
-        SDL_GPUShader* const vs = fog ? vertex(shaders::fog_vert_spv, shaders::fog_vert_multiview_spv) : vertex(shaders::shaft_vert_spv, shaders::shaft_vert_multiview_spv);
-        SDL_GPUShader* const fs = fog ? gpu_.create_shader({shaders::fog_frag_spv, sizeof shaders::fog_frag_spv, "", "", "", ""}, false, 1, 1, 0)
+        SDL_GPUShader* const vs = air ? vertex(shaders::air_vert_spv, shaders::air_vert_multiview_spv) : fog ? vertex(shaders::fog_vert_spv, shaders::fog_vert_multiview_spv) : vertex(shaders::shaft_vert_spv, shaders::shaft_vert_multiview_spv);
+        SDL_GPUShader* const fs = air ? gpu_.create_shader({shaders::air_frag_spv, sizeof shaders::air_frag_spv, "", "", "", ""}, false, 3, 2, 0) : fog ? gpu_.create_shader({shaders::fog_frag_spv, sizeof shaders::fog_frag_spv, "", "", "", ""}, false, 1, 1, 0)
                                       : gpu_.create_shader({shaders::shaft_frag_spv, sizeof shaders::shaft_frag_spv, "", "", "", ""}, false, 3, 1, 0);
         if (!vs || !fs) fail("a shader");
         const SDL_GPUVertexBufferDescription buffer{0, fog ? 12 : Uint32(sizeof(Corner)), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
@@ -239,10 +270,10 @@ void LevelRenderer::make_haze_pipelines(int views, bool reads) {
         targets[1] = targets[0];
         SDL_GPUGraphicsPipelineCreateInfo info{};
         info.vertex_shader = vs, info.fragment_shader = fs;
-        info.vertex_input_state = {&buffer, 1, has, fog ? 1u : 4u};
+        if (!air) info.vertex_input_state = {&buffer, 1, has, fog ? 1u : 4u};
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-        info.rasterizer_state.cull_mode = fog ? SDL_GPU_CULLMODE_FRONT : SDL_GPU_CULLMODE_NONE; // (a ball's far side: it asks itself what stands before it)
-        info.rasterizer_state.enable_depth_clip = !fog;
+        info.rasterizer_state.cull_mode = fog || air ? SDL_GPU_CULLMODE_FRONT : SDL_GPU_CULLMODE_NONE; // (a ball's far side: it asks itself what stands before it)
+        info.rasterizer_state.enable_depth_clip = !fog && !air;
         info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
         info.depth_stencil_state.enable_depth_test = true; // (a ball lies before all, fog.vert: it is only kept off what the lenses do not show)
         info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
@@ -289,6 +320,14 @@ void LevelRenderer::draw_haze(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
             SDL_PushGPUVertexUniformData(cmd, 0, some.data(), Uint32(some.size() * sizeof some[0]));
             SDL_DrawGPUIndexedPrimitives(pass, sheet.count, Uint32(some.size()), 0, 0, 0);
         }
+    }
+    if (!shown_air_.empty()) {
+        SDL_BindGPUGraphicsPipeline(pass, air_pipeline_[on.reads]);
+        const SDL_GPUTextureSamplerBinding t[3] = {{gobos_, gpu_.sampler(false, false)}, {maps_->lamps(), maps_->sampler()}, frame};
+        SDL_BindGPUFragmentSamplers(pass, 0, t, 3);
+        SDL_PushGPUVertexUniformData(cmd, 0, shown_air_.data(), Uint32(shown_air_.size() * sizeof shown_air_[0]));
+        SDL_PushGPUFragmentUniformData(cmd, 1, shown_air_.data(), Uint32(shown_air_.size() * sizeof shown_air_[0]));
+        SDL_DrawGPUPrimitives(pass, 18, Uint32(shown_air_.size()), 0, 0);
     }
     if (!shown_fog_.empty()) {
         SDL_BindGPUGraphicsPipeline(pass, fog_pipeline_[on.reads]);

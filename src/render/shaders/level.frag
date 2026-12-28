@@ -152,7 +152,7 @@ void main() {
 #ifdef WHOLE
     if ((has & ADDS) != 0u) { // a small lamp's light on its own housing, whose color comes with it (LevelRenderer::find_housings)
         const half3 root = unpackUnorm4x8(uint(v_room.y)).rgb;
-        half3 more = toned(texel.rgb * v_color.rgb * root * root); // (as bright whatever the exposure)
+        half3 more = toned(texel.rgb * v_color.rgb * root * root * look.x);
         if (look.z < 0.5) more = pow(clamp(more, 0.0, 1.0), vec3(1.0 / 2.2));
         o_color = vec4(look.w > 0.5 ? vec3(0.0) : more, 0.0);
         return;

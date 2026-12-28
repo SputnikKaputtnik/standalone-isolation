@@ -1381,7 +1381,7 @@ void LevelRenderer::follow(const LiveFrame& frame, const LiveLists& lists) {
     auto stir = [&](const Place& p) { if (p.shown && !(p.cull & 1)) for (const int k : p.parts) if (const Part& q = parts_[size_t(k)]; surfaces_[size_t(batch_surface_[size_t(k)])].kind != Blended) stirred_.push_back({q.center.x, q.center.y, q.center.z, q.radius}); };
     auto stir_figure = [&](const Figure& f) { if (!(f.object.hidden & ~LIVE_OWN) && (own_body || !f.own)) stirred_.push_back({f.object.rows[3], f.object.rows[7], f.object.rows[11], f.reach}); };
     auto leave = [&](uint64_t id) {
-        live_lights_.erase(id);
+        live_lights_.erase(id), airs_.erase(id);
         if (const auto f = figures_.find(id); f != figures_.end()) { stir_figure(f->second); figures_.erase(f); live_stats_.figures--; return; }
         const auto it = owned_.find(id);
         if (it == owned_.end()) return;
@@ -1401,10 +1401,11 @@ void LevelRenderer::follow(const LiveFrame& frame, const LiveLists& lists) {
         if (o.type == 0) { // a light
             std::array<float, 16> t{};
             for (size_t a = 0; a < 3; a++) for (size_t k = 0; k < 4; k++) t[k * 4 + a] = o.rows[a * 4 + k];
-            if (o.hidden) live_lights_.erase(o.id);
+            if (o.hidden) live_lights_.erase(o.id), airs_.erase(o.id);
             else {
                 const int m = o.first < level_.renderables.size() ? level_.renderables[o.first].material : -1;
                 live_lights_[o.id] = {o.id, make_light(t, o.constants, m < 0 ? nullptr : &materials_.materials[size_t(m)]), int(o.first) == torch_first_, flare_.game.contains(int(o.first))};
+                follow_air(o.id, live_lights_[o.id].light, o.first, o.count, o.constants);
             }
             continue;
         }

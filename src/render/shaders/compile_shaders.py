@@ -16,6 +16,7 @@ SHADERS = [("level_vert", "level.vert", []), ("level_vert_multiview", "level.ver
            ("visor_vert", "visor.vert", []), ("visor_vert_multiview", "visor.vert", ["MULTIVIEW"]), ("visor_frag", "visor.frag", []), ("visor_frag_over", "visor.frag", ["OVER"]),
            ("landing_vert", "landing.vert", []), ("landing_vert_multiview", "landing.vert", ["MULTIVIEW"]), ("landing_frag", "landing.frag", []), ("landing_frag_over", "landing.frag", ["OVER"]),
            ("stash_vert", "stash.vert", []), ("stash_vert_multiview", "stash.vert", ["MULTIVIEW"]), ("stash_frag", "stash.frag", []), ("stash_frag_over", "stash.frag", ["OVER"]),
+           ("air_vert", "air.vert", []), ("air_vert_multiview", "air.vert", ["MULTIVIEW"]), ("air_frag", "air.frag", []),
            ("planet_vert", "planet.vert", []), ("planet_vert_multiview", "planet.vert", ["MULTIVIEW"]), ("planet_frag", "planet.frag", []),
            ("fog_vert", "fog.vert", []), ("fog_vert_multiview", "fog.vert", ["MULTIVIEW"]), ("fog_frag", "fog.frag", []), ("shaft_vert", "shaft.vert", []), ("shaft_vert_multiview", "shaft.vert", ["MULTIVIEW"]), ("shaft_frag", "shaft.frag", []),
            ("movers_vert", "movers.vert", []), ("movers_vert_multiview", "movers.vert", ["MULTIVIEW"]), ("movers_vert_skinned", "movers.vert", ["SKINNED"]),

@@ -146,7 +146,7 @@ bool LevelRenderer::draw_planets(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* p
         std::copy_n(k.dark_rim, 3, as.dark_rim);
         as.fades[0] = k.features & kWraps ? std::cos(k.wraps * n[8] + 1.57079637f) : 0, as.fades[1] = n[9] * k.falls;
         as.fades[2] = std::abs(n[11]), as.fades[3] = n[10] * k.clear;
-        std::copy_n(k.tint, 3, as.shows), as.shows[3] = n[7] * k.bright;
+        std::copy_n(k.tint, 3, as.shows), as.shows[3] = n[7] * k.bright * look.exposure;
         as.how[0] = k.boost, as.how[1] = look.srgb_target;
         SDL_PushGPUFragmentUniformData(cmd, 1, &as, sizeof as);
         SDL_BindGPUGraphicsPipeline(pass, planet_pipeline_[lit || (k.features & kDetail)]);

@@ -185,6 +185,9 @@ The game's last shader (family 35), read from its running copy:
 All of it is baked into one 32^3 picture at a level's load (`src/render/grade.h`, `tone.glsl`), looked up by `sqrt(x / (x + 1))`: 99% of colors are within 0.31 of a step of 255.
 One read a pixel, in place of the formula there was.
 
+**The factor in its shaders** (`cb2[40].z`) scales all that is drawn, by what the first step takes out again: the lamps' own shader has it (family 27), so what an effect multiplies by it follows the exposure as all light does. (It was
+once taken for one over the exposure here, and lamp housings and the planet were made as bright whatever that was.)
+
 **Exposure**: the game's measure of the eye, from the mean of the darkest 90% of a histogram, eased over half a second, through Irawan's adaptation. Ours is the
 same, over 64 x 64 places in the middle of the left eye's picture (`meter.*`), read back four frames later. `--exposure N` holds it still; `--grade plain`, or
 "Colours" in the panel, brings the old look back. Checked: the game's three numbers to five digits, its final picture from its unprocessed one
@@ -331,6 +334,15 @@ softness, the dust's speed and size; lamps that flicker change them as they go. 
 about their length to the eye here; where the game does it is not known. Left out: planes of fog without pictures, some twenty in a level.
 
 Both are cut by the view and by the walls that hide things, and drawn up to 64 of a kind at a time. Checked against the original's pictures: a lamp's beam in the second level.
+
+### Lamps' beams
+
+A few spotlights have their light in the air as a part of their own (family 62, CA_VOLUME_LIGHT: 15 lamps in the second level, one of them over the ladder that is climbed there). `air.vert` lays the pyramid that
+holds the beam, `air.frag` finds where the sight enters the beam and where it leaves it or meets something, and adds up the light in between: the lamp's own falling off, its rim, the picture in its beam and its
+shadow map, times how thick the air is (constants 16 to 19: the colour and that). Two of the lamp's numbers are 0 in all that the running game says: how far the beam has come on (12) and how dark the shadows are
+(3). The game counts them up itself as it draws the lamp's shadow map (0x11C5607), which here it never does, so both are taken as whole. Its setting "Volumetric Lighting", off for a graphics card it does not know, asks
+for nothing here either. The game takes 24 samples a pixel, spread by noise; here it is nine (six where there is nothing with an edge), at other places in each pixel and each frame, and the smoothing over time makes
+one of them. "Lamps' beams" on the panel's page "Smoke, fog", `--no-air`. They go the fog's way, so a still shows them with `--taa --upscale` only.
 
 ### What each effect costs on the Quest
 
@@ -757,9 +769,13 @@ fast, are the hard case, above all seen through; that plain backgrounds show it 
 
 `render/planet.cpp`: the gas giant outside the first two levels' windows, its glow and its sun (family 55, CA_PLANET). The running game places them within 10 m of the middle of the world and its shader
 throws them five million times as far, so here they are drawn infinitely far, the way they lie from that middle, behind all that is solid and before the first thing that is seen through. Two pictures lie over
-each other, to the fourth power, and a third says which way they flow; one side is lit, from where the game says its sun is; light gathers at the rim, more on the lit side and against the light. All of it is as bright
-whatever the exposure. A glow whose strength is 0 (as both are in the first level until a script lights them) is not drawn: the game lays it down black. The first level's sun had its corona from the particles
+each other, to the fourth power, and a third says which way they flow; one side is lit, from where the game says its sun is; light gathers at the rim, more on the lit side and against the light. A glow whose strength is 0 (as both are in the first level until a script lights them) is not drawn: the game lays it down black. The first level's sun had its corona from the particles
 already. The exponents and places are the game's; the order (sun, glow, planet) is ours, as it sorts them by places that are a metre apart. "Planet" on the panel's page Surfaces, `--no-planets`.
+
+## Faces and the dead
+
+The dark about eyes and mouths (family 24, SKIN_OCCLUSION) is laid on the skin as something seen through, by the square of the shader's own opacity: "Face shade" on the page Surfaces, `--no-face-shade`. The dead's hair (22) and
+how bodies look from afar (60) are drawn as plain surfaces.
 
 ## Not done yet
 
@@ -776,10 +792,10 @@ for which no place was left, is always new: that is how the second level's picku
 - `viewer LEVEL --missing --live FILE`: all that a recording shows, with models, features and how near she came to it. Ends with 2 if there is something new.
 - `viewer LEVEL --missing`: the same of what the level's files place. The game may never show some of it (blood for every wound there could be, say).
 - `tools/missing.py VIEWER GAME`: that over all levels, a line for each kind.
+- `--orders`, "record FILE SCENES": the game's scenes from then on, for `--live`.
 - In play, on the headset too, a line "missing: ..." goes to the log for each new model.
 
-A small lamp's light on its own housing (family 61, LIGHT_DECAL) adds the surface's color x its picture (not squared) x the thing's color (its first three constants) / the
-exposure: as bright whatever that is. The game takes the surface's color from the frame (which keeps the root of half of it, hence a 2 in its shader); ours has none to read
+A small lamp's light on its own housing (family 61, LIGHT_DECAL) adds the surface's color x its picture (not squared) x the thing's color (its first three constants). The game takes the surface's color from the frame (which keeps the root of half of it, hence a 2 in its shader); ours has none to read
 back, so `find_housings` asks once, as the level is loaded, what solid surface is nearest under each, and takes its picture's mean. Added after the curve, not before it. That
 color is black for all of them in the first level and for the floor lamps of the second, and those are not drawn at all. It is not for 25 of the game's 36 levels: first for
 the second's nine warning lights, which its opening never shows lit. "Lamp housings" on the panel's page Surfaces, `--no-housings`.

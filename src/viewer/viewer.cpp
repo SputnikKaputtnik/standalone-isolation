@@ -206,6 +206,7 @@ Options read_options(int argc, char** argv) {
         else if (a == "--flare-smoke") o.effects.flare_smoke = true;
         else if (a == "--flare-parts") o.effects.flare = std::stoi(next()); // (Effects::FlarePart)
         else if (a == "--no-fog") o.effects.fog = false;
+        else if (a == "--no-air") o.effects.air = false;
         else if (a == "--no-shafts") o.effects.shafts = false;
         else if (a == "--no-clothes") o.effects.clothes = false;
         else if (a == "--no-helmet-shade") o.effects.helmet = false;
@@ -250,6 +251,33 @@ Views view_from(gr::Vec3 eye, float heading, float pitch, float aspect) {
 }
 
 // A recorded run of the game (ISO_SCENE, tools/recomp/runtime/quest_run.c), frame after frame.
+// Writes the game's scenes to a file that Recording reads, from the order "record FILE SCENES" on. It has to have heard of all there is by then, so it listens from the start (with --orders).
+class Recorder {
+    std::unordered_map<uint64_t, LiveObject> all_;
+    std::ofstream file_;
+    std::string to_;
+    int left_ = 0;
+
+public:
+    void begin(const std::string& to, int scenes) { to_ = to, left_ = scenes; }
+    void hear(const LiveFrame& frame, const LiveLists& l) {
+        for (uint32_t i = 0; i < frame.removed; i++) all_.erase(l.removed[i]);
+        for (uint32_t i = 0; i < frame.changed; i++) all_[l.changed[i].id] = l.changed[i];
+        if (left_ <= 0) return;
+        LiveFrame f = frame;
+        std::vector<LiveObject> its(l.changed, l.changed + f.changed);
+        if (!to_.empty()) {
+            file_.open(to_, std::ios::binary), to_.clear(), its.clear();
+            for (const auto& [id, o] : all_) its.push_back(o);
+            f.changed = uint32_t(its.size()), f.removed = 0;
+        }
+        const auto put = [&](const void* p, size_t n) { file_.write(static_cast<const char*>(p), std::streamsize(n)); };
+        put(&f, sizeof f), put(its.data(), its.size() * sizeof(LiveObject)), put(l.removed, f.removed * sizeof(uint64_t)), put(l.bones, f.bones * 12ul * sizeof(float));
+        put(l.parts, f.parts * sizeof(LivePart)), put(l.clouds, f.clouds * sizeof(LiveCloud)), put(l.puffs, f.puffs * sizeof(LivePuff));
+        if (!--left_) std::printf("record: %s\n", file_ ? "done" : "NOT WRITTEN"), file_.close();
+    }
+};
+
 struct Recording {
     std::ifstream file;
     LiveFrame frame{};
@@ -642,6 +670,7 @@ int run_headset(Options& o) {
         while (r.frame.number < uint32_t(o.live_at) && r.next()) level->follow(r.frame, r.lists());
         std::printf("live: frame %u, she stands at %.2f %.2f %.2f\n", r.frame.number, double(r.frame.eye[0]), double(r.frame.eye[1]), double(r.frame.eye[2]));
     }
+    Recorder recorder;
     // The game's own frames, when it runs here: its camera, and the level it is in.
     // Its menus, films and on-screen text go to a layer of their own (tools/recomp/runtime/quest_ui.c), as large as its window.
     int screen = -1;
@@ -951,6 +980,7 @@ int run_headset(Options& o) {
                 moments.try_catch(says("quick") ? 3 : says("toss") ? 1 : says("pass") ? 2 : says("swap") ? 4 : 0, says("wrong"));
                 if (says("both")) moments.try_both(); // (what they have is for "give flare left|right" and "strike left|right")
             }
+            else if (line.starts_with("record ")) { char to[400]; int n = 300; if (std::sscanf(line.c_str() + 7, "%399s %d", to, &n) >= 1) recorder.begin(to, n); }
             else if (line.starts_with("shot ")) shot_next = line.substr(5); // (a picture of both eyes, as it goes on)
             else if (line.starts_with("solid ") && level) { // "solid X Y Z RADIUS FILE": the triangles that are solid there, nine floats each, to find a way through them
                 std::istringstream in(line.substr(6));
@@ -1134,6 +1164,7 @@ int run_headset(Options& o) {
                 temporal->restart();
             }
             const Uint64 began = SDL_GetTicksNS();
+            if (!o.orders.empty()) recorder.hear(s.frame, s.lists());
             if (level) level->follow(s.frame, s.lists());
             worn.clear();
             if (level) for (const int place : level->helmets({game_eye[0], game_eye[1], game_eye[2]})) { // what is on her head: where it is before the game's eye
