@@ -470,6 +470,14 @@ lies in: that one looked behind itself at that sample, or at one beside it. At f
 million cycles, with `--fog-first 0` as well. Timed on the headset in the heavy room (2026-12-27, four rounds by turns, at 1.0): this pass 5.3 against 4.5 with it off, 6.0 against 5.2 with a flare lit, and 0.1 to 0.2
 more in the smoke's own.
 
+Mixing them as light was three quarters of what that step cost (780 of 900 instructions, five times for each pixel shown), so it is done where they are drawn (`haze.glsl`, LAY; `over_toned` in `curve.glsl`): the look into the
+frame for its depth has its colour, too. Their picture then has what is to be added to the frame and how much of it that hides, and the smoothing multiplies and adds: 1377 instructions in place of 2199, one register
+fewer; fog.frag 71 to 181, shaft.frag 19 to 202. (Counted for the Adreno 740 by Mesa's compiler; not timed on the headset yet: the times above are from before it.) Of several over each other each is mixed with the frame
+alone, so they are a little too bright together. Worked out for random colours, of 255: one 0.1 off, two thin ones 0.4, four 1.3, eight 3.4; two strong ones 5, four 13. `--fog-first 0` has it exact.
+
+Fog in the room's own pass, reading colour and depth out of the tile's memory, was looked into first: what lies over each other would have to be read and written in order, and the headset's driver has no
+VK_EXT_rasterization_order_attachment_access (nor has NVIDIA's on the PC).
+
 ## The visor
 
 `render/visor.cpp`: the glass of a helmet that is worn (family 64, CA_SPACESUIT_VISOR), drawn after the particles into the same small picture. Dirt where

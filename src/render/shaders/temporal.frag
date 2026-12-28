@@ -44,17 +44,10 @@ layout(location = 1) out highp vec4 o_history;
 
 #ifdef ADDED
 #include "curve.glsl"
-// Smoke, fog and beams of light over the picture. They are kept as light, the picture is toned: so the brightness of both is mixed as light, as
-// it is in the game (a lamp ten times white is still white behind smoke), and toned again.
+// Smoke over the picture. It is kept as light, the picture is toned (TemporalOptions::mixed).
 vec3 through(vec3 c, vec4 s) {
-    const float y = max(dot(c, BRIGHT), 1e-3), y_s = max(dot(s.rgb, BRIGHT), 1e-4);
-    if (added.z < 0.5) return c * (1.0 - s.a) + s.rgb * (curve(y_s) / y_s); // (TemporalOptions::mixed)
-    const float behind = light_behind(c, y), of_c = behind * (1.0 - s.a);
-    const vec3 both = c * (of_c / y) + s.rgb;
-    // (Where there is next to no smoke the picture stays as it is: its own brightness is not quite what the curve makes of the light it is taken for, and very bright
-    // skin or walls had an edge, there, that came with the faintest glow over them.)
-    const float whole = of_c + y_s, was = curve(behind);
-    return both * (curve(whole) * mix(1.0, y / max(was, 1e-3), of_c / max(whole, 1e-6)) / max(dot(both, BRIGHT), 1e-3));
+    const vec4 o = over_toned(c, s, added.z > 0.5);
+    return c * (1.0 - o.a) + o.rgb;
 }
 // What the small picture has here. Its texels each belong to the depth the frame has at their middle: at an edge only those count that lie as deep as this
 // pixel, or the smoke behind a thing went over its edge, and the thing's shape into the smoke, in steps as large as those texels.
@@ -82,8 +75,8 @@ vec4 added_at(highp vec2 at, highp float own) {
 // over time with the thing's edge. After it, that edge had the frame's own steps, twice as large as what is shown and more. The texel that a sample lies in looked behind itself at
 // that very sample, or (the frame larger than that picture) at one beside it: so there is nothing to compare. (By the depths of the four about it this pass took 1.6 to 1.9 of the Quest's million cycles more, with the fog here or not: it is held by its registers.)
 vec3 hazed(vec3 c, ivec2 at) {
-    const vec4 h = texelFetch(u_haze, ivec3((clamp(vec2(at), part.xy, part.zw) - part.xy + 0.5) * haze.xy, v_layer), 0);
-    return max(h.a, max(h.r, max(h.g, h.b))) > 0.0002 ? through(c, h) : c;
+    const mediump vec4 h = texelFetch(u_haze, ivec3((clamp(vec2(at), part.xy, part.zw) - part.xy + 0.5) * haze.xy, v_layer), 0);
+    return c * (1.0 - h.a) + h.rgb; // (mixed as light already, where it was drawn: haze.glsl, LAY. Here that was three quarters of what fog cost, five times for each pixel shown.)
 }
 #endif
 const mediump float OWN_MOVES = 0.8; // how much of the trust below goes as a thing moves by itself, two pixels a frame: its light changes, too

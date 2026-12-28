@@ -93,7 +93,7 @@ public:
     // What the smoothing over time would only make a haze of (falling drops), drawn onto what it has made, if draw() was to leave the depth
     // in the frame's alpha. part, size: movers.frag's; history: the format of a second target, which gets nothing.
     struct Over { SDL_GPUTextureFormat format, history; bool srgb; SDL_GPUTexture* frame; SDL_GPUSampler* point; float part[4], size[4]; // (size's last, for draw_small: 1: smoke looks for what is behind it before all else)
-                  SDL_GPUTexture* depths = nullptr; float used[2] = {}; bool haze = false; }; // depths: for draw_small, the frame's depths alone, as small as its target, of which so much is used. haze: fog and beams go to its second target (but a flare's glow, that goes with a hand)
+                  SDL_GPUTexture* depths = nullptr; float used[2] = {}; bool haze = false, mixed = true; }; // depths: for draw_small, the frame's depths alone, as small as its target, of which so much is used. haze: fog and beams go to its second target (but a flare's glow, that goes with a hand); mixed: as light
     void draw_over(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);
     // Sparks and drops, small things that only add their light, are left out of the small picture (they were squares, there): these onto what is shown.
     void draw_sparks(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, const Over& on);

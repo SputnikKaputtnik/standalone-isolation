@@ -538,7 +538,7 @@ void LevelRenderer::draw_small(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
         behind.frame = on.depths, std::copy_n(all, 4, behind.part), std::copy_n(all + 4, 4, behind.size);
     }
     Over haze = behind;
-    haze.size[3] = on.haze ? 1.0f : 0.0f; // (fog.frag, shaft.frag: which of the two)
+    haze.size[3] = !on.haze ? 0.0f : on.mixed ? 1.0f : 2.0f; // (fog.frag, shaft.frag: which of the two)
     draw_haze(cmd, pass, views, haze);
     make_particle_pipeline(3, kSmall, kSmallDepth, SDL_GPU_SAMPLECOUNT_1, views.count, false);
     const SDL_GPUTextureSamplerBinding frame{on.frame, on.point}, depths{behind.frame, on.point};

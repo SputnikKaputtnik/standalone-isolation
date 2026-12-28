@@ -353,7 +353,7 @@ void Temporal::resolve(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTex
     const bool small = level && level->has_over() && (options.particles < 0.99f || level->has_haze()); // (haze has no other way)
     int small_w = 0, small_h = 0;
     const bool apart = small && !sharpening && options.sparks == 1;
-    const bool haze = small && !sharpening && options.fog_first && level->has_haze(); // (what is sharpened first has no place for it: then with the smoke)
+    const bool haze = small && !sharpening && options.fog_first && options.depths < 2 && level->has_haze(); // (what is sharpened first has no place for it: then with the smoke)
     if (level) level->sparks_small = small && options.sparks == 2;
     if (small) {
         make_small(options.particles);
@@ -405,7 +405,7 @@ void Temporal::resolve(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTex
         SDL_PushGPUFragmentUniformData(cmd, 0, options.depths > 1 ? used : where, sizeof where);
         draw_lenses(cmd, drops, wider);
         level->draw_small(cmd, drops, views, {LevelRenderer::kSmall, SDL_GPU_TEXTUREFORMAT_INVALID, true, color_, point_, {where[0], where[1], where[2], where[3]}, {where[4], where[5], 0, options.depths < 1 ? 1.0f : 0.0f},
-                                              options.depths > 1 ? small_depths_ : nullptr, {used[2], used[3]}, haze});
+                                              options.depths > 1 ? small_depths_ : nullptr, {used[2], used[3]}, haze, options.mixed});
         SDL_EndGPURenderPass(drops);
     }
     // (The density map is for all of the target; and what is drawn over this, if anything, has no pipelines for it.)

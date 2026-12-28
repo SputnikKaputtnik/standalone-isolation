@@ -3,6 +3,7 @@
 #extension GL_GOOGLE_include_directive : require
 precision highp float;
 #include "haze.glsl"
+#include "curve.glsl"
 layout(location = 0) in vec3 v_ray;
 layout(location = 1) flat in vec4 v_from;
 layout(location = 2) flat in vec4 v_light;
@@ -17,7 +18,8 @@ void main() {
     const float len = length(v_ray), along = dot(v_from.xyz, v_ray) / len, size = v_from.w;
     const float half_way = along * along - dot(v_from.xyz, v_from.xyz) + size * size;
     if (half_way <= 0.0) discard;
-    const float s = sqrt(half_way), solid = BEHIND(v_view) * len * gl_FragCoord.w; // (along this ray)
+    const vec4 behind = FRAME_AT(v_view);
+    const float s = sqrt(half_way), solid = FAR_OFF(behind) * len * gl_FragCoord.w; // (along this ray)
     const float into = max(-along - s, 0.0);
     if (into >= solid) discard;
     const float out_of = max(-along + s, 0.0), end = mod(v_thick.w, 2.0) > 0.5 ? min(out_of, solid) : out_of;
@@ -28,5 +30,5 @@ void main() {
     much *= clamp(into * v_fades.x + v_fades.y, 0.0, 1.0) * clamp(into * v_fades.z + v_fades.w, 0.0, 1.0);
     if (v_thick.z < 0.0) much *= 1.0 - smoothstep(0.6, 1.0, nearest / -v_thick.z); // (cut short: LevelRenderer::glow_reach)
     if (v_thick.y > 0.0) much *= 0.5 - 0.5 * cos(3.14159274 * min((solid - into) * v_thick.y, 1.0));
-    LAY(vec4(v_light.rgb * much, much), v_thick.w > 1.5)
+    LAY(vec4(v_light.rgb * much, much), v_thick.w > 1.5, behind)
 }

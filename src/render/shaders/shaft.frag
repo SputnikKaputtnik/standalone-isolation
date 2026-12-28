@@ -3,6 +3,7 @@
 #extension GL_GOOGLE_include_directive : require
 precision highp float;
 #include "haze.glsl"
+#include "curve.glsl"
 layout(location = 0) in vec4 v_uv;
 layout(location = 1) in vec4 v_light;
 layout(location = 2) flat in vec2 v_more;
@@ -17,6 +18,7 @@ void main() {
     const vec4 beam = texture(t_beam, v_uv.xy);
     const float dust = texture(t_dust, v_uv.zw).g;
     float much = clamp(dust * dust * beam.a, 0.0, 1.0) * v_light.a;
-    if (v_more.y > 0.0) much *= 0.5 - 0.5 * cos(3.14159274 * clamp((BEHIND(v_view) - 1.0 / gl_FragCoord.w) * v_more.y, 0.0, 1.0));
-    LAY(vec4(beam.rgb * beam.rgb * v_light.rgb * min(much * v_more.x, 1.0), 0.0), false)
+    const vec4 behind = v_more.y > 0.0 || one.w > 0.5 ? FRAME_AT(v_view) : vec4(0.0);
+    if (v_more.y > 0.0) much *= 0.5 - 0.5 * cos(3.14159274 * clamp((FAR_OFF(behind) - 1.0 / gl_FragCoord.w) * v_more.y, 0.0, 1.0));
+    LAY(vec4(beam.rgb * beam.rgb * v_light.rgb * min(much * v_more.x, 1.0), 0.0), false, behind)
 }
