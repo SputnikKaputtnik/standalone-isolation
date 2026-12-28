@@ -2,6 +2,7 @@
 #include "test_framework.h"
 
 #include "render/hand_rig.h"
+#include "viewer/crawl_grip.h"
 #include "viewer/grips.h"
 #include "viewer/blink.h"
 #include "viewer/fall.h"
@@ -274,6 +275,22 @@ std::vector<Grips::Triangle> tube(float r, float half) {
 }
 } // namespace
 
+TEST(a_hand_lies_flat_on_a_floor_and_over_a_vents_edge) {
+    const HandRig rig = a_hand();
+    CrawlGrip flat;
+    CHECK(!flat.ready());
+    flat.fit(rig);
+    for (int edge = 0; edge < 2; edge++) for (int h = 0; h < 2; h++) {
+        const HandPose p = flat.pose(h, {}, edge, {0, 0, 1}, CrawlGrip::kFitted);
+        CHECK(flat.ready() && CrawlGrip::deepest(rig, h, p, edge) < 0.003f && CrawlGrip::deepest(rig, h, p, edge) > -0.001f);
+        std::vector<RungGrip::Ball> all;
+        RungGrip::balls(rig, h, p, all);
+        for (int f = 1; f < 5; f++) CHECK(all[size_t(f * 9 + 8)].at.y - all[size_t(f * 9 + 8)].radius < 0.006f && all[size_t(f * 9 + 8)].at.z > 0.03f); // the fingers' ends lie there, ahead
+        CHECK(p.thumb.x * (h ? -1.0f : 1.0f) > 0.9f); // thumbs inwards, so the palms are down
+        const HandPose there = flat.pose(h, {3, 2, 1}, edge, {1, 0, 0}, CrawlGrip::kFitted); // the same, turned and put elsewhere
+        CHECK(gr::length(there.at - gr::Vec3{3 + p.at.z, 2 + p.at.y, 1 - p.at.x}) < 1e-4f);
+    }
+}
 TEST(a_bottle_is_held_in_the_fist_by_either_hand) {
     const HandRig rig = a_hand();
     const float r = 0.024f;

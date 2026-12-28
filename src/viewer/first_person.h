@@ -28,6 +28,10 @@ struct Comfort {
     bool ladder_shift = false; // off a ladder's top: the eyes go there, quick and straight; off: a blink
     bool ladder_solid = true; // an open hand stops at a ladder's rungs and rails (viewer/rung_grip.h)
     bool ladders = true;     // ladders climbed hand over hand (viewer/ladder.h); off: by the button, as the game has it
+    bool vents = true;       // vents gone into and through by hand (viewer/crawl.h); off: she walks
+    bool vent_stick = false; // and by the stick as well
+    float crawling = 0.62f;  // metres, her eyes over a vent's floor, by hand: so that an arm reaches it
+    bool knows_vents = false; // the floor's silhouettes were done as shown
     bool calls = true;       // what goes into her pockets pulses slowly where it lies (glow.h, Call)
     bool knows_flares = false; // she has lit a flare: the player needs no telling how
     bool knows_stash = false;  // and has put something away at her chest
@@ -79,6 +83,8 @@ public:
         aside(head, off), led_to_[0] += off[0], led_to_[2] += off[1];
         if (const float none[2] = {}; is_led_) head_is_off(head, none);
     }
+    // The eyes are so far off where they would be: a wall keeps the head, or a hand presses it up. Until said otherwise; she knows nothing of it.
+    void keeps(const float by[3]) { std::copy_n(by, 3, kept_); }
     void end() { on_ = false; }
     bool on() const { return on_; }
 
@@ -219,7 +225,7 @@ public:
     float heading(const Head& head) const { return std::remainder(facing_ - head.left, 6.2831853f); }
     // The room's own origin in the game's world: a point (x, y, z) of the room is there + across, y and along.
     void origin(float out[3]) const {
-        out[0] = at_[0] - across(from_[0], from_[2]), out[1] = at_[1] + height_ - from_[1], out[2] = at_[2] - along(from_[0], from_[2]);
+        out[0] = at_[0] - across(from_[0], from_[2]) + kept_[0], out[1] = at_[1] + height_ - from_[1] + kept_[1], out[2] = at_[2] - along(from_[0], from_[2]) + kept_[2];
     }
     void eyes(const Head& head, float out[3]) const { origin(out), out[0] += across(head.x, head.z), out[1] += head.y, out[2] += along(head.x, head.z); }
     float across(float x, float z) const { return std::cos(facing_) * x - std::sin(facing_) * z; }  // the world's x
@@ -271,6 +277,7 @@ private:
     float led_to_[3] = {}, quick_ = kQuick;
     float stands_ = kStanding, crouches_ = kCrouched;
     float facing_ = 0, height_ = 0, sinks_ = 0; // (and how fast that changes, m/s)
+    float kept_[3] = {};
     float from_[3] = {}, at_[3] = {}, last_[3] = {}, wish_[2] = {};
     double went_[2] = {}, moved_[2] = {}; // metres: the eyes', and hers of them
     float since_stick_ = 1, carried_ = 2; // seconds: since the stick walked her, or something else moved her

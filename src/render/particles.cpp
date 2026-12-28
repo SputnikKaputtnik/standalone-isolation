@@ -543,7 +543,7 @@ void LevelRenderer::make_ready(int views, SDL_GPUTextureFormat color, SDL_GPUTex
     make_particle_pipeline(small, kSmall, kSmallDepth, SDL_GPU_SAMPLECOUNT_1, views, false);
     if (first && !reads) make_particle_pipeline(5, kSmall, kSmallDepth, SDL_GPU_SAMPLECOUNT_1, views, false);
     make_visor_pipeline(over, color, history, views), make_visor_pipeline(small, kSmall, kSmallDepth, views);
-    for (const Mark m : {Mark::Landing, Mark::Stash}) if (m != Mark::Landing || !ladders_.empty()) make_mark_pipeline(m, over, color, history, views), make_mark_pipeline(m, small, kSmall, kSmallDepth, views);
+    for (const Mark m : {Mark::Landing, Mark::Stash, Mark::Ghosts}) if (m == Mark::Landing ? !ladders_.empty() : m != Mark::Ghosts || (!vents_.empty() && skin_)) make_mark_pipeline(m, over, color, history, views), make_mark_pipeline(m, small, kSmall, kSmallDepth, views);
     if (!fogs_.empty() || !shafts_.empty()) make_haze_pipelines(views, reads);
     if (const double ms = double(SDL_GetTicksNS() - began) / 1e6; ms > 1) std::printf("the pipelines for smoke, fog and visors: %.0f ms\n", ms);
 }
@@ -553,7 +553,7 @@ bool LevelRenderer::has_first(bool smoke, bool haze) const {
                              (haze && (!shown_shafts_.empty() || std::any_of(shown_fog_.begin(), shown_fog_.end(), [](const ShownFog& f) { return f.is.thick[3] < 1.5f; }))));
 }
 bool LevelRenderer::has_after(bool smoke, bool haze) const {
-    return !look_.albedo && (!shown_visors_.empty() || landing.much > 0 || stash.much > 0 || (!haze && !shown_shafts_.empty()) ||
+    return !look_.albedo && (!shown_visors_.empty() || landing.much > 0 || stash.much > 0 || ghosts.any() || (!haze && !shown_shafts_.empty()) ||
                              std::any_of(shown_particles_.begin(), shown_particles_.end(), [&](const ShownParticles& s) { return !(s.early && smoke) && (sparks_small || s.as != ShownParticles::Sparks); }) ||
                              std::any_of(shown_fog_.begin(), shown_fog_.end(), [&](const ShownFog& f) { return !haze || f.is.thick[3] > 1.5f; }));
 }

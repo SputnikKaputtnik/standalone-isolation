@@ -180,9 +180,7 @@ public:
         return best > 0;
     }
 
-private:
-    enum State { None, Hangs, Mounts, Leaves };
-    float gone() const { return std::clamp(at_ / takes_time_, 0.0f, 1.0f); }
+    // Where a line straight up and down meets a triangle, and what of one is nearest to a point.
     static bool meets(const Triangle& t, float x, float z, float& y) { // a line straight up and down
         const float ax = t[1].x - t[0].x, az = t[1].z - t[0].z, bx = t[2].x - t[0].x, bz = t[2].z - t[0].z, d = ax * bz - az * bx;
         if (std::abs(d) < 1e-8f) return false;
@@ -208,6 +206,10 @@ private:
         }
         return best;
     }
+
+private:
+    enum State { None, Hangs, Mounts, Leaves };
+    float gone() const { return std::clamp(at_ / takes_time_, 0.0f, 1.0f); }
     V rung_at(int i, float along) const {
         if (shape_.rungs.empty()) return shape_.foot;
         const V p = shape_.foot + shape_.side * along;

@@ -721,7 +721,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
                   textures_.size(), double(vertices.size()) / 1e6, double(indices.size()) / 3e6);
     summary_ = text + summary_ + "; " + std::to_string(occluders_.size()) + " occluder triangles, " + std::to_string(groups_.size()) + " models with LODs; " + std::to_string(blocks_) + " of " + std::to_string(textures_.size()) + " textures in blocks" + (bounce_ ? "; " + bounce_->summary() : "");
     find_card_slots(level);
-    find_loose(level); find_levers(level), find_generators(level), find_ladders(level);
+    find_loose(level); find_levers(level), find_generators(level), find_ladders(level), find_vents(level);
     if (!live) return;
     for (size_t i = 0; i < mats.materials.size(); i++) material_at_.try_emplace(key(uint32_t(mats.materials[i].shader), mats.materials[i].at.data()), int(i));
     summary_ += ", " + std::to_string(skinned.size()) + " skinned parts of " + std::to_string(skins.size() / 1000) + "k vertices";
@@ -932,6 +932,26 @@ void LevelRenderer::find_ladders(const Level& level) {
         l.up.erase(std::unique(l.up.begin(), l.up.end(), [](float a, float b) { return b - a < 0.2f; }), l.up.end());
     }
     if (!ladders_.empty()) std::printf("ladders: %zu\n", ladders_.size());
+}
+
+// An opening is shut by an iris: 25 blades about its middle, all turned the same way, their x out into the room. (Those that lie are of vents in floors.)
+static_assert(sizeof(Vertex) == 36 && sizeof(Skin) == 8); // (LevelRenderer::kVertex, kSkin)
+void LevelRenderer::find_vents(const Level& level) {
+    struct Ring { gr::Vec3 sum, first, out; int blades; };
+    std::vector<Ring> rings;
+    for (const Placement& p : level.placements) {
+        if (p.count <= 0 || level.renderables[size_t(p.first)].model < 0) continue;
+        if (level.submeshes[size_t(level.renderables[size_t(p.first)].model)].model.find("\\IRIS\\IRIS_DISPLAY") == std::string::npos) continue;
+        const auto& t = p.transform;
+        const gr::Vec3 at{t[12], t[13], t[14]}, out = gr::normalize({t[0], t[1], t[2]});
+        if (std::abs(out.y) > 0.05f) continue;
+        Ring* of = nullptr;
+        for (Ring& r : rings) if (gr::length(r.first - at) < 1.0f && std::abs(gr::dot(r.first - at, out)) < 0.05f && gr::dot(r.out, out) > 0.99f) of = &r;
+        if (!of) rings.push_back({{}, at, out, 0}), of = &rings.back();
+        of->sum = of->sum + at, of->blades++;
+    }
+    for (const Ring& r : rings) if (r.blades >= 20) vents_.push_back({r.sum * (1.0f / float(r.blades)), r.out});
+    if (!vents_.empty()) std::printf("vents: %zu\n", vents_.size());
 }
 
 bool LevelRenderer::has_suit(const Door& d) const {
@@ -2152,6 +2172,13 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
     const Uint32 hand_bones = Uint32(game_bones_ / 12);
     const bool holds = own_hands && !scene_hands && rig_.ready() && (hands[0].is || hands[1].is) && hand_bones + HandRig::kBones <= kMostBones;
     if (holds) posed_.resize(game_bones_ + HandRig::kBones * 12), rig_.pose(hands, posed_.data() + game_bones_);
+    ghost_shapes_.clear(), ghost_bones_ = 0;
+    if (holds && ghosts.any() && hand_bones + 2 * HandRig::kBones <= kMostBones) {
+        ghost_bones_ = hand_bones + HandRig::kBones, posed_.resize(posed_.size() + HandRig::kBones * 12);
+        HandPose as[2] = {ghosts.hands[0], ghosts.hands[1]};
+        for (int h = 0; h < 2; h++) as[h].is = ghosts.much[h] > 0;
+        rig_.pose(as, posed_.data() + size_t(ghost_bones_) * 12);
+    }
     std::vector<uint64_t> hand_parts;
     for (const auto& [id, f] : figures_) if (f.own && f.hands && !(f.object.hidden & ~LIVE_OWN)) hand_parts.push_back(id);
     if (!hand_parts.empty()) hand_parts_ = hand_parts;
@@ -2186,6 +2213,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
             const auto cut = hand ? cut_of_.find(p.geometry) : cut_of_.end();
             const int geometry = cut == cut_of_.end() ? p.geometry : cut->second[0];
             if (cut != cut_of_.end()) drawn_.push_back({cut->second[1], black_, at, 1, distance, true});
+            if (hand && ghost_bones_ && surfaces_[size_t(surface)].kind != Blended) ghost_shapes_.push_back(geometry);
             drawn_.push_back({geometry, surface, at++, 1, distance, true});
             const Mover went{{float(first_bone)}, {float(kMostBones + (then ? before->second : 0))}, surfaces_[size_t(surface)].kind == Blended ? 1.0f : 0.0f};
             if (moves)

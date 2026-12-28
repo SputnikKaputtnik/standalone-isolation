@@ -13,6 +13,7 @@
 #include "viewer/first_person.h"
 #include "viewer/moments.h"
 #include "viewer/touch_pad.h"
+#include "viewer/crawl.h"
 #include "viewer/ladder.h"
 #include "viewer/wheel.h"
 #include "viewer/hint.h"
@@ -149,6 +150,11 @@ Options read_options(int argc, char** argv) {
         else if (a == "--ladder-shift") o.comfort.ladder_shift = true;
         else if (a == "--no-solid-ladders") o.comfort.ladder_solid = false;
         else if (a == "--ladder-blink") o.comfort.ladder_shift = false;
+        else if (a == "--crawl") o.comfort.vents = true;
+        else if (a == "--no-crawl") o.comfort.vents = false;
+        else if (a == "--crawl-stick") o.comfort.vent_stick = true;
+        else if (a == "--knows-vents") o.comfort.knows_vents = true;
+        else if (a == "--eyes-crawling") o.comfort.crawling = std::clamp(std::strtof(next(), nullptr), 0.4f, 0.9f);
         else if (a == "--wheel-ray") o.comfort.wheel_ray = true;
         else if (a == "--wheel-to-hand") o.comfort.wheel_to_hand = true;
         else if (a == "--wheel-to-eyes") o.comfort.wheel_to_hand = false;
@@ -293,8 +299,8 @@ struct Recording {
         constexpr size_t before = offsetof(LiveFrame, use);
         frame = {};
         if (!file.read(reinterpret_cast<char*>(&frame), before)) return false;
-        const size_t all = frame.magic == LIVE_BEFORE ? before : frame.magic == LIVE_BUTTONLESS ? (offsetof(LiveFrame, button) + 7) / 8 * 8 : frame.magic == LIVE_CLOUDLESS ? offsetof(LiveFrame, clouds) : frame.magic == LIVE_PICKLESS ? offsetof(LiveFrame, pickups) : frame.magic == LIVE_HANDLESS ? offsetof(LiveFrame, held) : frame.magic == LIVE_WHEELLESS ? offsetof(LiveFrame, wheel) : frame.magic == LIVE_LADDERLESS ? offsetof(LiveFrame, ladder) : sizeof frame; // (its end filled up to eight)
-        if (frame.magic == LIVE_BEFORE || frame.magic == LIVE_BUTTONLESS || frame.magic == LIVE_CLOUDLESS || frame.magic == LIVE_PICKLESS || frame.magic == LIVE_HANDLESS || frame.magic == LIVE_WHEELLESS || frame.magic == LIVE_LADDERLESS) frame.magic = LIVE_MAGIC;
+        const size_t all = frame.magic == LIVE_BEFORE ? before : frame.magic == LIVE_BUTTONLESS ? (offsetof(LiveFrame, button) + 7) / 8 * 8 : frame.magic == LIVE_CLOUDLESS ? offsetof(LiveFrame, clouds) : frame.magic == LIVE_PICKLESS ? offsetof(LiveFrame, pickups) : frame.magic == LIVE_HANDLESS ? offsetof(LiveFrame, held) : frame.magic == LIVE_WHEELLESS ? offsetof(LiveFrame, wheel) : frame.magic == LIVE_LADDERLESS ? offsetof(LiveFrame, ladder) : frame.magic == LIVE_VENTLESS ? (offsetof(LiveFrame, vent) + 7) / 8 * 8 : sizeof frame; // (its end filled up to eight)
+        if (frame.magic == LIVE_BEFORE || frame.magic == LIVE_BUTTONLESS || frame.magic == LIVE_CLOUDLESS || frame.magic == LIVE_PICKLESS || frame.magic == LIVE_HANDLESS || frame.magic == LIVE_WHEELLESS || frame.magic == LIVE_LADDERLESS || frame.magic == LIVE_VENTLESS) frame.magic = LIVE_MAGIC;
         file.read(reinterpret_cast<char*>(&frame) + before, std::streamsize(all - before));
         if (all <= offsetof(LiveFrame, button_middle)) frame.button = 0;
         if (frame.magic != LIVE_MAGIC || frame.changed > 1000000 || frame.removed > 1000000 || frame.bones > 1000000 || frame.parts > 1000000 || frame.clouds > 1000 || frame.puffs > 100000) throw std::runtime_error("not a recording of the game's scene");
@@ -584,6 +590,44 @@ struct TryClimb {
     }
     float before = 0;
 };
+// --orders "crawl DEGREES PULLS": hand after hand, that way over the world (0: along z, 90: along x): at a vent's front, and then on its floor; "crawl DEGREES PULLS push": and each presses down as it pulls.
+struct TryCrawl {
+    float at = -1;
+    int left = 0, hand = 1;
+    bool push = false, had = false;
+    gr::Vec3 way, target, first;
+    Crawl::Hand is[2]; // as they were last
+    TryCrawl() = default;
+    explicit TryCrawl(const std::string& how) {
+        std::istringstream in(how);
+        float round = 0;
+        std::string w;
+        in >> round >> left >> w, push = w == "push", way = {std::sin(round * 0.0174533f), 0, std::cos(round * 0.0174533f)}, at = 0;
+    }
+    void act(Crawl::Hand (&by)[2], const Crawl& crawl, const Crawl::Opening* near, const gr::Vec3& eyes, const gr::Vec3& bare, const SolidAbout& solid, float dt) {
+        constexpr float kReach = 0.3f, kPull = 0.7f, kRest = 0.15f, kGo = 0.5f;
+        const gr::Vec3 right = gr::cross(gr::Vec3{0, 1, 0}, way);
+        if (at == 0) { // where it goes this time
+            const float aside = hand ? 0.17f : -0.17f;
+            target = eyes + way * 0.42f + right * aside, had = false;
+            float y = 0;
+            if (near && gr::dot(way, near->out) < -0.5f && near->local(eyes).x > near->front - 0.1f) target = near->at(near->front, aside, near->sill);
+            else if (Crawl::ground(target, 0, 1.2f, solid, y)) target.y = y + 0.03f;
+        }
+        at += dt;
+        gr::Vec3 is_ = target, bare_ = target - (eyes - bare);
+        if (crawl.holds(hand) && !had) had = true, first = target - eyes;
+        const float gone = std::clamp((at - kReach) / kPull, 0.0f, 1.0f);
+        const gr::Vec3 rel = first - way * (gone * kGo) - gr::Vec3{0, push ? 0.2f * gone : 0.0f, 0};
+        if (had) is_ = eyes + rel, bare_ = bare + rel;
+        by[hand] = {true, true, is_, bare_, had ? rel.y : 0.0f, at > kReach * 0.8f && at < kReach + kPull + kRest * 0.5f ? 1.0f : 0.0f};
+        by[hand].room = push && had ? rel.y : 0;
+        const gr::Vec3 rests = eyes + right * (hand ? -0.2f : 0.2f) + gr::Vec3{0, -0.3f, 0} + way * 0.2f;
+        by[1 - hand] = {true, true, rests, rests, 0, 0};
+        if (at >= kReach + kPull + kRest) { at = 0, hand = 1 - hand; if (--left <= 0) at = -1; }
+        std::copy_n(by, 2, is);
+    }
+};
 // --orders "wheel right|left DEGREES|middle [back] [grip] [SECONDS]": the hand has the wheel open for so long, points so far round from its top (and back to its middle), and lets go of the button, or closes its grip.
 struct TryWheel {
     float at = -1, round = 0, lasts = 2;
@@ -824,6 +868,7 @@ int run_headset(Options& o) {
     Wheel wheel;
     TryWheel try_wheel;
     TryClimb try_climb;
+    TryCrawl try_crawl;
     float raised[3] = {}, raised_for = 0; // --orders "raise"
     struct { gr::Vec3 at; float lasts = 0; bool on = false; } points_to[2]; // --orders "point"
     std::array<uint32_t, 5> told_screen{};
@@ -837,6 +882,15 @@ int run_headset(Options& o) {
     float rungs_looks = 0;                       // seconds until its top is looked for (below 0: found)
     size_t rungs_solid = 0;
     const auto no_ladder = [&] { if (rungs_of) rungs = nullptr, rungs_of = 0, ladder.clear(), moments.ladder(nullptr, nullptr), level->landing.much = 0; };
+    Crawl crawl; // the vent she is before or in, gone through by hand
+    SolidAbout vent_solid;                   // what is solid about her there,
+    gr::Vec3 vent_solid_at;                  // as it was from here,
+    float vent_solid_age = 0;                // so many seconds ago
+    int vent_of = -1;                        // which of the level's: LevelRenderer::vents
+    Crawl::Opening vent_is;
+    bool vent_stops = false;                 // the stick is not to walk her: as of the last frame
+    float vent_facing = 0, vent_solid_ms = 0;
+    const auto no_vent = [&](float dt) { crawl.leaves(dt), vent_of = -1, vent_solid.clear(), vent_stops = false, moments.vent(nullptr, {}, nullptr), person.keeps(&crawl.kept().x); };
     // Ladders whose use a level's script waits for: gas let out, barriers moved. Those stay the game's own, by its button. (By how high they are: no other there is as high.)
     const auto scripts_wait = [&](float high) {
         static constexpr struct { const char* level; float high; } kThose[] = {{"ENG_TowPlatform", 2.39f}, {"SCI_AndroidLab", 2.8f}, {"SCI_AndroidLab", 6.8f}};
@@ -902,6 +956,65 @@ int run_headset(Options& o) {
         if (ladder.on()) person.led(&ladder.eyes().x, at_head);
         else if (was) person.under(at_head);
         return ladder.on();
+    };
+    // A vent: before her walk is told of. `wish`: how she would walk by the stick; and after it, how she is to.
+    const auto crawl_in_vent = [&](const FirstPerson::Head& at_head, float dt, float (&wish)[2]) {
+        const bool in = live.vent & 1, open = live.vent & 2;
+        if (!level || !display.comfort.vents || !person.on() || ladder.on() || (!in && level->vents().empty())) { no_vent(dt); return; }
+        const gr::Vec3 body{live.body[0], live.body[1], live.body[2]};
+        int near = -1;
+        float least = 2.6f;
+        for (size_t i = 0; i < level->vents().size(); i++) {
+            const gr::Vec3 d = level->vents()[i].at - body;
+            if (const float far = std::hypot(d.x, d.z); far < least && d.y > 0 && d.y < 1.4f) least = far, near = int(i);
+        }
+        if (near < 0 && !in) { no_vent(dt); return; }
+        if ((live.flags & LIVE_PAUSED) || panel_open) { wish[0] = wish[1] = 0; return; } // (all stays as it is)
+        if (near >= 0 && near != vent_of) {
+            const auto& v = level->vents()[size_t(near)];
+            vent_is = {v.at, v.out, gr::cross(gr::Vec3{0, 1, 0}, v.out * -1.0f), 0.69f, v.at.y - 0.46f};
+            std::vector<Crawl::Triangle> all;
+            level->solid_near(v.at + v.out * 0.4f, 0.9f, all);
+            SolidAbout about;
+            about.set(std::move(all), v.at + v.out * 0.4f, 0.9f);
+            const bool found = Crawl::find_front(vent_is, about);
+            std::printf("vent: %d, its front %s%.2f m out, %.2f m over the room\n", near, found ? "" : "not found, so ", double(vent_is.front), double(vent_is.sill - body.y));
+        }
+        vent_of = near;
+        const auto looks = person.heading(at_head);
+        gr::Vec3 way{std::sin(looks), 0, std::cos(looks)};
+        if (near >= 0 && vent_is.local(body).x > 0.2f && gr::dot(way, vent_is.out) < 0.3f) way = vent_is.out * -1.0f;
+        if ((vent_solid_age += dt) > 1.5f || vent_solid.empty() || gr::length(body - vent_solid_at) > 0.35f) {
+            constexpr float kAbout = 1.25f; // (an arm from the eyes, and what she has gone meanwhile)
+            const Uint64 began = SDL_GetTicksNS();
+            std::vector<Crawl::Triangle> all;
+            level->solid_near(body + gr::Vec3{0, 0.6f, 0}, kAbout, all), vent_solid.set(std::move(all), body, kAbout), vent_solid_at = body, vent_solid_age = 0;
+            if (const float ms = float(SDL_GetTicksNS() - began) / 1e6f; ms > vent_solid_ms) vent_solid_ms = ms, std::printf("vent: %zu triangles about her, found in %.2f ms\n", vent_solid.size(), double(ms));
+        }
+        float eye[3];
+        person.eyes(at_head, eye);
+        const gr::Vec3 eyes{eye[0], eye[1], eye[2]}, bare = eyes - crawl.kept();
+        Crawl::Hand by[2];
+        for (int h = 0; h < 2; h++) if (gt3r::xr::Pose at; session->hand(h, at)) {
+            float from[3];
+            person.origin(from);
+            const gr::Vec3 is{from[0] + person.across(at.pos.x, at.pos.z), from[1] + at.pos.y, from[2] + person.along(at.pos.x, at.pos.z)};
+            by[h] = {true, (moments.free_for_ladder(h) || crawl.takes(h)) && wheel.hand() != h, is, is - crawl.kept(), at.pos.y, session->grip(h)};
+        }
+        const Crawl::Opening* const one = near >= 0 ? &vent_is : nullptr;
+        if (try_crawl.at >= 0) try_crawl.act(by, crawl, one, eyes, bare, vent_solid, dt);
+        const bool was = crawl.on(), was_in = crawl.in(), turned = std::abs(std::remainder(person.facing() - vent_facing, 6.2831853f)) > 1e-5f;
+        vent_facing = person.facing();
+        crawl.frame(dt, one, open, in, (live.flags & LIVE_FIRST_PERSON) && !moments.stays() && !moments.falls(), by, eyes, bare, body, way, turned, !display.comfort.knows_vents, vent_solid);
+        person.keeps(&crawl.kept().x);
+        if (crawl.ticks() >= 0) session->vibrate(crawl.ticks(), crawl.strength(), 0, crawl.strength() > 0.5f ? 0.04f : 0.02f);
+        if (crawl.gripped() >= 0) game->sound(crawl.held(crawl.gripped()).edge ? "Play_ladder_handgrab" : "play_ladder_footstep");
+        if (crawl.taught() && !wanted.comfort.knows_vents) wanted.comfort.knows_vents = true, keep_display(), std::printf("the floor of a vent was taken by both hands: no more telling how\n");
+        if (was != crawl.on() || was_in != crawl.in()) std::printf("vent: %s, %s, the eyes at %.2f %.2f %.2f, she at %.2f %.2f %.2f\n", crawl.in() ? "in" : "before it", crawl.on() ? "held" : "let go of", double(eye[0]), double(eye[1]), double(eye[2]), double(body.x), double(body.y), double(body.z));
+        vent_stops = false;
+        if (crawl.on()) { if (dt > 0) wish[0] = crawl.step().x / dt, wish[1] = crawl.step().z / dt; vent_stops = true; }
+        else if (!display.comfort.vent_stick) vent_stops = Crawl::stops(one, open, in, body, wish);
+        moments.vent(&crawl, way, &vent_solid);
     };
     float put[3] = {}, puts = 0; // --orders put, and for how much longer at most
     bool wheel_there = false; // the game's wheel is on its picture by itself, to be shown
@@ -972,6 +1085,7 @@ int run_headset(Options& o) {
                 raised_for = 10;
                 if (std::sscanf(line.c_str() + 6, "%f %f %f %f", &raised[0], &raised[1], &raised[2], &raised_for) < 3) raised_for = 0;
             }
+            else if (line.starts_with("crawl ")) try_crawl = TryCrawl(line.substr(6));
             else if (line.starts_with("climb ")) try_climb = TryClimb(line.substr(6));
             else if (line == "flare" || line.starts_with("flare ")) {
                 const auto says = [&](const char* w) { return line.find(w) != line.npos; };
@@ -1105,6 +1219,7 @@ int run_headset(Options& o) {
                 if (display.comfort.wheel || !live.wheel) all.axes[2] = all.axes[3] = 0;
                 wheel.pad(all.axes, all.buttons);
             }
+            if (vent_stops) all.axes[0] = all.axes[1] = 0; // (nor does the game believe that she walks)
             if (person.on() && way_at < way.size() && seconds > stay_until) all.axes[1] = -32767; // (--go: the game waits to see the stick pushed)
             screen_press[0] = all.buttons & 4, screen_press[1] = all.buttons & 1, screen_roll = 0;
             if (person.on() && !(live.flags & LIVE_PAUSED) && !panel_open && !moments.stays()) { // (each hand's own button is the game's A for what that hand is at)
@@ -1154,7 +1269,7 @@ int run_headset(Options& o) {
             if (s.frame.heard > 0) { const double age = double(SDL_GetTicksNS()) / 1e9 - s.frame.heard; heard_age += age, heard_most = std::max(heard_most, age), heard_scenes++; }
             live = s.frame, scenes++, last_scene = SDL_GetTicksNS();
             if (live_level != live.level) { // (another level: what it holds is all told again, each object with its new parts)
-                no_ladder(), live_level = live.level;
+                no_ladder(), vent_of = -1, vent_solid.clear(), live_level = live.level;
                 std::string folder = live_level;
                 for (char& c : folder) c = char(std::tolower(static_cast<unsigned char>(c)));
                 while (folder.ends_with('/')) folder.pop_back();
@@ -1200,14 +1315,17 @@ int run_headset(Options& o) {
                 Fall::eyes(moments.falling(), fell_from, to), person.led(to, at_head);
             } else if (!climb_on_ladder(at_head, dt)) person.gets_up();
             if (ladder.on()) walk[0] = walk[1] = turning = 0;
-            const float wish[2] = {(c * walk[0] + s * walk[1]) * live.pace, (-s * walk[0] + c * walk[1]) * live.pace};
+            float wish[2] = {(c * walk[0] + s * walk[1]) * live.pace, (-s * walk[0] + c * walk[1]) * live.pace};
+            crawl_in_vent(at_head, dt, wish);
+            Comfort low = display.comfort;
+            if (crawl.in()) low.crouched = std::min(low.crouched, low.crawling); // (so that an arm reaches the floor)
             person.wish(wish[0], wish[1]);
             const bool carries = (live.flags & LIVE_FIRST_PERSON) && !(live.flags & LIVE_PAUSED) && !moments.stays() && !ladder.on() && (live.doing == 0x10 || live.doing == 0x2E); // (else the game drops a step: own_view.c)
             float middle[3], faces[2], from[3];
             person.eyes(at_head, from);
             const bool before = level && (live.flags & LIVE_FIRST_PERSON) && !moments.stays() && Moments::faces_screen(*level, {from[0], from[1], from[2]}, middle, faces);
             person.screen(before ? middle : nullptr, faces, at_head);
-            if (person.frame(turning, display.comfort, at_head, dt, carries)) temporal->restart();
+            if (person.frame(turning, low, at_head, dt, carries)) temporal->restart();
             uint32_t climbs = 0;
             float climb[3] = {};
             if (ladder.on()) climbs = ladder.low() ? 2 : 1, climb[0] = ladder.feet().x, climb[1] = ladder.feet().y, climb[2] = ladder.feet().z;
@@ -1220,8 +1338,8 @@ int run_headset(Options& o) {
             game->head({1, person.heading(at_head), look_up < 5 ? look_up : head_up, {person.went()[0], person.went()[1]}, double(SDL_GetTicksNS()) / 1e9, moments.clock(),
                         uint32_t(points[0].is) + uint32_t(points[1].is) * 2, {{points[0].from.x, points[0].from.y, points[0].from.z}, {points[1].from.x, points[1].from.y, points[1].from.z}}, {{points[0].along.x, points[0].along.y, points[0].along.z}, {points[1].along.x, points[1].along.y, points[1].along.z}}, use_hands.wants(), uint32_t(takes.is) + takes.in, {takes.at.x, takes.at.y, takes.at.z},
                         panel_open ? 0 : moments.screen().state(), {moments.screen().x(), moments.screen().y()}, screen_roll, moments.touched(), {moments.touched_at().x, moments.touched_at().y, moments.touched_at().z}, {picks[0], picks[1], picks[2], picks[3], picks[4], picks[5]}, {wish[0], wish[1]}, moments.ask(), wheel.nothing() && display.comfort.wheel, moments.flares(), climbs, {climb[0], climb[1], climb[2]}, rungs != nullptr,
-                        moments.at_keypad(), {moments.keypad_at().x, moments.keypad_at().y, moments.keypad_at().z}, moments.keyed(), moments.key()});
-        } else if (no_ladder(); game) game->head({0, 0, 0, {person.went()[0], person.went()[1]}, double(SDL_GetTicksNS()) / 1e9, moments.clock(), 0, {}, {}, 0, 0, {}, 0, {}, 0, moments.touched(), {}, {}, {}, moments.ask(), 0, 0, 0, {}, 0, 0, {}, moments.keyed(), moments.key()});
+                        moments.at_keypad(), {moments.keypad_at().x, moments.keypad_at().y, moments.keypad_at().z}, moments.keyed(), moments.key(), display.comfort.vents && !display.comfort.vent_stick ? crawl.on() ? 3u : 1u : crawl.on() ? 2u : 0u});
+        } else if (no_ladder(), no_vent(dt); game) game->head({0, 0, 0, {person.went()[0], person.went()[1]}, double(SDL_GetTicksNS()) / 1e9, moments.clock(), 0, {}, {}, 0, 0, {}, 0, {}, 0, moments.touched(), {}, {}, {}, moments.ask(), 0, 0, 0, {}, 0, 0, {}, moments.keyed(), moments.key(), 0});
         if (game && moments.frame(dt, live.flags & LIVE_FIRST_PERSON, SDL_GetTicksNS() - last_scene > 500'000'000)) temporal->restart();
         if (const auto* at = moments.stands()) { // (seen from there as the game still brings her to it)
             person.begin(at->heading + scripted.left, at_head), own_since = double(SDL_GetTicksNS()) / 1e9;
@@ -1376,6 +1494,10 @@ int run_headset(Options& o) {
                     // (over the eyes a hand reaches up, by the chest away; the thumbs inwards)
                     const gr::Vec3 ahead = gr::normalize(b.along + gr::Vec3{0, std::clamp((b.at.y - ladder.eyes().y + 0.5f) * 2, 0.0f, 3.0f), 0}), thumb = gr::normalize(gr::cross(b.along, gr::Vec3{0, 1, 0})) * (h ? 1.0f : -1.0f);
                     held[h] = {true, {b.at, gr::cross(ahead, thumb), ahead * -1.0f, thumb * -1.0f}, 0, b.grip, b.from, ahead, false};
+                }
+                if (try_crawl.at >= 0) for (int h = 0; h < 2; h++) if (const auto& b = try_crawl.is[h]; b.is) { // (so are both of who crawls: palms down)
+                    const gr::Vec3 ahead = gr::normalize(try_crawl.way + gr::Vec3{0, -0.2f, 0}), thumb = gr::normalize(gr::cross(gr::Vec3{0, 1, 0}, ahead)) * (h ? -1.0f : 1.0f);
+                    held[h] = {true, {b.at, gr::cross(ahead, thumb), ahead * -1.0f, thumb * -1.0f}, 0, b.grip, b.at, ahead, false};
                 }
                 Comfort comfort = display.comfort;
                 if (try_poke >= 0) { // (its first finger comes to the nearest button from 20 cm before it, and goes back)

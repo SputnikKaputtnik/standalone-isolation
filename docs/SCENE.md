@@ -252,7 +252,11 @@ Out again she simply walks. Here (`runtime/terminal.c`):
   with `+0x2B4`) gets its layer back the way the game does it for the other states.
 - Up to 0.45 m off its middle her step bends towards it, by half its length at most.
 
-Measured on the PC: 2.4 m/s all the way in and out; stopping in the opening, turning back in it, coming at an angle and 0.35 m off its middle all work, the
+- **By hand** (`LiveHead::crawls`: 1, she does not walk in; 2, a hand has hold; docs/VR_MOMENTS.md, "Vents"). A held hand counts as walking towards it. Slowly pulled she met the edge before she was over it: so her feet go up as far as each step goes in,
+  never down again, until they are at the vent's floor. The icon is usable (`(+0xA6 & 0x47) == 7`) only while she stands on the patch, which a lifted body does not: so `LiveFrame::vent` (1: in one, 2: the nearest is open to her) keeps an opening open while she is
+  crouched and within 1.6 m of it.
+
+Measured on the PC, on foot: 2.4 m/s all the way in and out; stopping in the opening, turning back in it, coming at an angle and 0.35 m off its middle all work, the
 walls beside it hold, and walking past does not make her crouch.
 
 Fields of the player: `+0x2B3` crouched, `+0x2B8` in a vent, `+0x26B` falls, `+0x26F` climbs, `+0x270` in a climb of the game's own, `+0x70` where her body is.

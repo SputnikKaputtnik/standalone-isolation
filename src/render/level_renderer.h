@@ -104,7 +104,7 @@ public:
     // The same into a small picture of its own: `depth` holds the frame's depths already (kSmallDepth, two fresh kSmall: the second is for the haze alone).
     static constexpr SDL_GPUTextureFormat kSmall = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT /* (alpha: how much it hides) */, kSmallDepth = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     float covered() const { return covered_; }
-    bool has_over() const { return (!shown_particles_.empty() || !shown_visors_.empty() || landing.much > 0 || stash.much > 0 || has_haze()) && !look_.albedo; }
+    bool has_over() const { return (!shown_particles_.empty() || !shown_visors_.empty() || landing.much > 0 || stash.much > 0 || ghosts.any() || has_haze()) && !look_.albedo; }
     // Of that, what goes onto the frame before it is smoothed over time (TemporalOptions::smoke_first): smoke, fog and beams that no hand has; and what does not: flames, water, visors, marks.
     bool has_first(bool smoke, bool haze) const;
     bool has_after(bool smoke, bool haze) const;
@@ -204,6 +204,11 @@ public:
     // The ladders that can be climbed: a point of the plane of their rungs, the way out of it to who climbs, along the rungs; how high in the world each rung is, upwards, and the floor at the top.
     struct Rungs { gr::Vec3 at, out, side; std::vector<float> up; float top; std::vector<int> places; };
     const std::vector<Rungs>& ladders() const { return ladders_; }
+    // The openings of vents in walls (viewer/crawl.h): the middle of the iris that shuts one, and the way out of it into the room.
+    struct Vent { gr::Vec3 at, out; };
+    const std::vector<Vent>& vents() const { return vents_; }
+    // Where a hand is to take hold, shown by its silhouette (viewer/crawl.h): as she would have it there, and how much of it is seen, 0..1. bright: of both, as they pulse.
+    struct Ghosts { HandPose hands[2]; float much[2] = {}, bright = 1; bool any() const { return much[0] > 0 || much[1] > 0; } } ghosts;
     // A place on a floor to step to (viewer/ladder.h): a ring there, lines from it up towards `roof` (a height in the world). much: 0..1, 0: none.
     struct Landing { gr::Vec3 at; float roof = 0, much = 0; } landing;
     // Where at her chest a thing is put away, and the sparks on their way there (viewer/stash.h): the spot and how bright it is; of each spark its tip and how bright, and its tail. eye: they face it. much: 0..1, 0: none.
@@ -440,10 +445,15 @@ private:
     std::vector<Generator> generators_;
     bool darkened(const gr::Vec3& at) const { return std::any_of(dark.begin(), dark.end(), [&](const gr::Vec3& d) { return gr::length(at - d) < 0.04f; }); }
     void find_ladders(const Level& level);
-    enum class Mark { Landing, Stash };
+    void find_vents(const Level& level);
+    std::vector<Vent> vents_;
+    std::vector<int> ghost_shapes_; // the hands' meshes, as they are drawn for a silhouette;
+    Uint32 ghost_bones_ = 0;        // its bones' first; 0: there is none this frame
+    static constexpr Uint32 kVertex = 36, kSkin = 8; // bytes of a mesh's vertex, and of its bones
+    enum class Mark { Landing, Stash, Ghosts };
     void make_mark_pipeline(Mark mark, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views); // landing.cpp
     void draw_marks(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Views& views, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, const SDL_GPUTextureSamplerBinding& frame);
-    SDL_GPUGraphicsPipeline* mark_pipelines_[2][5] = {};
+    SDL_GPUGraphicsPipeline* mark_pipelines_[3][5] = {};
     std::vector<Rungs> ladders_;
     void add_spares(Level& level);
     void note(const LiveObject& o); // into missing_, if there is something of it that is not drawn

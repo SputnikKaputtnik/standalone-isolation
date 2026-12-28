@@ -10,6 +10,7 @@
 #include "viewer/fall.h"
 #include "viewer/first_person.h"
 #include "viewer/glow.h"
+#include "viewer/crawl_grip.h"
 #include "viewer/ladder.h"
 #include "viewer/rung_grip.h"
 #include "viewer/lever.h"
@@ -202,7 +203,9 @@ public:
     // The ladder she is at (viewer/ladder.h), if any: a hand on it takes nothing else and is seen there, and it shines blue for one that could. places: its parts.
     void ladder(const Ladder* is, const std::vector<int>* places) { climbs_ = is, ladder_places_ = places; }
     bool free_for_ladder(int h) const { return things_.held(h) < 0 && things_.near(h) < 0 && card_.holder() != h && !levers(h) && !door_.takes(h); }
-    bool on_ladder(int hand) const { return climbs_ && climbs_->takes(hand); }
+    bool on_ladder(int hand) const { return (climbs_ && climbs_->takes(hand)) || (crawls_ && crawls_->takes(hand)); }
+    // The vent she is before or in (viewer/crawl.h), if any; way: as Crawl::frame has it. In the same way a hand on it takes nothing else and is seen there; and where one is to go, its silhouette is.
+    void vent(const Crawl* is, const gr::Vec3& way, const SolidAbout* solid) { crawls_ = is, crawl_way_ = way, vent_solid_ = solid; }
     void wheel_gives(int hand) { wants_ = hand, wants_for_ = 1.5f; }
     bool holds_other(int hand) const { const int t = things_.held(hand); return (t >= 0 && t != flare_ && !own_.is(t)) || card_.holder() == hand || levers(hand) || door_.takes(hand) || on_ladder(hand); }
     // The hand that has a flare which could be lit (-1: none).
@@ -332,6 +335,13 @@ public:
             }
         }
         const float quick = 1 - std::exp(-dt / 0.04f);
+        if (crawls_ && !flat_.ready() && level.hand_rig().ready()) flat_.fit(level.hand_rig());
+        level.ghosts = {};
+        if (crawls_ && flat_.ready() && shown && comfort.hands) { // where the hands go in, and on
+            pulses_ = std::fmod(pulses_ + dt / 1.6f, 1.0f);
+            level.ghosts.bright = 0.62f + 0.38f * (0.5f - 0.5f * std::cos(pulses_ * 6.2831853f));
+            for (int h = 0; h < 2; h++) if (const Crawl::Shown& s = crawls_->shown(h); s.much > 0) level.ghosts.much[h] = s.much, level.ghosts.hands[h] = flat_.pose(h, s.place.at, s.place.edge, crawl_way_, comfort.hand_size);
+        }
         for (int h = 0; h < 2; h++) {
             const bool has = card_.holder() == h;
             const Stand at = has ? card_.holding() : hand[h].at;
@@ -371,6 +381,19 @@ public:
                 const Stand is = stand_of(to).toward(rung_at_[h], climbs || share < 1 ? share : 1.0f);
                 to.at = is.at, to.ahead = is.y * -1.0f, to.thumb = is.z * -1.0f;
             }
+            const bool crawls = crawls_ && crawls_->holds(h) && flat_.ready();
+            on_floor_[h] = std::clamp(on_floor_[h] + (crawls ? dt : -dt) / RungGrip::kEases, 0.0f, 1.0f);
+            if (crawls) { // flat on the floor, or over the front's edge, the way it pointed as it took hold
+                if (on_floor_[h] <= dt / RungGrip::kEases * 1.01f) {
+                    const gr::Vec3 level_{to.ahead.x, 0, to.ahead.z};
+                    floor_way_[h] = crawls_->held(h).edge || gr::length(level_) < 0.3f || gr::dot(level_, looks) < 0 ? crawl_way_ : gr::normalize(level_);
+                }
+                floor_at_[h] = flat_.pose(h, crawls_->held(h).at, crawls_->held(h).edge, floor_way_[h], comfort.hand_size);
+            }
+            if (const float x = on_floor_[h]; x > 0) {
+                const Stand is = stand_of(to).toward(stand_of(floor_at_[h]), x * x * (3 - 2 * x));
+                to.at = is.at, to.ahead = is.y * -1.0f, to.thumb = is.z * -1.0f;
+            }
             const float grip = has || pulls || pumps || swings || climbs ? 1.0f : hand[h].grip, point = has || pulls || pumps || swings || climbs ? 1.0f : std::max(hand[h].trigger, hand[h].trigger > 0.05f ? grip : 0.0f);
             float wants[5] = {has ? 1.0f : 0.15f + 0.65f * std::max(grip, 0.5f * hand[h].trigger), 0.12f + 0.88f * point, 0.18f + 0.82f * grip, 0.22f + 0.78f * grip, 0.26f + 0.74f * grip};
             if (const float p = has ? 0 : std::max({screen_.points(h), keypad_.points(h), button_.points(h)}); p > 0) { // the first finger stretched out, the others closed
@@ -390,12 +413,19 @@ public:
                 const RungGrip::Way& w = RungGrip::kWays[rung_hold_[h].way];
                 for (int f = 0; f < 5; f++) for (int k = 0; k < 3; k++) to.bent[f][k] += (w.bent[f][k] - to.bent[f][k]) * quick;
                 to.across += (w.across - to.across) * quick;
+            } else if (crawls) {
+                for (int f = 0; f < 5; f++) for (int k = 0; k < 3; k++) to.bent[f][k] += (floor_at_[h].bent[f][k] - to.bent[f][k]) * quick;
+                to.across += (floor_at_[h].across - to.across) * quick;
             } else {
                 for (int f = 0; f < 5; f++) for (float& b : to.bent[f]) b += (wants[f] - b) * quick;
                 to.across -= to.across * quick;
             }
-            // A free hand by a ladder stops at its bars.
+            // A free hand by a ladder stops at its bars; and one in a vent at the floor.
             gr::Vec3 by{};
+            if (float y; crawls_ && crawls_->in() && vent_solid_ && to.is && !crawls && on_floor_[h] <= 0 && level.hand_rig().ready() && Crawl::ground(to.at, Crawl::kSunk, 0.2f, *vent_solid_, y)) {
+                RungGrip::balls(level.hand_rig(), h, to, balls_);
+                for (const auto& b : balls_) by.y = std::max(by.y, y - (b.at.y - b.radius));
+            }
             if (climbs_ && to.is && comfort.ladder_solid && !has && !pulls && !pumps && !swings && on_rung_[h] <= 0 && things_.held(h) < 0 && climbs_->shape().is() && level.hand_rig().ready() && gr::length(gr::Vec3{to.at.x - climbs_->shape().foot.x, 0, to.at.z - climbs_->shape().foot.z}) < 0.6f)
                 RungGrip::balls(level.hand_rig(), h, to, balls_), by = RungGrip::kept_out(climbs_->shape(), balls_, kept_out_[h]);
             kept_out_[h] = kept_out_[h] + (by - kept_out_[h]) * (1 - std::exp(-dt / 0.025f));
@@ -1325,6 +1355,12 @@ private:
     const Ladder* climbs_ = nullptr;
     const std::vector<int>* ladder_places_ = nullptr;
     Cue rungs_; // the ladder's
+    const Crawl* crawls_ = nullptr;
+    const SolidAbout* vent_solid_ = nullptr;
+    CrawlGrip flat_;
+    gr::Vec3 crawl_way_, floor_way_[2];
+    HandPose floor_at_[2];
+    float on_floor_[2] = {}, pulses_ = 0;
     float on_rung_[2] = {}, rung_since_[2] = {1, 1}; // how much of the way onto its rung a hand is; seconds since it took hold anew
     RungGrip::Hold rung_hold_[2];
     Stand rung_at_[2];

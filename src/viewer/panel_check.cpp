@@ -90,6 +90,7 @@ int main(int argc, char** argv) {
         if (!panel.flare() || panel.flare()) std::printf("one more flare WRONG\n"), wrong++;
         one("Carrying/At the hand", [](D& w) { w.comfort.wheel = false; }), one("Carrying/Its ray", [](D& w) { w.comfort.wheel_ray = false; }), one("Carrying/Faces the hand", [](D& w) { w.comfort.wheel_to_hand = false; });
         one("Places/Scenes", [](D& w) { w.comfort.blink = false; }), one("Places/Hand over hand", [](D& w) { w.comfort.ladders = false; }), one("Places/Stop a hand", [](D& w) { w.comfort.ladder_solid = false; }), one("Places/Teleport/Shift", [](D& w) { w.comfort.ladder_shift = true; });
+        one("Places/Pulled along", [](D& w) { w.comfort.vents = false; }), one("Places/Stick too", [](D& w) { w.comfort.vent_stick = true; }), one("Places/Show the floor", [](D& w) { w.comfort.knows_vents = true; }), one("Places/Eyes in one", [](D& w) { w.comfort.crawling = 0.87f; }, 1);
         one("Defaults", [](D& w) { w = {}; }, 0.5f);
     }
     SDL_DestroyRenderer(renderer);

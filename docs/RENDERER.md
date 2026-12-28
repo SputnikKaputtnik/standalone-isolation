@@ -535,6 +535,11 @@ How it sits about the head: VR_MOMENTS.md, "The helmet".
 `render/landing.cpp`: where letting go at a ladder's top leads. A ring of 36 cm on the floor, faintly filled, and 24 lines up from it that have faded out by 1.3 m, three quarters of a person (or by the ceiling, if that is lower), in the green of the terminals, seen through. It is drawn with
 the visor and the particles, over everything solid and out of the smoothing over time. A line is 9 mm wide but never thinner than a pixel: it gets fainter instead, so it does not flicker.
 
+## A hand's silhouette
+
+`render/landing.cpp`, `shaders/ghost.vert`: where a hand is to go, at a vent's front and on its floor. Her own hands' mesh drawn once more, bent by bones of its own and seen through, in the blue of what is gripped, brighter at its rim; the wrist, and the watch on it, fade
+6 to 9 cm behind the hand's middle. Drawn with the ring above, so only where her hands are.
+
 ## Shadows
 
 Only spots cast them, those the level says do (light feature 4): 25 of the first level's lamps, 28 of tech_hub's, and the player's

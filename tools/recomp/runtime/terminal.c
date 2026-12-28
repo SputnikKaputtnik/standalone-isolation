@@ -361,30 +361,45 @@ static void vent_meets(uint64_t player) {
     run(SHAPE, one, AT(uint8_t, player + 0x2B4) ? 3 : 2, meets);
     call(FILTERED, (const uint64_t[8]){AT(uint64_t, WORLD), body, 0, 1});
 }
-float vent_step(const LiveHead* h, uint64_t player, float by[2]) {
-    enum { CROUCH = 0xC14390, STAND = 0xC14410 };
-    static int ours, led;
-    static double toward_when;
+// The nearest opening to where she stands, within 2.5 m; how far off, and where from her. 0: there is none.
+static uint64_t vent_near(const float* body, float* far, float to[2]) {
     const uint64_t uses = AT(uint64_t, USES);
-    const int crouched = AT(uint8_t, player + 0x2B3), in = AT(uint8_t, player + 0x2B8);
-    const float* const body = (const float*)(uintptr_t)(player + 0x70);
-    const float fast = sqrtf(h->wish[0] * h->wish[0] + h->wish[1] * h->wish[1]);
     uint64_t one = 0;
-    float far = 2.5f, to[2] = {0, 0};
+    *far = 2.5f, to[0] = to[1] = 0;
     for (int i = 0; uses && i < 1024; i++) {
         const uint64_t r = uses + 0x78 + 0xB0 * (uint64_t)i;
         if (!(AT(uint8_t, r + 0xA6) & 4) || !is_open_vent(r) || fabsf(AT(float, r + 0x44) + kStandsAt - body[1]) > 1) continue;
         const float x = AT(float, r + 0x40) - body[0], z = AT(float, r + 0x48) - body[2], off = sqrtf(x * x + z * z);
-        if (off < far) far = off, one = r, to[0] = x, to[1] = z;
+        if (off < *far) *far = off, one = r, to[0] = x, to[1] = z;
     }
+    return one;
+}
+// (Its icon can be used only while she stands on the floor before it: lifted from that by a hand, and in it, it is open to her still, for as long as she is low there.)
+uint32_t vent_now(uint64_t player) {
+    static uint64_t open;
+    float far, to[2];
+    const uint64_t one = own_first_person() ? vent_near((const float*)(uintptr_t)(player + 0x70), &far, to) : 0;
+    if (one && (AT(uint8_t, one + 0xA6) & 0x47) == 7) open = one;
+    else if (one != open || far > kDucks || !AT(uint8_t, player + 0x2B3)) open = 0;
+    return (AT(uint8_t, player + 0x2B8) ? 1 : 0) | (open ? 2 : 0);
+}
+float vent_step(const LiveHead* h, uint64_t player, float by[2]) {
+    enum { CROUCH = 0xC14390, STAND = 0xC14410 };
+    static int ours, led;
+    static double toward_when;
+    const int crouched = AT(uint8_t, player + 0x2B3), in = AT(uint8_t, player + 0x2B8), has = h->crawls & 2; // (has: a hand holds on to it, and pulls her in or out, however slowly)
+    const float* const body = (const float*)(uintptr_t)(player + 0x70);
+    const float fast = sqrtf(h->wish[0] * h->wish[0] + h->wish[1] * h->wish[1]);
+    float far, to[2];
+    const uint64_t one = vent_near(body, &far, to);
     if (!call) return 0;
     if (!crouched) ours = 0;
-    const int toward = one && fast > .4f && to[0] * h->wish[0] + to[1] * h->wish[1] > .82f * far * fast; // (within 35 degrees)
+    const int toward = one && (has || (fast > .4f && to[0] * h->wish[0] + to[1] * h->wish[1] > .82f * far * fast)); // (within 35 degrees)
     if (toward) toward_when = h->at;
     if (toward && !crouched && !in && far < kDucks && (AT(uint8_t, one + 0xA6) & 0x47) == 7) run(CROUCH, player, 0, 0), ours = 1; // (it is open, and she stands before it)
     else if (ours && !in && (!one || (far > kClear && h->at - toward_when > .3))) run(STAND, player, 0, 0), ours = 0;
     if (!one || far > kRises || !AT(uint8_t, player + 0x2B3)) led = 0;
-    else if (in || (toward && (AT(uint8_t, one + 0xA6) & 0x47) == 7)) led = 1;
+    else if (in || has || (toward && !(h->crawls & 1) && (AT(uint8_t, one + 0xA6) & 0x47) == 7)) led = 1;
     if (!led || in || !she_floats(player)) return 0;
     const float long_ = sqrtf(by[0] * by[0] + by[1] * by[1]); // (and not quite at its middle she is taken towards that, instead of being caught on its frame)
     if (long_ > .005f && far < .95f && to[0] * by[0] + to[1] * by[1] > 0) {
@@ -392,7 +407,10 @@ float vent_step(const LiveHead* h, uint64_t player, float by[2]) {
         if (off > .001f && off < .45f) for (int k = 0; k < 2; k++) by[k] += aside[k] * fminf(1, .5f * long_ / off);
     }
     vent_meets(player);
-    const float x = fminf((kRises - far) / (kRises - kUpThere), 1), up = AT(float, one + 0x44) + kStandsAt + kVentFloor * x * x * (3 - 2 * x) - body[1];
+    const float x = fminf((kRises - far) / (kRises - kUpThere), 1), floor = AT(float, one + 0x44) + kStandsAt;
+    float up = floor + kVentFloor * x * x * (3 - 2 * x) - body[1];
+    // (Pulled in by a hand, and slowly, she would come against the edge before she is over it: so for each step in she goes up as far, and never back down.)
+    if (has && long_ > .0005f && to[0] * by[0] + to[1] * by[1] > 0) up = fmaxf(up, fmaxf(fminf(long_, floor + kVentFloor - body[1]), 0));
     return fminf(fmaxf(up, -kStep), kStep);
 }
 // The box with the fence's button stands behind a gutter, and an unseen wall keeps her 1.14 m from it, though the floor goes on for 0.45 m: too far for a finger. Straight before

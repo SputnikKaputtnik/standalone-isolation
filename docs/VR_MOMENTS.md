@@ -281,6 +281,26 @@ others are known. "Hand over hand" on the panel's Moving tab (`--no-ladders`) gi
 
 Tried in the running game on the PC with hands moved by the program (`--orders "climb up both"`, `"climb top 2.4"`): the 6 m ladder of `hab_airport`, up, over the top, back on from there, down, and dropped from 2.7 m. Not yet by a person.
 
+## Vents
+
+`viewer/crawl.h`. As on a ladder: a hand that has gripped stays where it is in the world, and what it does in the room moves the player the other way. A first version; not yet tried by a person.
+
+- **Before one that is open**, from 2.4 m on, two blue hands pulse on its front's edge, 0.38 m apart: where hers go. Grip there (anywhere on the edge, 0.42 m to either side), pull, and she is over the edge and in. The front is found in
+  the level's own triangles; the openings by the 25 leaves of their iris, whose x points out into the room.
+- **In it** a hand takes hold of the floor, up to 0.14 m over it, and lies flat there as long as it holds. The first time two blue hands lie on the floor ahead, one after the other, till both hands did it once; that is kept with the settings
+  ("Show the floor" on the panel brings them back). They are only shown where the floor is even and wholly in sight.
+- **The game's walls hold her**: a pull is a step of her ordinary walk, 3 m/s at most. Only the hand that gripped last pulls; the other holds on, and takes over from where it then is. Turning goes by the stick, as elsewhere.
+- **Her head stays in**: 14 cm about the middle between the eyes nothing solid comes, roof or side; who leans or stands up further sees the vent stand still about them. Pressing on the floor lifts the eyes by 10 cm at most. They are 0.62 m
+  over the floor however tall one is or sits ("Eyes in one"; `--eyes-crawling`).
+- **The stick** neither takes her in nor moves her in there, but does take her away from the front. "Stick too" (`--crawl-stick`) lets it do both.
+- **How the hands lie** (`viewer/crawl_grip.h`): each finger is bent joint by joint, for the skin of her hands, to a flat floor and to the front's edge, a box with a round bar 10 cm thick before it.
+- An open hand stops at the floor. A grip is felt, and heard as a ladder's rung or step: stand-ins, a vent has sounds of its own that are not looked for yet.
+
+On the panel's Places page, Vents: "Pulled along" (`--no-crawl`: walked into, as before), "Stick too", "Show the floor", "Eyes in one". Open: no momentum after letting go; vents in floors; what others hear of it.
+
+Tried in the running game on the PC with hands moved by the program (`--orders "crawl 240 5"`: which way, how many pulls; `push`: pressing on the floor): into the second level's first vent, along its duct both ways, against its ends, and out
+again. 0.45 m a pull, the eyes 0.61 to 0.73 m over the floor.
+
 ## What has to be found
 
 What the way on hangs on, and is worked by hand, shines from afar and not only when a hand points at it (`viewer/glow.h`, `Cue`): in the colour of what it is, not half as bright across the room,
@@ -325,7 +345,7 @@ missions that come back here later). Nothing past the first room has been played
 | Levers, one and two hands | 7 | A button, an animation | Blue: take hold and pull; at its end the game is told. A camera animation goes away with it |
 | Braces on doors | 4 | Animation, with a tool | Blue at the brace: grip and turn. Until then orange, with a blink |
 | Vents in walls and floors | 9 and 4 | Animated in and out, then crawling | Orange and a blink to go in and out. Crawling is hers already; the eyes' height has to follow, whether one sits or stands |
-| **Done: vents in walls** | | | She walks in, and out, like through any door: no animation, no glow, no prompt, and at no moment is she not the player's. She crouches by herself 1.6 m before an open one, her feet go up over its edge while she walks, and once out again she stands up, unless she was crouched before. What the game does instead, and what is changed: docs/SCENE.md. Vents in floors are not done |
+| **Done: vents in walls** | | | By hand, first version: above, "Vents". With "Pulled along" off she walks in, and out, like through any door (docs/SCENE.md). The way into vents in floors is still the game's animation |
 | **Done: ladders** | | | Hand over hand: below, "Ladders" |
 | Lifts, wall switches, the transit's call boxes | 8, 3, 2 | A button, some with an animation | Green, by finger, as the shower's |
 | Keypads | 2 | A screen of its own, by pad | Built: green, by finger, on the keys ("Keypads" below) |
