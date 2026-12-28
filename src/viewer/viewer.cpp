@@ -44,7 +44,7 @@ struct Options { Effects effects; bool missing = false, late = false; float expo
 // What a quality says, where it is used.
 void use(Options& o) {
     o.temporal.particles = o.quality.particles, o.temporal.smoke = o.quality.smoke, o.temporal.least_smoke = o.quality.least_smoke, o.temporal.coarse_edges = o.quality.coarse_edges, o.temporal.corners = o.quality.samples == 9;
-    o.shadows.lamp_side = o.quality.lamp_map, o.shadows.by_turns = o.quality.lamp_turns, o.culling.smallest = o.quality.smallest, o.culling.lamps = o.quality.lamps;
+    o.shadows.lamp_side = o.quality.lamp_map, o.shadows.by_turns = o.quality.lamp_turns, o.culling.smallest = o.quality.smallest, o.culling.lamps = o.quality.lamps, o.culling.faint_turns = o.quality.faint_turns, o.temporal.by_turns = o.quality.faint_turns;
 }
 
 Options read_options(int argc, char** argv) {
@@ -177,6 +177,7 @@ Options read_options(int argc, char** argv) {
         else if (a == "--smoke-cover") o.quality.smoke = std::max(std::strtof(next(), nullptr), 0.0f); // (how many times over smoke may cover the view before its picture gets smaller; 0: as often as it likes)
         else if (a == "--least-smoke") o.quality.least_smoke = std::clamp(std::strtof(next(), nullptr), 0.2f, 1.0f); // (and how small, a side, of what it is else)
         else if (a == "--puffs") o.quality.puffs = std::clamp(std::strtof(next(), nullptr), 0.1f, 1.0f); // (and what share of its puffs is drawn there)
+        else if (a == "--faint-turns") o.quality.faint_turns = std::atoi(next()) != 0;
         else if (a == "--lamp-turns") o.quality.lamp_turns = std::atoi(next()) != 0;
         else if (a == "--coarse-edges") o.quality.coarse_edges = std::atoi(next()) != 0;
         else if (a == "--smallest") o.quality.smallest = std::clamp(std::strtof(next(), nullptr), 0.0f, 0.1f);
@@ -1684,7 +1685,7 @@ void check_sizes(gr::GpuContext& gpu, LevelRenderer& level, const Target& target
 // where its surface was, so that a steady blur is not counted; worst: its 99.9th percentile. Sharp: how much of the true
 // picture's detail (its differences between neighbors) is there, percent; shimmer adds to it.
 void check_shimmer(gr::GpuContext& gpu, LevelRenderer& level, const Target& target, Temporal& temporal, const Options& o) {
-    struct Mode { const char* name; TemporalOptions options; bool on; bool part = false, upscale = false; };
+    struct Mode { const char* name; TemporalOptions options; bool on; bool part = false, upscale = false, turns = false; };
     std::vector<Mode> modes;
     TemporalOptions plain;
     plain.bias = 0;
@@ -1694,6 +1695,8 @@ void check_shimmer(gr::GpuContext& gpu, LevelRenderer& level, const Target& targ
     if (o.part > 0) { // (--part: a share of a side)
         modes.push_back({"part, stretched", o.temporal, true, true, false});
         modes.push_back({"part, upscaled", o.temporal, true, true, true});
+        modes.push_back({"the same, faint lamps by turns", o.temporal, true, true, true, true});
+        modes.back().options.by_turns = true, modes[modes.size() - 2].options.by_turns = modes[2].options.by_turns = modes[3].options.by_turns = false;
     }
     modes.push_back({"true picture", plain, false});
     const std::vector<Spot> spots = load_spots(o.level);
@@ -1710,7 +1713,7 @@ void check_shimmer(gr::GpuContext& gpu, LevelRenderer& level, const Target& targ
         const int pw = m.part ? int(float(w) * o.part / 8 + 0.01f) * 8 : w, ph = m.part ? int(float(h) * o.part / 8 + 0.01f) * 8 : h;
         temporal.set_part(pw, ph, m.upscale ? w : 0, m.upscale ? h : 0);
         const SDL_Rect at = temporal.part();
-        look.bias = temporal.bias(m.options);
+        look.bias = temporal.bias(m.options), level.culling.faint_turns = m.turns;
         SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu.device());
         draw(cmd, level, target, m.on ? temporal.jittered(views, m.options) : views, look, temporal.color(), &at);
         temporal.resolve(cmd, views, target.color, m.options);

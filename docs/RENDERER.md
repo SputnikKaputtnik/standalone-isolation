@@ -406,6 +406,17 @@ What was found, and what follows from it:
   settings alternated within one run are compared here. And in play the size wanders by 0.04 for one setting: what is under that is given in cycles, not in size.
 - The clock was 599 MHz in all of this, the headset on its charger at 42 degrees; 640 has been seen (above), which is 7% more of everything.
 
+### Faint lamps by turns
+
+`--faint-turns 1` (`Culling::faint_turns`; the Quest's, not a PC's; "Faint lamps by turns" in the panel; only with temporal antialiasing). A cell's lamps are in order, the brightest first; the last of them that
+together, each where it is strongest in the cell, come to no more than a quarter of what the others are at its middle, are its faint ones, if there are two or more. A pixel works out every other one of those and counts it twice,
+its four neighbors the rest, and in another frame it is the other way round: the smoothing over time puts them together. Which way round goes by the golden ratio, not frame about: the jitter's first number is
+right or left of the middle frame about, too, and each place would have had the same half for good. Where there is no history a pixel is mixed with its neighbors, half and half (`temporal.frag`).
+
+Counted in the running game, the heavy room, lamps that light a pixel, of all and by turns: 1.25 and 0.90 with empty hands, 1.22 and 0.91 with a flare, 1.37 and 1.12 from another spot; places in a list that are looked at
+3.5 to 4.1, and 2.6 to 3.2. `--check-shimmer 1 --part 0.5`, tech_hub: shimmer 0.20 to 0.22 with the head still, 0.82 to 0.92 looking about, 0.70 to 0.77 walking, 0.84 to 0.90 turning; in the second level's hall no
+difference. With a threshold of 1 in place of a quarter it is 1.03 looking about, for half as many lamps more. Fifteen instructions more, and no register. Not timed on the headset yet.
+
 ### A flare, and frames that are missed
 
 What a lit flare did to the frame rate in that room was three things (2026-12-26, builds 67 to 69, the headset at 599 MHz, walks of 14 s to and fro):
@@ -638,6 +649,7 @@ chooses the other's. The panel's Light tab changes between the two as it runs (a
 | - so many of its puffs drawn at the least (flames and soft balls; never cards of smoke, nor a flare's), each the stronger for it; one keeps its place all its life, so none goes out before its time | `--puffs` | 0.5 | 1: all |
 | How far out a flare's glow in a hand is drawn, of its ball | `--glow` | 0.75 | 1 |
 | Lamps' shadows with something moving in them, drawn anew every other frame, half of them in each | `--lamp-turns` | 1 | 0 |
+| A cell's faint lamps by turns, half of them a pixel | `--faint-turns` | 1 | 0 |
 | Enlarging, fewer pixels worked out towards the view's edges, as the foveation of the frame itself has it. Off: the shading falls from 3.7 to 2.7 ms, but it is then done in tiles, whose copying out takes 0.9, and dynamic resolution settled lower with it, twice of two | `--coarse-edges` | 0 | 0 |
 | Anisotropy | `--anisotropy` | 4 | 16 |
 | Lamps in a cell of the grid, the brightest there | `--cell-lamps` | 48 | 128 |

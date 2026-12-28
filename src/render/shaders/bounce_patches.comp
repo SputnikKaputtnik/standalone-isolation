@@ -71,7 +71,7 @@ void main() {
     }
     vec3 lit = p.texel == ~0u || fresh != 0u ? vec3(0.0) : texelFetch(t_bounce, ivec2(p.texel & 0xffffu, p.texel >> 16), 0).rgb;
     const uvec2 list = cells[cell.x + grid_size.x * (cell.y + grid_size.y * cell.z)];
-    for (uint i = 0u; i < list.y; ++i) {
+    for (uint i = 0u; i < (list.y & 0xffffu); ++i) {
         const uvec4 entry = lists[list.x + i];
         const vec3 off = uintBitsToFloat(entry.xyz) - at;
         const float ball = unpackHalf2x16(entry.w).x;

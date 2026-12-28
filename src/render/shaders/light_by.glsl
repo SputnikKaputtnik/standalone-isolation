@@ -27,7 +27,7 @@ vec3 light_at(vec3 at) {
     const ivec3 cell = ivec3(floor((at - grid_origin.xyz) / grid_origin.w));
     if (any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, grid_size.xyz))) return lit;
     const uvec2 list = cells[cell.x + grid_size.x * (cell.y + grid_size.y * cell.z)];
-    for (uint i = 0u; i < list.y; ++i) {
+    for (uint i = 0u; i < (list.y & 0xffffu); ++i) {
         const uvec4 entry = lists[list.x + i];
         const vec3 off = uintBitsToFloat(entry.xyz) - at;
         const float ball = unpackHalf2x16(entry.w).x;

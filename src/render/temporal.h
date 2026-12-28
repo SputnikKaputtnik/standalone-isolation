@@ -33,6 +33,7 @@ struct TemporalOptions {
     // Where smoke and fog find what is behind them, the same picture each way. 0: in the frame, before all else (as it was). 1: there, but only where a card's own picture shows
     // something. 2: as 1, in a picture of the depths alone that is as small as theirs, made first; what lays theirs over the frame reads it too.
     int depths = 1;
+    bool by_turns = false; // neighbors in the frame have different lamps (Culling::faint_turns): where there is no history they are put together
     bool fog_first = true; // fog and beams of light go into the frame before it is smoothed over time, in a picture of their own; else onto what that made, with the smoke: where they end at a thing there were steps
     // Where sparks and drops go (LevelRenderer::draw_sparks). 0: onto what is shown in the pass that makes it, 1: in a pass of their own after it, 2: into the smoke's small picture. The Quest's driver draws
     // the pass that makes what is shown straight into memory, but in tiles, each copied out after it, once anything is drawn over it: 1.3 ms, however few the sparks.

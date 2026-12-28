@@ -40,7 +40,7 @@ enum class Reflections { Off, AsGame, InRoom }; // the rooms' cubes: none, as if
 struct Look { float exposure = 5.6f, ambient = 0.02f; bool graded = true; bool srgb_target = false, albedo = false, depth_in_alpha = false; float bias = 0; Reflections reflections = Reflections::InRoom; float bounce = 1, bounce_ambient = 0, cue = 0, calls = 0, glow = 0.2f; }; // (exposure: render/grade.h's Exposure; graded: the game's curve and colours, else a plain curve; glow: how much what is to be used or taken glows now; depth_in_alpha, bias: temporal.h's; bounce: how strong the light that goes round is, 0 none; the ambient beside it)
 
 // forms: so many of the leaner forms of the surfaces' shader are used where they do (LevelRenderer::kLean), for the same picture (not timed on the Quest yet).
-struct Culling { bool occlusion = true, lods = true, faces = true; float lod_scale = 1; float smallest = 0.002f; int lamps = 48; int forms = 0; }; // smallest: a thing's radius, of how far off it is, that is still drawn (that: about a pixel or two); lamps: that light a cell of the grid
+struct Culling { bool occlusion = true, lods = true, faces = true; float lod_scale = 1; float smallest = 0.002f; int lamps = 48; int forms = 0; bool faint_turns = false; }; // faint_turns: of a cell's faint lamps each pixel has half, by turns, for the smoothing over time to put together (only with that); // smallest: a thing's radius, of how far off it is, that is still drawn (that: about a pixel or two); lamps: that light a cell of the grid
 
 struct LiveStats { size_t followed = 0, lights = 0, figures = 0, swapped = 0, strangers[16] = {}; double light_ms = 0; size_t shadowed = 0, maps = 0, casters = 0; double shadow_ms = 0; }; // the game's objects that are placements of the level; `figures`: characters' parts; by type, those that are neither
 
@@ -210,7 +210,7 @@ private:
     void make_mover_pipelines(int views);
     void make_pipelines(SDL_GPUTextureFormat color, SDL_GPUTextureFormat depth, SDL_GPUSampleCount samples, int views, bool foveated);
     struct LightRecord { float place[4], color[4], direction[4], shape[4], more[4], across[4], up[4]; };
-    struct Grid { std::vector<LightRecord> records; std::vector<std::array<float, 4>> balls; std::vector<Uint32> table; std::vector<std::array<Uint32, 4>> lists; std::vector<std::array<Uint32, 3>> entries; size_t fullest = 0, cut = 0; }; // entries: cell, weight, light
+    struct Grid { std::vector<LightRecord> records; std::vector<std::array<float, 4>> balls; std::vector<Uint32> table; std::vector<std::array<Uint32, 4>> lists; std::vector<std::array<Uint32, 4>> entries; size_t fullest = 0, cut = 0, steady = 0, turns = 0; }; // entries: cell, weight, light
     void make_grid(gr::Vec3 low, gr::Vec3 high); // of lit_
     void shape_beam(LightRecord& to, const Light& light) const;
     void find_strips(const Grid& grid);
@@ -442,6 +442,7 @@ private:
     size_t blocks_ = 0; // textures the GPU reads in the game's own blocks
     float grid_[4] = {};
     Sint32 grid_size_[4] = {};
+    double turn_ = 0; // of the faint lamps (Culling::faint_turns)
     std::string summary_;
 };
 

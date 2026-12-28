@@ -439,7 +439,7 @@ void Temporal::resolve(SDL_GPUCommandBuffer* cmd, const Views& views, SDL_GPUTex
     std::memcpy(u.size, size, sizeof size);
     std::memcpy(u.share, share, sizeof share);
     std::memcpy(u.reach, reach, sizeof reach);
-    u.motion[0] = options.moving, u.motion[1] = 1 / std::max(options.speed, 1e-3f), u.motion[3] = options.keep;
+    u.motion[0] = options.moving, u.motion[1] = 1 / std::max(options.speed, 1e-3f), u.motion[2] = options.by_turns, u.motion[3] = options.keep;
     SDL_BindGPUGraphicsPipeline(pass, (sharpening ? history_alone_ : small ? with_small_[coarse] : pipeline_[coarse])[!upscales() ? 0 : options.corners ? 2 : 1]);
     const SDL_GPUTextureSamplerBinding pictures[7] = {{color_, point_}, {history_[last_], linear_}, {moved_[last_], point_}, {moved_[next], point_}, {small_, linear_}, {small_depths_, point_}, {haze_, linear_}};
     SDL_BindGPUFragmentSamplers(pass, 0, pictures, small && !sharpening ? 7 : 4);

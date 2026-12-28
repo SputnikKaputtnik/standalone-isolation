@@ -25,7 +25,7 @@ layout(set = 3, binding = 0) uniform Temporal {
     vec4 share;     // the new frame's: on the same surface, elsewhere; 1: there is a history; 1: the target encodes sRGB
     vec4 reach;     // standard deviations: on the same surface, elsewhere; and there this much more; 1: the sharp history
     vec4 motion;    // the new frame's share on the same surface as it moves; one over the pixels a frame that takes;
-                    // unused; how much of the trust stays as it moves
+                    // 1: neighbors have different lamps (level.frag, faint); how much of the trust stays as it moves
     vec4 part;   // where in u_color the frame was drawn: its top left, its bottom right pixel
     vec4 before; // the part of u_history the last frame filled, and one over all of it
     vec4 near, far, corners; // the samples' weights: own, above, below, right; left; the corners
@@ -170,6 +170,8 @@ void main() {
         const mediump vec3 mean = (y + yn + ys + ye + yw) * 0.2;
         const mediump vec3 dy = y - mean, dn = yn - mean, ds = ys - mean, de = ye - mean, dw = yw - mean;
         const mediump vec3 deviation = sqrt((dy * dy + dn * dn + ds * ds + de * de + dw * dw) * 0.2);
+        // (Half its own and half its four neighbors', who have the other half of the faint lamps: what stands in for the last frames where there are none, or a checkerboard was seen there.)
+        const mediump vec3 both = mix(y, mean * 0.625 + y * 0.375, motion.z);
         // The samples around weighed by how far from this pixel's middle each was really taken.
 #ifdef UPSCALE
         // (Five of them, or with the CORNERS nine: those cost four looks more of what is most of the pass, and add little.)
@@ -188,7 +190,7 @@ void main() {
             seen(FRAME_AT(LOOK(-1, 1))) * corners.z + seen(FRAME_AT(LOOK(1, 1))) * corners.w;
         const mediump float counts = 1.0;
 #endif
-        c = max(from_ycc(y), vec3(0.0));
+        c = max(from_ycc(mix(y, both, motion.z)), vec3(0.0));
         // At an edge the nearest around: its history moves with what is in front. (Only there: along a floor the nearest
         // is always the same neighbor, and its little too much motion would add up over the frames blended.)
         const float nearest = max(max(n.a, s.a), max(e.a, w.a));
@@ -221,7 +223,7 @@ void main() {
             const mediump float moving = min(length((was - uv) * size.xy) * motion.y, 1.0), still = same * mix(1.0, motion.w, moving) * (moves ? 1.0 - OWN_MOVES * min(length((there.xy - stood.xy) * size.xy) * 0.25, 1.0) : 1.0);
             const mediump vec3 most = deviation * mix(reach.y, reach.x, still) + reach.z * still;
             const mediump vec3 held = clamp(to_ycc(history_at(was)), mean - most, mean + most);
-            c = max(from_ycc(mix(held, y, mix(fresh, max(mix(share.x * counts, motion.x, moving), screen), same))), vec3(0.0));
+            c = max(from_ycc(mix(held, mix(y, both, motion.z * (1.0 - same)), mix(fresh, max(mix(share.x * counts, motion.x, moving), screen), same))), vec3(0.0));
         }
     }
 #ifndef HISTORY_ALONE
