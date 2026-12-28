@@ -557,7 +557,7 @@ private:
             const float aside = std::hypot(d.x, d.z);
             if (const float away = aside < 0.3f && d.y > 0 && d.y < 1.8f ? aside : gr::length(d); away < nearest && level.place_shown(b.place)) nearest = away, best = &b;
         }
-        if (!best) { button_.clear(); return {}; }
+        const bool there = best && free && presses_;
         TouchButton::Hand hands[2];
         for (int h = 0; h < 2; h++) {
             HandPose as;
@@ -565,10 +565,15 @@ private:
             hands[h] = {hand[h].is, things_.held(h) < 0 && card_.holder() != h, hand[h].press, hand[h].at.at, hand[h].from, hand[h].along};
             if (hand[h].is && level.hand_rig().ready()) hands[h].tip = level.hand_rig().tip(h, as, 1);
         }
+        // (One that cannot be pressed now, or was a moment ago and is done with, still stops the finger that comes to it.)
+        if (nearest = 0.3f; !best) for (auto& b : level.buttons()) for (const auto& h : hands)
+            if (const float away = gr::length(b.at - h.tip); h.is && away < nearest && level.place_shown(b.place)) nearest = away, best = &b;
+        if (!best) { button_.clear(), at_button_ = -1; return {}; }
+        if (const int which = int(best - level.buttons().data()); which != std::exchange(at_button_, which)) button_.clear();
         faces_ = best->out;
-        button_.frame(dt, free && presses_, best->at, best->out, best->radius, eye, hands);
+        button_.frame(dt, there, best->at, best->out, best->radius, eye, hands);
         best->in = button_.in(), best->glow = button_.glow();
-        if (button_.clicked() >= 0) { touched_++, touched_at_ = icon_, kept_ = 1.5f; std::printf("moment: a button pressed\n"); return {button_.clicked(), 0.8f, 0.03f}; }
+        if (button_.clicked() >= 0) { touched_++, touched_at_ = icon_, kept_ = 1.5f; std::printf("moment: a button pressed\n"); return {button_.clicked(), 1.0f, 0.045f}; }
         if (button_.refused() >= 0) return {button_.refused(), 0.2f, 0.02f};
         return {};
     }
@@ -1071,6 +1076,7 @@ private:
     gr::Vec3 flare_from_;
     float looks_ = 1;
     TouchButton button_;
+    int at_button_ = -1; // which of the level's that is
     float kept_ = 0; // seconds that a button just pressed is still hers
     Lever lever_;
     const Ladder* climbs_ = nullptr;

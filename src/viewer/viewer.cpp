@@ -1332,7 +1332,7 @@ int run_headset(Options& o) {
                     else {
                         HandPose as;
                         as.is = true, as.size = comfort.hand_size, as.ahead = b->out * -1.0f, as.thumb = std::abs(b->out.y) > 0.7f ? gr::normalize(gr::cross(gr::Vec3{b->at.x - eye.x, 0, b->at.z - eye.z}, gr::Vec3{0, 1, 0})) : gr::Vec3{0, 1, 0}, comfort.hand_lean = 0;
-                        const float off = std::max(std::abs(try_poke - 2) * 0.13f - 0.012f, poke_to);
+                        const float off = std::max(std::abs(try_poke - 2) * 0.13f + std::min(poke_to, -0.012f), poke_to);
                         held[1] = {true, {b->at + b->out * std::min(off, 0.2f) - level->hand_rig().tip(1, as, 1), gr::cross(as.ahead, as.thumb), as.ahead * -1.0f, as.thumb * -1.0f}};
                         held[1].from = held[1].at.at, held[1].along = as.ahead;
                     }

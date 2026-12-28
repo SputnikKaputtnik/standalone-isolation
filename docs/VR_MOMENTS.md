@@ -39,7 +39,8 @@ Blue is enough for a card reader: it is the card that shines. The renderer never
 
 `viewer/touch_button.h`. From 1.1 m, or pointed at from 3 m, the button pulses, once in 2.4 s. A finger's tip within 15 cm of it: the first finger is
 stretched out and the light holds still. The button goes in with the fingertip, clicks at 7 of its 9 mm (a short buzz; the light goes out for 3 s) and
-comes back by itself; it has to be let out before it clicks again. Only what comes from its front pushes it, and the finger as drawn stops at it.
+comes back by itself; it has to be let out before it clicks again. Only what comes from its front pushes it, and the finger as drawn stops at it,
+whether it can be pressed then or not (the fence's is done with at its first press), until the hand is 25 cm deep or 5 cm beside it.
 Pointing and pressing A instead does nothing but have it shine up once, with a faint buzz.
 
 What moves is cut out of the game's own model as the level is loaded (`kButtons` in `level_renderer.cpp`: which model, where in it, how large). The game is told

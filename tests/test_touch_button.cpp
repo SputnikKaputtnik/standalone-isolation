@@ -76,3 +76,28 @@ TEST(button_does_not_take_the_pads) {
     frames(b, 1, kNear, h);
     CHECK(b.refused() < 0); // once
 }
+
+TEST(button_stops_a_finger_when_it_is_done_with) {
+    TouchButton b;
+    int clicks = 0;
+    bool there = true;
+    float back = 0;
+    frames(b, 10, kNear, tip(0, 0, 0.05f));
+    for (float z = 0.05f; z > -0.12f; z -= 0.01f) { // pressed, and as with the fence no longer to be pressed from there on; the hand goes on
+        frames(b, 1, kNear, tip(0, 0, z), there);
+        if (b.clicked() >= 0) clicks++, there = false;
+        back = b.back(1);
+        CHECK(z > -TouchButton::kTravel || std::abs(z + back + TouchButton::kTravel) < 1e-5f); // as drawn it is at the button
+    }
+    CHECK(clicks == 1 && !there && back > 0.09f);
+    frames(b, 1, kNear, tip(0.07f, 0, -0.1f), false); // it slides a little to the side
+    CHECK(b.back(1) > 0.08f);
+    frames(b, 1, kNear, tip(0.3f, 0, -0.1f), false); // well beside it: let go, not all at once
+    CHECK(b.back(1) > 0.03f && b.back(1) < 0.09f);
+    frames(b, 15, kNear, tip(0.3f, 0, -0.1f), false);
+    CHECK(b.back(1) == 0);
+    // Done with from the start: no click, no light, but it is there.
+    TouchButton c;
+    frames(c, 5, kNear, tip(0, 0, 0.05f), false), frames(c, 5, kNear, tip(0, 0, -0.03f), false);
+    CHECK(c.clicked() < 0 && c.glow() == 0 && c.back(1) > 0.02f);
+}

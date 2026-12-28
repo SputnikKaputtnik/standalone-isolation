@@ -2,6 +2,7 @@
 
 // A button of the world that is pressed with a finger, and in no other way: docs/VR_MOMENTS.md, "Buttons". It shines green: a slow
 // pulse while it can be pressed and she is near it or points at it, steady once a finger comes to it, out as it is pressed.
+// A finger stops at it all the same when it cannot be pressed: some are done with at their first press, and the finger that did it went on through them.
 
 #include "render/math3d.h"
 
@@ -15,12 +16,13 @@ public:
     using V = gt3r::render::Vec3;
     static constexpr float kAbout = 1.1f, kPoints = 3, kReach = 0.15f;       // metres: from the eyes, it shines; as far it can be pointed at; from a finger's tip, that is stretched out
     static constexpr float kTravel = 0.009f, kClick = 0.007f, kLet = 0.003f; // how far it goes in; where it clicks; and where it is let go
-    static constexpr float kThrough = 0.07f, kBeside = 0.012f;               // a finger this deep in it is no longer at it; the tip's own width
+    static constexpr float kThrough = 0.07f, kBeside = 0.012f;               // a finger this deep in it, that did not come from its front, is not at it; the tip's own width
+    static constexpr float kDeep = 0.25f, kSlides = 0.05f, kFrees = 0.05f;   // one that did is stopped by it until its hand is so deep, or so far beside it; seconds in which it is then where the hand is
     static constexpr float kBeat = 2.4f, kLeast = 0.2f, kIn = 0.2f, kRest = 3; // seconds, a share of its light, seconds, seconds after a press till it shines again
     // tip: of its first finger, stretched out; free: it holds nothing; press: its button
     struct Hand { bool is = false, free = true, press = false; V tip, from, along; };
 
-    // Once a frame. there: there is one that can be pressed; at, out: the middle of its front and the way that faces; radius: its size.
+    // Once a frame, for one that is near. there: it can be pressed; at, out: the middle of its front and the way that faces; radius: its size.
     void frame(float dt, bool there, const V& at, const V& out, float radius, const V& eye, const Hand (&hands)[2]) {
         using namespace gt3r::render;
         clicked_ = refused_ = -1;
@@ -31,29 +33,30 @@ public:
             const Hand& hand = hands[h];
             const bool pressed = hand.press && !pressed_[h];
             pressed_[h] = hand.press;
-            push_[h] = 0;
-            float reaches = 0;
-            if (there && hand.is && hand.free) {
+            float reaches = 0, push = 0;
+            const bool was = front_[h];
+            if (hand.is && hand.free) {
                 const V d = hand.tip - at;
                 const float off = dot(d, out), aside = length(d - out * off);
-                const bool over = aside < radius + kBeside;
+                const bool held = was && off < 0, over = aside < radius + (held ? kSlides : kBeside);
                 // From the front alone: a finger that comes from beside or behind it does not push.
-                front_[h] = over && off > -kThrough && (front_[h] || off >= 0);
-                if (off > -kThrough) nearest = std::min(nearest, length(d)), reaches = length(d) < kReach + radius ? 1.0f : 0.0f;
+                front_[h] = over && (held ? off > -kDeep : off >= 0);
+                if (off > -kThrough || front_[h]) nearest = std::min(nearest, length(d)), reaches = (front_[h] && off < 0) || length(d) < kReach + radius ? 1.0f : 0.0f;
                 if (front_[h]) {
                     const float deep = std::clamp(-off, 0.0f, kTravel);
-                    push_[h] = std::max(-off - kTravel, 0.0f);
+                    push = std::max(-off - kTravel, 0.0f);
                     if (deep > in) in = deep, by_ = h;
                 }
                 const V to = at - hand.from;
                 const float ahead = dot(to, hand.along);
-                const bool points = ahead > 0 && ahead < kPoints && length(to - hand.along * ahead) < radius + 0.08f * ahead && dot(hand.along, out) < 0;
+                const bool points = there && ahead > 0 && ahead < kPoints && length(to - hand.along * ahead) < radius + 0.08f * ahead && dot(hand.along, out) < 0;
                 pointed |= points;
                 if (points && pressed && !reaches) refused_ = h, flash_ = 1; // (not so: it shines up once, to say what to do)
             } else front_[h] = false;
+            push_[h] = front_[h] ? push : push_[h] < 0.0005f ? 0.0f : push_[h] * std::exp(-dt / kFrees);
             points_[h] = std::clamp(points_[h] + (reaches > 0 ? dt : -dt) / 0.12f, 0.0f, 1.0f);
         }
-        if (!down_ && in >= kClick) down_ = true, clicked_ = by_, rest_ = kRest;
+        if (!down_ && in >= kClick) { if (down_ = true; there) clicked_ = by_, rest_ = kRest; }
         else if (down_ && in <= kLet) down_ = false;
         // It follows the finger at once, and comes back by itself.
         in_ = in > in_ ? in : std::max(in, in_ - dt * 0.12f);
