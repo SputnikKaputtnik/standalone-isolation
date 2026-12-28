@@ -538,7 +538,7 @@ the visor and the particles, over everything solid and out of the smoothing over
 ## A hand's silhouette
 
 `render/landing.cpp`, `shaders/ghost.vert`: where a hand is to go, at a vent's front and on its floor. Her own hands' mesh drawn once more, bent by bones of its own and seen through, in the blue of what is gripped, brighter at its rim; the wrist, and the watch on it, fade
-6 to 9 cm behind the hand's middle. Drawn with the ring above, so only where her hands are.
+7 to 9 cm from the hand's middle. Drawn with the ring above, so only where her hands are.
 
 ## Shadows
 

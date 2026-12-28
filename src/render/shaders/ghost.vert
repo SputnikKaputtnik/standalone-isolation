@@ -32,7 +32,9 @@ void main() {
     const vec3 a = is - at[0].xyz, b = is - at[1].xyz;
     // (The hand alone: her wrist, and what is on it, fade.)
     const bool left = at[0].w > 0.0 && (at[1].w <= 0.0 || dot(a, a) < dot(b, b)); // (whose it is: one that is not shown has no place)
-    v_much = (left ? at[0].w : at[1].w) * (1.0 - smoothstep(0.06, 0.09, left ? -dot(a, ahead[0].xyz) : -dot(b, ahead[1].xyz)));
+    // (How far from the middle, of what is not ahead of it: over an edge the wrist is below the hand, not behind it.)
+    const vec3 off = left ? a : b;
+    v_much = (left ? at[0].w : at[1].w) * (1.0 - smoothstep(0.07, 0.095, length(off)) * smoothstep(0.0, 0.025, -dot(off, left ? ahead[0].xyz : ahead[1].xyz)));
     gl_Position = view_proj[view] * vec4(is, 1.0);
     v_depth = gl_Position.z, v_view = view;
 }
