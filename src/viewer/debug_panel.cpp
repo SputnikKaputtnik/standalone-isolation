@@ -200,7 +200,7 @@ bool DebugPanel::draw(Display& d, const Facts& facts, const Pointer& pointer, in
                 bool at_hand = d.depths == 3;
                 ImGui::SameLine(0, 0);
                 if (ImGui::Checkbox("Depths at hand", &at_hand)) d.depths = at_hand ? 3 : 1;
-                ImGui::SameLine(0, 36), ImGui::TextDisabled("the same picture; meant to save, not timed yet");
+                ImGui::SameLine(0, 36), ImGui::TextDisabled("the same picture; saves nothing on the headset");
             }
             if (on == &d.effects.fog) {
                 bool shorter = d.quality.glow < 1;
