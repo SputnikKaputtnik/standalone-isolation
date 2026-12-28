@@ -76,7 +76,7 @@ layout(set = 3, binding = 1) uniform Material {
     mediump vec4 shade;    // the color where little light gets; the noise's strength
     uvec4 flags;   // and its own cube's number, how much of what it mirrors is light by itself, how strong that is
 };
-const uint NORMAL = 1u, DIELECTRIC = 2u, METAL_MASK = 4u, EMISSIVE = 8u, ALPHA_MAP = 16u, ALPHA_RED = 32u, GLASS = 64u, VERTEX_COLOR = 128u, GRAY = 256u, BLENDED = 512u, EYE = 1024u, DIRT = 2048u, DIRT_OVER = 4096u, NOISE = 8192u, SHADED = 16384u, NOISE_CUTS = 32768u, VERTEX_ALPHA = 65536u, DECAL_CUTS = 131072u, COATED = 262144u, MIRRORS = 524288u, SHADE_MAP = 1u << 20, WORN = 1u << 21, FUZZ = 1u << 22, DOMED = 1u << 23;
+const uint NORMAL = 1u, DIELECTRIC = 2u, METAL_MASK = 4u, EMISSIVE = 8u, ALPHA_MAP = 16u, ALPHA_RED = 32u, GLASS = 64u, VERTEX_COLOR = 128u, GRAY = 256u, BLENDED = 512u, EYE = 1024u, DIRT = 2048u, DIRT_OVER = 4096u, NOISE = 8192u, SHADED = 16384u, NOISE_CUTS = 32768u, VERTEX_ALPHA = 65536u, DECAL_CUTS = 131072u, COATED = 262144u, MIRRORS = 524288u, SHADE_MAP = 1u << 20, WORN = 1u << 21, FUZZ = 1u << 22, DOMED = 1u << 23, ADDS = 1u << 24;
 
 half brightness(half3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 // What a form of this shader may be asked for (LevelRenderer's kForms sets these as it is made, and the driver leaves the rest of the code out): the materials' flags, and strips.
@@ -149,6 +149,15 @@ void main() {
     const uint has = flags.x & MAY & ~(GLASS | EYE); // (known as it is compiled, so that their code is left out)
 #endif
     const half4 texel = texture(t_diffuse, v_uv * tint.w, eye[0].w);
+#ifdef WHOLE
+    if ((has & ADDS) != 0u) { // a small lamp's light on its own housing, whose color comes with it (LevelRenderer::find_housings)
+        const half3 root = unpackUnorm4x8(uint(v_room.y)).rgb;
+        half3 more = toned(texel.rgb * v_color.rgb * root * root); // (as bright whatever the exposure)
+        if (look.z < 0.5) more = pow(clamp(more, 0.0, 1.0), vec3(1.0 / 2.2));
+        o_color = vec4(look.w > 0.5 ? vec3(0.0) : more, 0.0);
+        return;
+    }
+#endif
     half3 albedo = texel.rgb * texel.rgb;
     // What it gives by itself: its placement's own, or its material's. Its picture may give brightness alone, and this the color.
     half3 emits = emission.rgb, tinted = tint.rgb;

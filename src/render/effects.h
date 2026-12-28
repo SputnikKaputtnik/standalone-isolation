@@ -15,6 +15,7 @@ struct Effects {
     bool fog = true, shafts = true;
     bool clothes = true;   // their dirt, wear, folds and fuzz
     bool helmet = true;    // lamps get into a helmet that is worn by its window, and dimmed; off: through its shell, too
+    bool housings = true;  // small lamps' light on their own housings (warning lights)
     bool probes = true;    // the light that goes round, on what is in no lightmap
     bool operator==(const Effects&) const = default;
 };

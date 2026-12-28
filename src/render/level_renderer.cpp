@@ -41,7 +41,7 @@ struct Vertex { float position[3]; int8_t normal[4], tangent[4]; float uv[2]; ui
 struct Skin { std::array<uint8_t, 4> bones, weights; };
 constexpr Uint32 kMostMovers = 1024;
 constexpr Uint32 kMostBones = 7200, kMostFigureParts = 4096; // (the first as the game has it)
-enum Flag : Uint32 { Normal = 1, Dielectric = 2, MetalMask = 4, Emissive = 8, AlphaMap = 16, AlphaRed = 32, Glass = 64, VertexColor = 128, Gray = 256, IsBlended = 512, Eye = 1024, Dirt = 2048, DirtOver = 4096, Noise = 8192, Shaded = 16384, NoiseCuts = 32768, VertexAlpha = 65536, DecalCuts = 131072, Coated = 262144, Mirrors = 524288, ShadeMap = 1 << 20, Worn = 1 << 21, Fuzz = 1 << 22, Domed = 1 << 23 }; // level.frag's
+enum Flag : Uint32 { Normal = 1, Dielectric = 2, MetalMask = 4, Emissive = 8, AlphaMap = 16, AlphaRed = 32, Glass = 64, VertexColor = 128, Gray = 256, IsBlended = 512, Eye = 1024, Dirt = 2048, DirtOver = 4096, Noise = 8192, Shaded = 16384, NoiseCuts = 32768, VertexAlpha = 65536, DecalCuts = 131072, Coated = 262144, Mirrors = 524288, ShadeMap = 1 << 20, Worn = 1 << 21, Fuzz = 1 << 22, Domed = 1 << 23, Adds = 1 << 24 }; // level.frag's
 
 int8_t packed(float x) { return int8_t(std::lround(std::clamp(x, -1.0f, 1.0f) * 127)); }
 
@@ -263,7 +263,8 @@ int LevelRenderer::surface(gr::Uploader& up, int material) {
     const size_t m = size_t(material);
     const Shader& shader = materials_.shaders[size_t(materials_.materials[m].shader)];
     const uint64_t features = shader.features;
-    const Family& f = *family_of(shader.family);
+    static constexpr Family kNone{};
+    const Family& f = shader.family == 61 ? kNone : *family_of(shader.family);
     auto number = [&](int parameter, float otherwise) { const float* p = parameter < 0 ? nullptr : materials_.parameter(m, size_t(parameter), 1); return p ? *p : otherwise; };
     auto rgb = [&](int parameter, float* out, float otherwise) { const float* p = parameter < 0 ? nullptr : materials_.parameter(m, size_t(parameter), 3); for (int k = 0; k < 3; k++) out[k] = p ? p[k] : otherwise; };
     auto picture = [&](int slot) -> SDL_GPUTexture* {
@@ -278,6 +279,13 @@ int LevelRenderer::surface(gr::Uploader& up, int material) {
         return it->second;
     };
     Surface s{};
+    if (shader.family == 61) {
+        s.tint[3] = 1, s.kind = Blended, s.two_sided = true, s.flags[0] = IsBlended | Adds;
+        std::fill_n(s.textures, 6, gpu_.white_texture()), s.textures[1] = flat_;
+        if (SDL_GPUTexture* const light = picture(0)) s.textures[0] = light;
+        surfaces_.push_back(s);
+        return found->second;
+    }
     // docs/RENDERER.md has what each parameter and feature does.
     auto feature = [&](int bit) { return bit >= 0 && (features >> bit & 1) != 0; };
     SDL_GPUTexture *diffuse = picture(f.t_diffuse), *normal = feature(f.normal) ? picture(f.t_normal) : nullptr, *specular = feature(f.specular) ? picture(f.t_specular) : nullptr;
@@ -443,7 +451,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
     auto family = [&](int renderable) { return mats.shaders[size_t(mats.materials[size_t(level.renderables[size_t(renderable)].material)].shader)].family; };
     for (const Placement& p : level.placements) {
         if ((p.cull & 4) && !live) continue; // not rendered
-        const Chain c = chain(level, p.first, p.count, [&](int k) { return drawable(k) && family(k) == 17; }); // environment surfaces
+        const Chain c = chain(level, p.first, p.count, [&](int k) { return drawable(k) && (family(k) == 17 || family(k) == 61); }); // environment surfaces, and small lamps' light on theirs
         const auto& t = p.transform;
         const int group = int(groups_.size());
         for (const Submesh* s : c.heads) {
@@ -454,7 +462,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
         }
         for (const Chosen& q : c.parts) {
             const Renderable& r = level.renderables[size_t(q.renderable)];
-            if (only_dents(mats.shaders[size_t(mats.materials[size_t(r.material)].shader)].features)) continue; // (it would cover what it only bends the light of)
+            if (family(q.renderable) == 17 && only_dents(mats.shaders[size_t(mats.materials[size_t(r.material)].shader)].features)) continue; // (it would cover what it only bends the light of)
             placed.push_back({r.material, r.model, q.head < 0 ? -1 : group + q.head, q.renderable, q.from, q.to, &p});
             needed[size_t(r.model)] = 1;
         }
@@ -475,6 +483,8 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
                 if (needed[i]) meshes[i] = decode(level.submeshes[i], level.formats[level.submeshes[i].format]);
         });
     for (auto& t : threads) t.join();
+    for (const Placed& p : placed) if (Mesh& m = meshes[size_t(p.model)]; family(p.renderable) == 61 && m.normals.size() != m.positions.size()) // (it is not lit: it has none)
+        m.normals.assign(m.positions.size(), {0, 1, 0}), m.sides.assign(m.positions.size(), 1);
 
     if (live) { // her hands: their joints, and her arms cut behind the wrist
         auto hers = [&](size_t i) { return !meshes[i].positions.empty() && level.submeshes[i].model.find("_FP\\") != std::string::npos; };
@@ -646,6 +656,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
     }
     if (parts_.empty()) throw std::runtime_error("a level with nothing to draw");
     keep_solid(meshes);
+    find_housings(level, meshes);
     find_particles(up, level);
     find_haze(up, level);
     if (live) flare_ = find_flare(folder);
@@ -1040,6 +1051,74 @@ int LevelRenderer::copy_of(int loose, bool cap) {
     return one_of(to);
 }
 
+static gr::Vec3 nearest_on(const gr::Vec3& p, const gr::Vec3& a, const gr::Vec3& b, const gr::Vec3& c) { // of a triangle
+    const auto on = [&](const gr::Vec3& u, const gr::Vec3& v) { const gr::Vec3 w = v - u; const float l = gr::dot(w, w); return u + w * (l > 0 ? std::clamp(gr::dot(p - u, w) / l, 0.0f, 1.0f) : 0.0f); };
+    const gr::Vec3 n = gr::cross(b - a, c - a);
+    if (const float l = gr::dot(n, n); l > 0) {
+        const gr::Vec3 q = p - n * (gr::dot(p - a, n) / l);
+        if (gr::dot(gr::cross(b - a, q - a), n) >= 0 && gr::dot(gr::cross(c - b, q - b), n) >= 0 && gr::dot(gr::cross(a - c, q - c), n) >= 0) return q;
+    }
+    gr::Vec3 best = on(a, b);
+    for (const gr::Vec3& q : {on(b, c), on(c, a)}) if (gr::length(p - q) < gr::length(p - best)) best = q;
+    return best;
+}
+
+void LevelRenderer::as_housing(Part& light) {
+    light.instance.emits = light.under;
+    for (int k = 0; k < 4; k++) light.instance.atlas[k] = float(k >= 2); // (its shader knows no part of a picture, and what stands there is 0)
+}
+
+// A small lamp's light on its own housing (CA_LIGHT_DECAL): the game takes the color of what is under it from the frame, which has none here.
+// So that is found once: of the nearest solid surface, its picture's mean.
+void LevelRenderer::find_housings(const Level& level, const std::vector<Mesh>& meshes) {
+    std::map<std::pair<int, int>, Uint32> known; // by what gives the light and what is under it
+    const auto out = [](const Part& p, const std::array<float, 3>& v) {
+        const float* r = p.instance.rows;
+        return gr::Vec3{r[0] * v[0] + r[1] * v[1] + r[2] * v[2] + r[3], r[4] * v[0] + r[5] * v[1] + r[6] * v[2] + r[7], r[8] * v[0] + r[9] * v[1] + r[10] * v[2] + r[11]};
+    };
+    for (size_t i = 0; i < parts_.size(); i++) if (surfaces_[size_t(batch_surface_[i])].flags[0] & Adds) {
+        Part& light = parts_[i];
+        light.under = 1u << 24; // (black: nothing under it, nothing to see)
+        const Mesh& mesh = meshes[size_t(light.geometry)];
+        std::vector<gr::Vec3> asks;
+        for (size_t k = 0; k + 2 < mesh.indices.size() && asks.size() < 24; k += 3 * std::max<size_t>(mesh.indices.size() / 72, 1))
+            asks.push_back((out(light, mesh.positions[mesh.indices[k]]) + out(light, mesh.positions[mesh.indices[k + 1]]) + out(light, mesh.positions[mesh.indices[k + 2]])) * (1.0f / 3));
+        float nearest = 0.1f; // (farther is not under it)
+        int on = -1;
+        for (size_t j = 0; j < parts_.size(); j++) {
+            const Part& p = parts_[j];
+            if (surfaces_[size_t(batch_surface_[j])].kind == Blended || gr::length(p.center - light.center) > p.radius + light.radius) continue;
+            const Mesh& under = meshes[size_t(p.geometry)];
+            if (under.indices.size() > 60000) continue;
+            std::vector<gr::Vec3> at;
+            for (const auto& v : under.positions) at.push_back(out(p, v));
+            float much = 0;
+            for (const gr::Vec3& a : asks) {
+                float best = 1;
+                for (size_t k = 0; k + 2 < under.indices.size(); k += 3) best = std::min(best, gr::length(a - nearest_on(a, at[under.indices[k]], at[under.indices[k + 1]], at[under.indices[k + 2]])));
+                if ((much += best / float(asks.size())) >= nearest) break;
+            }
+            if (much < nearest) nearest = much, on = int(j);
+        }
+        if (on < 0) continue;
+        const Renderable& r = level.renderables[size_t(parts_[size_t(on)].renderable)];
+        const auto [it, fresh] = known.try_emplace({light.renderable, r.material}, 0);
+        if (fresh) {
+            float mean[3]{1, 1, 1};
+            const TextureRef* const t = materials_.texture(size_t(r.material), 1);
+            if (const TexturePack& pack = t && t->source ? shared_ : own_; t) if (const Pixels px = decode_top(pack, pack.textures[size_t(t->index)]); !px.rgba.empty()) {
+                double sum[3]{};
+                for (size_t k = 0; k < px.rgba.size(); k += 4) for (size_t c = 0; c < 3; c++) sum[c] += double(px.rgba[k + c]) * px.rgba[k + c];
+                for (size_t c = 0; c < 3; c++) mean[c] = float(sum[c] / (65025.0 * double(px.rgba.size() / 4)));
+            }
+            it->second = 1u << 24; // (known, be it black)
+            const Surface& s = surfaces_[size_t(batch_surface_[size_t(on)])];
+            for (size_t c = 0; c < 3; c++) it->second |= Uint32(std::lround(std::sqrt(std::clamp(mean[c] * s.tint[c], 0.0f, 1.0f)) * 255)) << (8 * c);
+        }
+        light.under = it->second, as_housing(light);
+    }
+}
+
 bool LevelRenderer::not_yet_on(int renderable) const {
     const Renderable& r = level_.renderables[size_t(renderable)];
     if (r.model < 0 || r.model_source) return false;
@@ -1394,6 +1473,7 @@ void LevelRenderer::follow(const LiveFrame& frame, const LiveLists& lists) {
         for (const int k : p.parts) {
             Part& part = parts_[size_t(k)];
             set_constants(part.instance, o.constants), part.instance.emits = emits;
+            if (part.under) as_housing(part);
             part.instance.room = room_of(part.instance.room) + (glows && !(cards && of_phone_[size_t(it->second)]) ? kGlows : 0);
             if (moved) std::memcpy(part.instance.rows, o.rows, sizeof o.rows), put(part);
         }
@@ -1972,6 +2052,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
     auto put_out = [&](size_t i, bool blended, float& nearest) {
         const Part& p = parts_[i];
         if ((live_ && !places_[size_t(p.place)].shown) || places_[size_t(p.place)].taken) return false;
+        if (p.under && (!effects.housings || !(p.under & 0xFFFFFF) || std::max({p.instance.vertex_scale[0], p.instance.vertex_scale[1], p.instance.vertex_scale[2]}) < 0.01f)) return false;
         if (p.cell >= 0 && !cell_seen_[size_t(p.cell)]) return false;
         if (p.group >= 0 && (away_[size_t(p.group)] < p.from || away_[size_t(p.group)] >= p.to)) return false;
         const float away = gr::length(p.center - views.eye[0]) - p.radius;
@@ -2200,7 +2281,7 @@ DrawStats LevelRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
     for (const Drawn& d : drawn_) {
         const Surface& s = surfaces_[size_t(d.surface)];
         const int front = culling.faces && !s.two_sided;
-        const int whole = (s.flags[0] & (Glass | Eye)) != 0, inside = d.inside && !whole && !d.skinned && s.kind == Solid && inside_[front] && !(s.flags[0] & ~kInsideMay), form = d.skinned || whole || inside ? -1 : form_of(s, d.strips), wanted = inside ? 90 + front : form >= 0 ? 100 + form * 2 + front : ((whole * 2 + d.skinned) * Kinds + s.kind) * 2 + front;
+        const int whole = (s.flags[0] & (Glass | Eye | Adds)) != 0, inside = d.inside && !whole && !d.skinned && s.kind == Solid && inside_[front] && !(s.flags[0] & ~kInsideMay), form = d.skinned || whole || inside ? -1 : form_of(s, d.strips), wanted = inside ? 90 + front : form >= 0 ? 100 + form * 2 + front : ((whole * 2 + d.skinned) * Kinds + s.kind) * 2 + front;
         if (wanted != bound) {
             bound = wanted;
             stats.changes++;

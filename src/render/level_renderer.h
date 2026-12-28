@@ -220,7 +220,7 @@ public:
 private:
     enum Kind { Solid, Cutout, Blended, Kinds };
     struct Instance { float rows[12], vertex_scale[4], diffuse_scale[4], atlas[4]; Sint32 room = -1; Uint32 emits = 0; std::array<float, 4> lightmap{0, 0, -1, -1}; }; // emits: packed(); room: whose cube it reflects (-1: its material's own); lightmap: BounceLight::place
-    struct Part { Instance instance; gr::Vec3 center, half[3]; float radius, from, to; int group, cell, geometry, place, renderable, other = -1, button = -1; }; // drawn from .. to metres from its LOD group (-1: always); other: the surface a script gave it
+    struct Part { Instance instance; gr::Vec3 center, half[3]; float radius, from, to; int group, cell, geometry, place, renderable, other = -1, button = -1; Uint32 under = 0; }; // drawn from .. to metres from its LOD group (-1: always); other: the surface a script gave it
     struct Geometry { Uint32 first_index = 0, index_count = 0; Sint32 vertex = 0; gr::Vec3 center, half; float radius = 0; bool ready = false, skinned = false; };
     struct Surface { float tint[4], shine[4], numbers[4], emission[4], glass[4], dirt[4], shade[4]; Uint32 flags[4]; SDL_GPUTexture* textures[6]; Kind kind; bool two_sided; bool clothes = false; }; // (the shader's Material first)
     struct Batch { int geometry, surface; size_t first, count; };              // of parts_
@@ -231,6 +231,8 @@ private:
     struct Place { int first, count; float rows[12]; uint64_t owner = 0; bool shown = true; std::vector<int> parts, groups; bool loose = false; uint8_t cull = 0; Emits emits{}; bool taken = false, known = false, lit = false; }; // a placement of the level; known: the game had it shown when it last spoke of it; loose: some of it is in no lightmap
     struct FigurePart { int geometry, renderable; float from, to, reach; }; // reach: how far from the character's own place it may be
     struct Figure { LiveObject object; std::vector<FigurePart> parts; float reach = 0; bool hands = false, own = false; };  // hands: of nothing else; own: hers. One of the running game's characters' parts
+    static void as_housing(Part& light);
+    void find_housings(const Level& level, const std::vector<Mesh>& meshes);
     void put(Part& part) const; // its bounds, from where its instance is
     void make_mover_pipelines(int views);
     void make_pipelines(SDL_GPUTextureFormat color, SDL_GPUTextureFormat depth, SDL_GPUSampleCount samples, int views, bool foveated);

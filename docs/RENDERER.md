@@ -770,9 +770,11 @@ for which no place was left, is always new: that is how the second level's picku
 - `tools/missing.py VIEWER GAME`: that over all levels, a line for each kind.
 - In play, on the headset too, a line "missing: ..." goes to the log for each new model.
 
-A small lamp's light on its own housing (family 61, LIGHT_DECAL) adds 2 x the surface's color x its picture x the thing's color (its first three constants) / the exposure.
-That color is black for all of them in the first level and for the floor lamps of the second, so there is nothing to draw and the list has those as settled. It is not for
-25 of the game's 36 levels: first for the second's nine warning lights, which its opening never shows lit.
+A small lamp's light on its own housing (family 61, LIGHT_DECAL) adds the surface's color x its picture (not squared) x the thing's color (its first three constants) / the
+exposure: as bright whatever that is. The game takes the surface's color from the frame (which keeps the root of half of it, hence a 2 in its shader); ours has none to read
+back, so `find_housings` asks once, as the level is loaded, what solid surface is nearest under each, and takes its picture's mean. Added after the curve, not before it. That
+color is black for all of them in the first level and for the floor lamps of the second, and those are not drawn at all. It is not for 25 of the game's 36 levels: first for
+the second's nine warning lights, which its opening never shows lit. "Lamp housings" on the panel's page Light, `--no-housings`.
 
 What it cannot see: what is drawn but looks wrong; a lamp that is left out; what the runtime does not pass on (`tools/recomp/runtime/scene.c`); the whole picture's effects
 (lens glare, grain); and a family that is "to do" hides news within itself, so read its models and features too.
