@@ -155,6 +155,7 @@ Options read_options(int argc, char** argv) {
         else if (a == "--calls") o.comfort.calls = true;
         else if (a == "--no-calls") o.comfort.calls = false;
         else if (a == "--no-wheel-ray") o.comfort.wheel_ray = false;
+        else if (a == "--no-creaks") o.comfort.creaks = false;
         else if (a == "--knows-flares") o.comfort.knows_flares = true;
         else if (a == "--knows-stash") o.comfort.knows_stash = true;
         else if (a == "--flares") o.comfort.flares = true;
@@ -667,7 +668,10 @@ int run_headset(Options& o) {
     int scenes = 0;
     double follow_ms = 0;
     FirstPerson person;
+    HandSounds hand_sounds;
     Moments moments;
+    moments.heard_by(&hand_sounds);
+    if (game) hand_sounds.open(); // (now, while nothing is shown yet: it may take a frame or two)
     const int cross = cross_picture(*session);
     std::vector<std::pair<int, gr::Mat4>> worn; // what is on her head (a helmet), each with where it is before the game's eye
     std::map<int, gr::Mat4> sits; // and where that is as nothing moves it: so it is fixed to the head

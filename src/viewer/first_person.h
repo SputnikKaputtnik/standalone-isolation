@@ -22,6 +22,7 @@ struct Comfort {
     bool cards = true;       // cards put in by hand
     bool things = true;      // loose things taken in the hand, and thrown
     bool wheel = true;       // what she carries is chosen at the hand (viewer/wheel.h); off: on the game's own screen
+    bool creaks = true;      // levers and doors are heard as a hand moves them (creak.h)
     bool wheel_ray = true;   // the ray from the hand to it is seen
     bool wheel_to_hand = true; // it faces the hand; else the eyes
     bool ladder_shift = false; // off a ladder's top: the eyes go there, quick and straight; off: a blink

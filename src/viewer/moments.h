@@ -4,6 +4,7 @@
 // docs/VR_MOMENTS.md. Between the headset's loop (viewer.cpp) and what it draws.
 
 #include "render/level_renderer.h"
+#include "viewer/hand_sounds.h"
 #include "viewer/blink.h"
 #include "viewer/card.h"
 #include "viewer/fall.h"
@@ -197,6 +198,7 @@ public:
     bool games_flare() const { return flares_ && (carries_.is || flare_ >= 0 || !asks_.empty()); } // the game believes one is in her hand, or is about to
     // The wheel (viewer/wheel.h) at a hand (-1: at none), which takes nothing else meanwhile; what was chosen there is for that one. And whether it has something that is not from there.
     void wheel_at(int hand) { wheel_ = hand; }
+    void heard_by(HandSounds* sounds) { heard_ = sounds; }
     // The ladder she is at (viewer/ladder.h), if any: a hand on it takes nothing else and is seen there, and it shines blue for one that could. places: its parts.
     void ladder(const Ladder* is, const std::vector<int>* places) { climbs_ = is, ladder_places_ = places; }
     bool free_for_ladder(int h) const { return things_.held(h) < 0 && things_.near(h) < 0 && card_.holder() != h && !levers(h) && !door_.takes(h); }
@@ -231,7 +233,7 @@ public:
     bool busy(int hand) const { return things_.held(hand) >= 0 || things_.near(hand) >= 0 || card_.holder() == hand || levers(hand) || door_.takes(hand) || on_ladder(hand) || (card_.state() == CardReader::Ready && (near_[hand] || to_card_[hand])); }
 
     struct Hand { bool is = false; Stand at; float trigger = 0, grip = 0; gr::Vec3 from, along; bool press = false; }; // OpenXR's grip, in the game's world; its aim: from where, and which way
-    struct Buzz { int hand = -1; float strength = 0, seconds = 0; const char* sound = nullptr; }; // sound: one of the game's own, by its event; it may come without a hand
+    struct Buzz { int hand = -1; float strength = 0, seconds = 0; const char* sound = nullptr; }; // sound: one of the game's own, by its event
     // Her hands and what they do, before the level is drawn. `free`: she is in control. The strongest buzz to be felt.
     Buzz hands(LevelRenderer& level, float dt, const Hand (&given)[2], const gr::Vec3& eye, const gr::Vec3& looks, bool free, bool shown, const Comfort& comfort) {
         Hand hand[2] = {given[0], given[1]};
@@ -303,8 +305,16 @@ public:
         if (lights_ >= 0) buzz = {std::exchange(lights_, -1), 0.7f, 0.12f};
         if (const int touched = screen(level, dt, hand, eye, free && comfort.hands, comfort.hand_size); touched && buzz.hand < 0) buzz = {touched - 1, 0.5f, 0.025f};
         if (const Buzz b = keypad(level, dt, hand, eye, free && comfort.hands, comfort.hand_size); b.hand >= 0) buzz = b;
-        if (const Buzz b = lever(level, dt, hand, eye, free); b.hand >= 0 && buzz.hand < 0) buzz = b; else buzz.sound = b.sound;
-        if (const Buzz b = pump(level, dt, hand, eye, free); b.hand >= 0 && buzz.hand < 0) buzz = b; else if (b.sound) buzz.sound = b.sound;
+        if (const Buzz b = lever(level, dt, hand, eye, free); b.hand >= 0 && buzz.hand < 0) buzz = b;
+        if (const Buzz b = pump(level, dt, hand, eye, free); b.hand >= 0 && buzz.hand < 0) buzz = b;
+        if (heard_) {
+            const gr::Vec3 right = gr::cross({0, 1, 0}, level_look);
+            const auto side = [&](const gr::Vec3& at) { const gr::Vec3 d = at - eye; return gr::dot(d, right) / std::max(gr::length(d), 0.2f); };
+            heard_->on = comfort.creaks;
+            hears(heard_->lever, goes_[0], lever_.moved(), lever_.angle(), shape_.rest, shape_.end, lever_.holder(), side(shape_.hinge), dt);
+            hears(heard_->door, goes_[1], door_.on(), door_.angle(), Swing::kAjar, Swing::kMost, door_.holder(), door_.on() ? side(door_.edge()) : 0, dt);
+            hears(heard_->pump, goes_[2], pump_.moved(), pump_.angle(), 0, kPumpEnd, pump_.holder(), side(pumped_.hinge), dt);
+        }
         if (const Buzz b = button(level, dt, hand, eye, free, comfort.hand_size); b.hand >= 0 && buzz.hand < 0) buzz = b;
         { // the ladder: blue about the rung that a hand could take, or that would be looked for
             const bool shows = climbs_ && ladder_places_ && free && !climbs_->on() && climbs_->shape().is();
@@ -584,11 +594,20 @@ private:
                 level.elsewhere.push_back(e);
             }
         }
-        // (What the game's own animation of it sounds like, piece by piece as the hand does it.)
-        const char* const sound = pulled ? "play_lever_pull_02_small" : lever_.taken() ? "Play_ANIM_Lever_OneHand_Foley_HandGrab" : door_.moved() ? "Play_DOOR_Locker_Trongbox" : nullptr;
         const bool by_door = door_.ticks() >= 0;
         const float strength = by_door ? door_.strength() : lever_.strength();
-        return {by_door ? door_.ticks() : lever_.ticks(), strength, strength > 0.9f ? 0.09f : 0.035f, sound};
+        return {by_door ? door_.ticks() : lever_.ticks(), strength, strength > 0.9f ? 0.09f : 0.035f};
+    }
+    // What a hand moves is heard as it goes, and as it comes to its stop, back to its rest, or is taken hold of.
+    struct Going { float angle = 0; int holder = -1; };
+    static void hears(Creak& c, Going& was, bool moves, float angle, float rest, float end, int holder, float side, float dt) {
+        const float step = angle - std::exchange(was.angle, angle), fast = dt > 0 ? std::abs(step) / dt : 0;
+        const bool went = std::abs(step) < Creak::kJump;
+        if (went && step > 0 && angle >= end - 0.002f) c.strikes(std::clamp(fast / 6, 0.25f, 1.0f));
+        else if (went && step < 0 && angle <= rest + 0.002f) c.strikes(std::clamp(fast / 12, 0.1f, 0.4f));
+        else if (const int before = std::exchange(was.holder, holder); holder >= 0 && before < 0) c.strikes(0.8f, true);
+        was.holder = holder;
+        if (moves) c.moves(angle, dt, side); else c.still();
     }
     // The generator nearest to her. The game counts the strokes (tools/recomp/runtime/terminal.c), and what it has counted is what lamps it has lit: so nothing here has to be remembered,
     // whether she walks off or a save is loaded.
@@ -643,8 +662,7 @@ private:
             e.place = best->bar, e.cued = cued;
             level.elsewhere.push_back(e);
         }
-        const char* const sound = pump_.strains() ? "play_lever_rotate_hand" : pump_.taken() ? "Play_ANIM_Lever_OneHand_Foley_HandGrab" : nullptr;
-        return {pump_.ticks(), pump_.strength(), done ? 0.09f : 0.03f, sound};
+        return {pump_.ticks(), pump_.strength(), done ? 0.09f : 0.03f};
     }
     // The button nearest to her: the game says which can be pressed, by its icon; the level has it.
     Buzz button(LevelRenderer& level, float dt, const Hand (&hand)[2], const gr::Vec3& eye, bool free, float size) {
@@ -1354,6 +1372,8 @@ private:
     uint32_t pad_state_ = 0, keyed_ = 0, key_ = 0; // LiveFrame::keypad
     gr::Vec3 pad_at_;
     std::set<int> known_pads_;                 // some number of it has been pressed
+    HandSounds* heard_ = nullptr;
+    Going goes_[3];
     std::vector<ScreenHands::Triangle> pane_;
     std::vector<ScreenHands::Triangle> glass_;
     std::vector<LevelRenderer::ScreenTriangle> found_;
