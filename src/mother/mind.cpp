@@ -424,7 +424,7 @@ std::string Cards::answer(const std::string& asks, const Picks& picks) {
     if (f[0]->secret) return std::exchange(secret_, f[0]->text) == f[0]->text ? "Access denied. " + f[0]->text : "Unable to clarify.";
     // Yes or no only where it was asked for, and never against the sentence.
     if (!pick || pick->is == Pick::kOpen || !matches(question, "^(?:is|isn't|are|was|were|do|does|did|can|could|has|have|had|will|would|should|am)\\b") ||
-        matches(f[0]->text, "^(?:Affirmative|Negative|Unable|Insufficient)\\b") || (pick->is == Pick::kYes && matches(f[0]->text, "\\b(?:no|not|never)\\b"))) return f[0]->text;
+        matches(f[0]->text, "^(?:Affirmative|Negative|Unable|Insufficient)\\b") || (pick->is == Pick::kYes && matches(f[0]->text, "\\b(?:no|not|never|missing|unknown)\\b"))) return f[0]->text;
     return (pick->is == Pick::kYes ? "Affirmative. " : "Negative. ") + f[0]->text;
 }
 

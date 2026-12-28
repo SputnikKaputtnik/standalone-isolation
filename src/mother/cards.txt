@@ -308,6 +308,7 @@ S There are five persons aboard the Torrens.
 S The three passengers are employees of Weyland-Yutani.
 ? are all persons out of hypersleep / who is awake / who is out of hypersleep
 ~ what state are the crew in / are all crew members awake / are all crew members out of hypersleep / is anyone still in hypersleep / are all persons aboard awake / are any crew members still in hypersleep / is anyone aboard still asleep
+? is connor alive / is verlaine alive / is taylor alive / is samuels alive / is amanda alive / is amanda ripley alive / is the captain alive / is anyone here alive / is the crew alive / is everyone alive / is the navigator alive / is the lawyer alive / am i alive / are we alive / are they alive / who is alive / is anyone alive / is anyone dead / am i dead
 E All persons aboard are awake and out of hypersleep.
 ? who is aboard / who else is aboard / who is here / who is with me / who is on the ship / list all persons / name all persons
 ? who is the crew / who are the crew / who is in the crew / who belongs to the crew / how many crew members are there / how big is the crew / tell me about the crew / what about the crew
@@ -416,6 +417,7 @@ E Samuels is currently in the medical bay.
 ~ who has the medical file / is the restriction by weyland-yutani / is the file restricted by weyland-yutani / is samuels's medical file restricted
 E! The medical file of Samuels is restricted by Weyland-Yutani.
 ? is verlaine human / is verlaine an android / is verlaine a synthetic / is connor human / is connor an android / is connor a synthetic / is taylor human / is taylor an android / is taylor a synthetic
+? is connor a robot / is verlaine a robot / is taylor a robot / is amanda human / is amanda an android / is amanda a synthetic / is amanda a robot / is amanda ripley human / is amanda ripley an android / is amanda ripley a synthetic / is amanda ripley a robot / is ellen ripley human / is ellen ripley an android / is ellen ripley a synthetic / is ellen ripley a robot / is ripley human / is ripley an android / is ripley a synthetic / is ripley a robot / is the captain human / is the captain an android / is the captain a synthetic / is the captain a robot / is my mother human / is my mother an android / is my mother a synthetic / is my mother a robot / is anyone here human / is anyone here an android / is anyone here a synthetic / is anyone here a robot / is the crew human / is the crew an android / is the crew a synthetic / is the crew a robot / is the navigator human / is the navigator an android / is the navigator a synthetic / is the navigator a robot / is the lawyer human / is the lawyer an android / is the lawyer a synthetic / is the lawyer a robot / was my mother human / was my mother an android / was my mother a synthetic / was my mother a robot / are there robots aboard / is there a robot aboard / who is human / is everyone human / is everybody aboard human
 ? is samuels human / is samuels a synthetic / is samuels an android / is samuels a robot / is samuels real / what is samuels / is there an android aboard / is there a synthetic aboard / who is the android / who is the synthetic
 ~ who restricts the synthetic android register / what is restricted / where is the restriction located / is there a specific organization responsible for the restriction / is the restriction only about the synthetic android register / is the synthetic android register restricted / is the restriction related to an organization called weyland-yutani / are synthetic androids unrestricted
 E! The synthetic android register is restricted by Weyland-Yutani.
@@ -547,7 +549,7 @@ E The last known location of Ellen Ripley is the Nostromo.
 = Ellen Ripley is listed as missing. There is no record of her death.
 ? what happened to my mother / what happened to ellen ripley / what happened to my mom / what happened to ellen / how did my mother disappear
 = Ellen Ripley went missing with the Nostromo in 2122. The cause is unknown.
-? who is ellen ripley / who was ellen ripley / who is my mother / tell me about my mother / what do you know about my mother / do you know my mother / is my mother human / was my mother human / is my mother a replicant / was my mother a replicant / who is my mom
+? who is ellen ripley / who was ellen ripley / who is my mother / tell me about my mother / what do you know about my mother / do you know my mother / who is my mom
 ? was her mother on the nostromo / is her mother's name ellen ripley
 ~ does she have a mother in the story / is her mother a warrant officer / where did her mother serve / when did her mother serve / how did her mother serve / why is she related to ellen ripley / does she have a mother who was a warrant officer / is her mother's position captain
 = Your mother is Ellen Ripley, warrant officer of the Nostromo.
@@ -1086,6 +1088,7 @@ E Mother of the Torrens has no connection to the Mother of the Nostromo.
 ? what is 2 plus 2 / 2 plus 2 / what is two plus two
 ? what is four
 = Four.
+? are you a replicant / is mother a replicant / was my mother a replicant / are they replicants / are we replicants / is connor a replicant / is verlaine a replicant / is taylor a replicant / is amanda a replicant / is amanda ripley a replicant / is ellen ripley a replicant / is ripley a replicant / is ash a replicant / is the captain a replicant / is my mother a replicant / is anyone here a replicant / is the crew a replicant / is the navigator a replicant / is the lawyer a replicant / is the crew replicants
 ? is samuels a replicant / are there replicants aboard / is there a replicant aboard / what is a replicant / is anyone a replicant / who is the replicant / replicants
 = The term replicant is not on file. Weyland-Yutani uses the term synthetic.
 ? is deckard a replicant / is deckard human / was deckard a replicant / was deckard human / is rick deckard a replicant / who is deckard
