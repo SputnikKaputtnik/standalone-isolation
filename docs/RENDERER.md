@@ -472,7 +472,9 @@ more in the smoke's own.
 
 Mixing them as light was three quarters of what that step cost (780 of 900 instructions, five times for each pixel shown), so it is done where they are drawn (`haze.glsl`, LAY; `over_toned` in `curve.glsl`): the look into the
 frame for its depth has its colour, too. Their picture then has what is to be added to the frame and how much of it that hides, and the smoothing multiplies and adds: 1377 instructions in place of 2199, one register
-fewer; fog.frag 71 to 181, shaft.frag 19 to 202. (Counted for the Adreno 740 by Mesa's compiler; not timed on the headset yet: the times above are from before it.) Of several over each other each is mixed with the frame
+fewer; fog.frag 71 to 181, shaft.frag 19 to 202. (Counted for the Adreno 740 by Mesa's compiler.) On the headset, two rounds by turns as above, whose times
+are from before it: the smoothing pass 4.9 million cycles against 4.4 with `--fog-first 0`, 5.1 against 4.8 with a flare lit; so fog on the frame's samples takes 0.5 and 0.35 of it in place of 0.9 and 0.95, and about 0.1 of
+the smoke's pass as before. Of several over each other each is mixed with the frame
 alone, so they are a little too bright together. Worked out for random colours, of 255: one 0.1 off, two thin ones 0.4, four 1.3, eight 3.4; two strong ones 5, four 13. `--fog-first 0` has it exact.
 
 Fog in the room's own pass, reading colour and depth out of the tile's memory, was looked into first: what lies over each other would have to be read and written in order, and the headset's driver has no
