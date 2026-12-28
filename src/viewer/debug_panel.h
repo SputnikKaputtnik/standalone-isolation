@@ -10,6 +10,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -69,12 +71,17 @@ public:
     bool flare() { return std::exchange(flare_, false); } // one more is wanted, and in her hand
     bool with_intro() const { return intro_; }
 
+    // For its check: filled with where each thing of the page shown is ("Picture/MSAA/4x": left, top, right, bottom); and whether that page needs no scrolling and none of its words are cut.
+    std::map<std::string, std::array<float, 4>>* places = nullptr;
+    bool fits() const { return fits_; }
+
 private:
     int jump_ = -1;
     bool flare_ = false;
     bool intro_ = true;
     SDL_Renderer* renderer_;
-    int tab_ = 0;     // the picture, the light, moving
+    int tab_ = 0;
+    bool fits_ = true;
     float scale_ = 0; // the resolution's slider while it is held (0: not)
 };
 

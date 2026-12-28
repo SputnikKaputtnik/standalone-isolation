@@ -203,7 +203,7 @@ The original's picture is what is aimed at, not a limit. What is kept though the
 - A card of smoke keeps the way it faced as it began (`--no-smoke-stays`: without; "How cards face" below). The original turns every card to the camera all the time, which on a screen nobody sees.
 - A flare's smoke, while a hand has it, where cards do not stay so: each of its cards faces the eyes by itself. All of them facing one way, as elsewhere, they were seen edge on from the hand that holds it. Out of the hand it turns as all smoke does.
 - What moves by the game's clock (smoke, flames, sparks, the dust in beams) goes evenly from picture to picture (`--no-steady-smoke`: without; "Smoke that goes evenly" below).
-- That smoke is off to begin with (`--flare-smoke`, the panel's Effects tab): white and at arm's length it took most of the view. Its flame, sparks and glow are always there.
+- That smoke is off to begin with (`--flare-smoke`, the panel's "Smoke, fog" page): white and at arm's length it took most of the view. Its flame, sparks and glow are always there.
 - A flare's flame is made by eye, from a picture of the original: short (about 4.5 times as tall as the flare is wide), white hot, orange only at its tips. In this build's data its material has a strength of 0 in
   every level, by which the game's own shader multiplies, and its own renderer on the PC shows none. Its puffs grow broad and dark red as they age, so only the first 0.35 of each one's life is seen (`kBurns`, `particles.cpp`).
 - A flare's smoke and flames rise. The game has them go along the flare, whichever way that points, and swing with it. Here each puff leaves the way the burning end points, bends up and stays in the world
@@ -298,7 +298,7 @@ The log says it every two seconds of a game that runs ("smoke: a step ..").
 
 ### Smoke as soft balls
 
-An option (`--round-smoke`, the panel's Effects tab), off: cards are what is drawn.
+An option (`--round-smoke`, the panel's "Smoke, fog" page), off: cards are what is drawn.
 
 A card turns towards the eyes, which on a screen nobody sees; with a head that moves it is seen to turn. So a puff of smoke is a ball here (`ROUND` in `particles.vert`, `.frag`): each pixel
 works out how much of its sight lies in it, cut short by what stands in it, and one look into a 64^3 picture of noise (`make_wisps`), which lies still in the world, eats its edges away.
@@ -447,7 +447,7 @@ Two savings on what is not seen, for all rooms:
 
 ## What can be turned off
 
-The panel's Effects tab, to see what each costs (`render/effects.h`):
+The panel's pages "Light", "Smoke, fog" and "Speed", to see what each costs (`render/effects.h`):
 
 | | Option |
 |---|---|
@@ -689,7 +689,7 @@ chooses the other's. The panel's Light tab changes between the two as it runs (a
 | The smallest thing drawn: its radius, of how far off it is | `--smallest` | 0.002 | 0.0005 |
 | The pictures of what moved, a side | `--movement` | half | whole |
 
-Three of these have a box of their own in the panel's Effects tab. With no setting, for nothing is lost by them: a puff out of an eye's sight is not lit (three in four, before the
+Three of these have a box of their own on the panel's "Speed" page. With no setting, for nothing is lost by them: a puff out of an eye's sight is not lit (three in four, before the
 vent in the second level), and the frame's pass is over all of its picture even where dynamic resolution draws a part: with an area given, the headset's GPU first loaded what lay outside it, 0.7 ms.
 
 The PC's have not been timed in play. Settings of their own already, not in there: the eyes' size, dynamic resolution, upscaling, foveation, space warp, MSAA, bounce light, reflections, shadows and the

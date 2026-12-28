@@ -162,6 +162,8 @@ Options read_options(int argc, char** argv) {
         else if (a == "--own-flares") o.comfort.own_flares = true;
         else if (a == "--game-flares") o.comfort.own_flares = false;
         else if (a == "--hand-size") o.comfort.hand_size = std::clamp(std::strtof(next(), nullptr), 0.8f, 1.5f);
+        else if (a == "--eyes-standing") o.comfort.standing = std::clamp(std::strtof(next(), nullptr), 1.0f, 2.0f);
+        else if (a == "--eyes-crouched") o.comfort.crouched = std::clamp(std::strtof(next(), nullptr), 0.4f, 1.2f);
         else if (a == "--hand-lean") o.comfort.hand_lean = std::strtof(next(), nullptr);
         else if (a == "--try-grips") o.try_grips = next(); // (a folder: a picture of every loose thing of the level in the right hand, from two sides)
         else if (a == "--still") o.still = true; // (on the headset: the eyes stay where --at and --heading have them, whatever the head does, to measure one picture)
@@ -852,6 +854,7 @@ int run_headset(Options& o) {
         const bool was = ladder.on();
         const float light = ladder.light();
         if (try_climb.at >= 0) try_climb.act(by, ladder, rungs_are, {eye[0], eye[1], eye[2]}, dt), std::copy_n(by, 2, try_climb.is);
+        ladder.upright = display.comfort.standing, ladder.crouched = display.comfort.crouched;
         ladder.frame(dt, open ? &rungs_are : nullptr, person.on() && (live.flags & LIVE_FIRST_PERSON) && !moments.stays(), by, {eye[0], eye[1], eye[2]}, {middle[0], middle[1], middle[2]}, {live.body[0], live.body[1], live.body[2]});
         if (ladder.turns()) person.begin(ladder.way() + at_head.left, at_head);
         if (ladder.turns() || (light <= 0 && ladder.light() > 0)) temporal->restart();
@@ -1184,7 +1187,7 @@ int run_headset(Options& o) {
         if (game && moments.frame(dt, live.flags & LIVE_FIRST_PERSON, SDL_GetTicksNS() - last_scene > 500'000'000)) temporal->restart();
         if (const auto* at = moments.stands()) { // (seen from there as the game still brings her to it)
             person.begin(at->heading + scripted.left, at_head), own_since = double(SDL_GetTicksNS()) / 1e9;
-            person.scene(at->body, FirstPerson::kStanding, person.went());
+            person.scene(at->body, 1.57f, person.went());
         }
         if (moments.came_back() && person.on()) person.stay();
         if (level) level->own_body = display.comfort.body && !moments.falls(), level->scene_hands = game && !moments.in_pod() && !moments.at_card() && !moments.keeps_hands() && !(moments.lies() && display.comfort.hands) && (!(live.flags & LIVE_FIRST_PERSON) || moments.stays());

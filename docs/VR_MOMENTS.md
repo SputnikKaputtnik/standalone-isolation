@@ -173,7 +173,7 @@ have been told to the game.
 Seen on the PC (2026-12-28): one in each hand, both burning; the count right after each step; the number for her light 5, and -1 once both are let go of; the game's own within a millimetre of ours, for three that were dropped, one of
 them after it had been taken up again. The game's own flare, the old way, gives the same number at the same times. Not seen: anybody who comes for one; there was nobody at that place.
 
-**The old way** is there behind `--game-flares` ("Ours" off, on the debug menu's "Moving" page; it changes once no flare is about): the game's own flare, seen where the player's hand has it (`Moments::give`, `flare`, `burning`).
+**The old way** is there behind `--game-flares` ("Ours" off, on the debug menu's "Carrying" page; it changes once no flare is about): the game's own flare, seen where the player's hand has it (`Moments::give`, `flare`, `burning`).
 What follows is true of both, but for what is said of the game's own flare in her hand and in the world.
 
 - It comes to the right hand, or to the left one if that is busy, its burning end on the thumb's side. It stays there without a grip until it has been gripped once; from then on it is let go of
@@ -188,7 +188,7 @@ What follows is true of both, but for what is said of the game's own flare in he
 - Whichever way it is taken it turns, the shortest way, into the one grip that was set by hand for it (`Grip::only`), also if that is worked out only once it is held.
 - The other hand can take it out of the first, lit or not. Tossed up and caught it is taken again like any that burns, whether the game has its own in the world by then or not.
 - An unlit flare glows violet as a hand points at it, a burning one blue: that one cannot be put away. As one goes to her chest the game's `UI_Collect` is heard, which it plays for its own.
-- What goes into her pockets (violet) pulses slowly and dimly where it lies, from 7 m on, brighter from 4 (`viewer/glow.h`, `Call`): "Their pulse" in the debug menu.
+- What goes into her pockets (violet) pulses slowly and dimly where it lies, from 7 m on, brighter from 4 (`viewer/glow.h`, `Call`): "Pulse" in the debug menu.
 - One of those picked up again is hers once it is lit, or brought to her chest. A save loaded takes away those that lie about.
 - X does nothing in the game while it has a flare in her hand: it would light it or have it aimed and put down by the game's own arms, behind the hand's back.
 - One picked up from the world is lit by the same trigger: it becomes hers, is put into her hand by the game, and takes the place of the one that was picked up.
@@ -197,7 +197,7 @@ How it is held was set by hand (`Grips::kAuthored`), as is worth it for what is 
 entry serves both hands, bare and gloved. Measured with the bare hand's skin, not its bones: nowhere more than 2 mm in the flare. (The bones alone said it was clear when it was not.) All other
 things are held as worked out ("How a thing sits in the hand").
 
-The debug menu's "Moving" page has "Flares": off, and all is the game's again; and a button that puts one more into her hand. `--orders`: "give flare" (or "give flare left"), "strike left", "flare both 24" (both hands before her, for what those two put there; the left one lets go 4 s after the right), "flare" (lit and thrown), "flare unlit" (thrown as it is), "flare back"
+The debug menu's "Carrying" page has "Flares, in the hand": off, and all is the game's again; and a button that puts one more into her hand. `--orders`: "give flare" (or "give flare left"), "strike left", "flare both 24" (both hands before her, for what those two put there; the left one lets go 4 s after the right), "flare" (lit and thrown), "flare unlit" (thrown as it is), "flare back"
 
 A flare that is held unlit has "RT IGNITE" (LT in the left hand) beside it, drawn by us (`viewer/hint.h`), until one has ever been lit, whichever way: that is kept with the viewer's own settings (`--knows-flares`), as the game's saves have
 no room of ours. "Hint" in the debug menu has it back. The game's own words for its own buttons are put away while the player's hand has the flare.
@@ -218,7 +218,7 @@ happens, and nothing is lit there: what is lit is always what letting go would t
 - Without a grip a chosen flare stays in the hand, until there has been one.
 - Only flares are seen in the hand so far. Other things are chosen as well, but are then the game's own to show and to use.
 
-"The wheel" on the debug menu's "Moving" page: "At the hand" off gives the game's own on its screen; "Its ray" hides the ray and leaves the cross; "Faces the hand" off turns it to the eyes. `--orders`: "wheel right 0", "wheel left 90 grip", "wheel right 90 back" (points there, then to the
+"The wheel" on the debug menu's "Carrying" page: "At the hand" off gives the game's own on its screen; "Its ray" hides the ray and leaves the cross; "Faces the hand" off turns it to the eyes. `--orders`: "wheel right 0", "wheel left 90 grip", "wheel right 90 back" (points there, then to the
 middle), "wheel right middle", with the seconds after it.
 (brought to her chest), "flare take" (the nearest that lies about is picked up first), "flare 20" (held for so long; goes with the others), "flare toss", "flare quick" (tossed up and caught, the second at once), "flare pass" (to the left hand), "flare take wrong" (with the hand upside down), "flare tilt" and "flare over" (turned on its side, or upside down, once it burns), and "shot NAME" for a picture of both eyes as it goes on.
 

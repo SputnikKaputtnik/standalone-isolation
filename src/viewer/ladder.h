@@ -24,7 +24,7 @@ public:
     static constexpr float kStep = 0.4f, kHalf = 0.27f;       // from rung to rung; half as wide as it is: the game's are all alike
     static constexpr float kBeside = 0.14f;                   // the middle of a hand on a rung is no farther out: there are the rails
     static constexpr float kLost = 0.6f;                      // a hand so far from the rung it only holds on to has let go
-    static constexpr float kStands = 1.57f, kLow = 0.95f;     // the eyes over the feet, upright and crouched (FirstPerson's)
+    float upright = 1.49f, crouched = 0.87f;     // the eyes over the feet, upright and crouched (Comfort's)
     static constexpr float kSees = 0.35f, kStillSees = 0.2f;  // the eyes so far over the upper floor: the place on it is shown; and until then
     static constexpr float kClose = 0.13f, kOpen = 0.3f, kBlack = 0.08f, kWaits = 1.0f; // seconds: the blink's; the longest that the game is waited for in it
     static constexpr float kFromTop = 1.9f;                   // metres: up there a hand points at its top from no farther
@@ -85,7 +85,7 @@ public:
                 if (sees_) {
                     state_ = Leaves, at_ = 0, sees_ = false, shifts_ = shift;
                     from_ = to_, feet_from_ = body(to_ + V{heads.x, 0, heads.z});
-                    goal_ = {shape_.lands.x - heads.x, shape_.lands.y + (shape_.low ? kLow : kStands), shape_.lands.z - heads.z}; // (the eyes over that place, wherever the head is)
+                    goal_ = {shape_.lands.x - heads.x, shape_.lands.y + (shape_.low ? crouched : upright), shape_.lands.z - heads.z}; // (the eyes over that place, wherever the head is)
                     takes_time_ = shifts_ ? length(goal_ - from_) / kShift : kClose + kBlack;
                 }
                 else state_ = None, falls_ = true;
@@ -244,7 +244,7 @@ private:
         const V d = eye - shape_.foot;
         const float out = dot(d, shape_.out), side = dot(d, shape_.side), least = eye.y > shape_.top + 0.3f ? -0.5f : 0.14f;
         V by = shape_.out * (std::clamp(out, least, 1.1f) - out) + shape_.side * (std::clamp(side, -0.6f, 0.6f) - side);
-        if (to_.y < shape_.foot.y + kLow) by.y = shape_.foot.y + kLow - to_.y;
+        if (to_.y < shape_.foot.y + crouched) by.y = shape_.foot.y + crouched - to_.y;
         if (shape_.roof > 0 && eye.y + by.y > std::max(shape_.roof, shape_.top + 1.0f) - 0.12f) by.y = std::max(shape_.roof, shape_.top + 1.0f) - 0.12f - eye.y;
         return by;
     }
@@ -252,7 +252,7 @@ private:
         using namespace gt3r::render;
         const V d = eye - shape_.foot;
         const V p = shape_.foot + shape_.out * std::clamp(dot(d, shape_.out), 0.42f, 0.7f) + shape_.side * std::clamp(dot(d, shape_.side), -0.15f, 0.15f);
-        return {p.x, std::max(eye.y - kStands, shape_.foot.y), p.z};
+        return {p.x, std::max(eye.y - upright, shape_.foot.y), p.z};
     }
 
     Shape shape_;

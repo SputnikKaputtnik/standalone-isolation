@@ -22,7 +22,7 @@ Ladder::Shape shape() {
 struct Player {
     Ladder ladder;
     Ladder::Shape is = shape();
-    V head{0, 1.57f, 0.5f}, first{}, room{}, feet{0, 0, 0.5f}, hand[2] = {{-0.15f, 1.2f, 0.3f}, {0.15f, 1.2f, 0.3f}}, along{0, 0, -1};
+    V head{0, 1.49f, 0.5f}, first{}, room{}, feet{0, 0, 0.5f}, hand[2] = {{-0.15f, 1.2f, 0.3f}, {0.15f, 1.2f, 0.3f}}, along{0, 0, -1};
     V last{};
     float grip[2] = {}, least = 1, turned = 0, quickest = 0;
     bool free[2] = {true, true}, may = true;
@@ -34,10 +34,10 @@ struct Player {
             Ladder::Hand by[2];
             for (int h = 0; h < 2; h++) by[h] = {true, free[h], at(h), at(h), along, grip[h]};
             const bool was = ladder.on();
-            const V off = was ? V{head.x - first.x, 0, head.z - first.z} : V{}, middle = eyes() - off - V{0, head.y - 1.57f, 0};
+            const V off = was ? V{head.x - first.x, 0, head.z - first.z} : V{}, middle = eyes() - off - V{0, head.y - 1.49f, 0};
             ladder.frame(1 / 72.0f, &is, may, by, eyes(), middle, feet);
             if (ladder.turns()) turned = ladder.way();
-            if (!was || ladder.turns()) first = {head.x, 1.57f, head.z};
+            if (!was || ladder.turns()) first = {head.x, 1.49f, head.z};
             if (ladder.on()) quickest = std::max(quickest, was && !ladder.turns() ? length(ladder.eyes() - last) * 72 : 0.0f), last = ladder.eyes(), room = last - first, feet = feet + (ladder.feet() - feet) * 0.5f;
             fell += ladder.falls(), feet_heard += ladder.stepped(), least = std::min(least, ladder.light());
         }
@@ -111,7 +111,7 @@ TEST(ladder_at_its_top_is_a_step_up) {
     p.grip[0] = p.grip[1] = 0, p.step(0.05f);
     CHECK(p.ladder.on() && p.fell == 0 && p.ladder.light() < 1 && length(p.ladder.feet() - p.is.lands) > 0.3f); // (the eyes are not shut yet)
     p.step(0.6f);
-    CHECK(p.least == 0 && !p.ladder.on() && p.fell == 0 && length(p.feet - p.is.lands) < 0.15f && near(p.eyes().y, p.is.top + Ladder::kStands, 0.01f) && near(p.eyes().z, p.is.lands.z, 0.01f));
+    CHECK(p.least == 0 && !p.ladder.on() && p.fell == 0 && length(p.feet - p.is.lands) < 0.15f && near(p.eyes().y, p.is.top + p.ladder.upright, 0.01f) && near(p.eyes().z, p.is.lands.z, 0.01f));
     CHECK(p.ladder.light() > 0.99f && p.ladder.spot() == 0);
 }
 TEST(ladder_a_step_up_by_a_shift) {
@@ -122,7 +122,7 @@ TEST(ladder_a_step_up_by_a_shift) {
         const V from = p.eyes();
         p.grip[0] = p.grip[1] = 0, p.step(0.1f);
         CHECK(p.ladder.on() && p.ladder.light() == 1 && p.ladder.low() == low);
-        const V to{p.is.lands.x, p.is.top + (low ? Ladder::kLow : Ladder::kStands), p.is.lands.z}, gone = p.eyes() - from;
+        const V to{p.is.lands.x, p.is.top + (low ? p.ladder.crouched : p.ladder.upright), p.is.lands.z}, gone = p.eyes() - from;
         CHECK(length(cross(normalize(gone), normalize(to - from))) < 0.01f); // straight there
         p.step(0.5f);
         CHECK(!p.ladder.on() && p.least == 1 && p.fell == 0 && length(p.eyes() - to) < 0.01f && near(p.quickest, Ladder::kShift, 0.1f));
@@ -157,7 +157,7 @@ TEST(ladder_not_through_the_wall_nor_the_floor) {
     p.move(1, {0, 0, 1}, 0.5f);
     CHECK(p.eyes().z > 0.13f);
     p.move(1, {0, 1.5f, -1}, 0.5f);
-    CHECK(p.eyes().y > 0.9f && p.feet.y > -0.01f);
+    CHECK(p.eyes().y > p.ladder.crouched - 0.05f && p.feet.y > -0.01f);
 }
 TEST(ladder_only_a_free_hand_that_closes_there) {
     Player p;

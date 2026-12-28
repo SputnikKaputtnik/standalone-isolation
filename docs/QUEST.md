@@ -120,7 +120,7 @@ The Touch controllers are the gamepad the game expects (`src/viewer/touch_pad.h`
 While the player has control (the game's follow camera is on and nothing is paused) the view is ours, not the game's camera
 (`src/viewer/first_person.h`):
 
-- **The eyes** stand 1.57 m over the player's feet, 0.95 m crouched, level: no bob, sway, roll or shake.
+- **The eyes** stand 1.49 m over the player's feet, 0.87 m crouched (8 cm less than the game's camera, whose head went through the top of low openings; "Walking" in the debug menu), level: no bob, sway, roll or shake.
 - **Walking** has no curve: the stick's push is the speed, from the first frame and to the last. The game walks its player by
   its animation's steps; those are replaced by ours, so its walls, doors and triggers work as ever. The eyes go
   where the body went, to the millimetre, and stop with it (docs/SCENE.md, how she is moved).

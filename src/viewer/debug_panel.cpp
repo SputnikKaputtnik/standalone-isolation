@@ -5,7 +5,6 @@
 #include <imgui_impl_sdlrenderer3.h>
 
 #include <algorithm>
-#include <tuple>
 #include <cfloat>
 
 namespace iso {
@@ -14,7 +13,7 @@ std::vector<std::string> Display::options() const {
     std::vector<std::string> all = {"--msaa", std::to_string(msaa), taa ? "--taa" : "--no-taa", upscale ? "--upscale" : "--no-upscale", "--taa-fall", std::to_string(fall), "--taa-blend", std::to_string(blend), "--eye-scale", std::to_string(scale), dynamic ? "--dynamic" : "--no-dynamic", "--dynamic-least", std::to_string(least),
             "--sharpen", sharpening == Sharpening::Rcas ? "rcas" : sharpening == Sharpening::Qsr ? "qsr" : "off", "--rcas", std::to_string(rcas), qsr_quality ? "--qsr-quality" : "--qsr-fast",
             space_warp ? "--space-warp" : "--no-space-warp", "--foveation", std::to_string(foveation), "--grade", graded ? "game" : "plain", "--reflections", reflections == 0 ? "off" : reflections == 1 ? "game" : "room",
-            "--smoke-depths", std::to_string(depths), "--sparks", std::to_string(sparks), "--fog-first", std::to_string(int(fog_first)), "--smoke-first", std::to_string(int(smoke_first)), "--forms", std::to_string(forms), "--dynamic-room", std::to_string(room), "--particles", std::to_string(quality.particles), "--anisotropy", std::to_string(quality.anisotropy), "--cell-lamps", std::to_string(quality.lamps), "--lamp-map", std::to_string(quality.lamp_map), "--samples", std::to_string(quality.samples), "--smoke-cover", std::to_string(quality.smoke), "--least-smoke", std::to_string(quality.least_smoke), "--puffs", std::to_string(quality.puffs), "--lamp-turns", quality.lamp_turns ? "1" : "0", "--coarse-edges", quality.coarse_edges ? "1" : "0", "--smallest", std::to_string(quality.smallest), "--movement", quality.movement ? "whole" : "half", "--glow", std::to_string(quality.glow), "--flare-parts", std::to_string(effects.flare), "--bounce", bounce ? "1" : "0", "--turn", comfort.snap ? "snap" : "smooth", "--turn-step", std::to_string(comfort.step), "--turn-speed", std::to_string(comfort.turn_speed), comfort.body ? "--body" : "--no-body", comfort.hands ? "--hands" : "--no-hands", comfort.blink ? "--blink" : "--no-blink", comfort.cards ? "--cards" : "--no-cards", comfort.things ? "--things" : "--no-things", comfort.flares ? "--flares" : "--no-flares", comfort.own_flares ? "--own-flares" : "--game-flares", "--hand-lean", std::to_string(comfort.hand_lean), "--hand-size", std::to_string(comfort.hand_size),
+            "--smoke-depths", std::to_string(depths), "--sparks", std::to_string(sparks), "--fog-first", std::to_string(int(fog_first)), "--smoke-first", std::to_string(int(smoke_first)), "--forms", std::to_string(forms), "--dynamic-room", std::to_string(room), "--particles", std::to_string(quality.particles), "--anisotropy", std::to_string(quality.anisotropy), "--cell-lamps", std::to_string(quality.lamps), "--lamp-map", std::to_string(quality.lamp_map), "--samples", std::to_string(quality.samples), "--smoke-cover", std::to_string(quality.smoke), "--least-smoke", std::to_string(quality.least_smoke), "--puffs", std::to_string(quality.puffs), "--lamp-turns", quality.lamp_turns ? "1" : "0", "--coarse-edges", quality.coarse_edges ? "1" : "0", "--smallest", std::to_string(quality.smallest), "--movement", quality.movement ? "whole" : "half", "--glow", std::to_string(quality.glow), "--flare-parts", std::to_string(effects.flare), "--bounce", bounce ? "1" : "0", "--turn", comfort.snap ? "snap" : "smooth", "--turn-step", std::to_string(comfort.step), "--turn-speed", std::to_string(comfort.turn_speed), comfort.body ? "--body" : "--no-body", comfort.hands ? "--hands" : "--no-hands", comfort.blink ? "--blink" : "--no-blink", comfort.cards ? "--cards" : "--no-cards", comfort.things ? "--things" : "--no-things", comfort.flares ? "--flares" : "--no-flares", comfort.own_flares ? "--own-flares" : "--game-flares", "--eyes-standing", std::to_string(comfort.standing), "--eyes-crouched", std::to_string(comfort.crouched), "--hand-lean", std::to_string(comfort.hand_lean), "--hand-size", std::to_string(comfort.hand_size),
             "--refresh", std::to_string(refresh), torch ? "--torch" : "--no-torch", "--walk-straight", std::to_string(comfort.straight), "--walk-by", comfort.walk_by == 0 ? "head" : comfort.walk_by == 1 ? "off" : "primary", "--shadows", shadows.lamps ? "1" : "0", "--torch-shadows", shadows.torch ? "1" : "0", "--torch-map", std::to_string(shadows.torch_side), "--shadow-filter", shadows.filter ? "soft" : "sharp"};
     const std::pair<const char*, bool> on[] = {{"--no-particles", effects.particles}, {"--no-smoke-shadows", effects.smoke_shadows}, {"--no-steady-smoke", effects.steady_smoke}, {"--round-smoke", !effects.round_smoke}, {"--flare-smoke", !effects.flare_smoke}, {"--no-fog", effects.fog}, {"--no-shafts", effects.shafts}, {"--no-mixed", mixed}, {"--no-lenses", lenses}, {"--no-smoke-stays", effects.smoke_stays}, {"--no-clothes", effects.clothes}, {"--no-probes", effects.probes}, {"--no-helmet-shade", effects.helmet}, {"--no-ladders", comfort.ladders}, {"--no-solid-ladders", comfort.ladder_solid}, {"--ladder-shift", !comfort.ladder_shift}, {"--no-wheel", comfort.wheel}, {"--no-wheel-ray", comfort.wheel_ray}, {"--wheel-to-eyes", comfort.wheel_to_hand}, {"--no-calls", comfort.calls}, {"--knows-flares", !comfort.knows_flares}, {"--knows-stash", !comfort.knows_stash}};
     for (const auto& [without, is] : on) if (!is) all.push_back(without);
@@ -58,234 +57,205 @@ bool DebugPanel::draw(Display& d, const Facts& facts, const Pointer& pointer, in
     ImGui::Begin("Display", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
     ImGui::TextUnformatted(facts.times.empty() ? "measuring..." : facts.times.c_str());
     ImGui::Separator();
-    const float at = 260, wide = 560;
-    auto row = [&](const char* name) { ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(name); ImGui::SameLine(at); };
-    auto choice = [&](const char* name, bool on, bool can = true) {
-        ImGui::BeginDisabled(!can);
-        const bool taken = ImGui::RadioButton(name, on);
-        ImGui::EndDisabled();
-        ImGui::SameLine(0, 36);
+
+    static constexpr const char* kPages[] = {"Picture", "Speed", "Light", "Smoke, fog", "Walking", "Hands", "Carrying", "Places", "Levels"};
+    constexpr float kSide = 226, kFoot = 72, kAt = 240, kWide = 430, kApart = 36;
+    const std::string page = kPages[tab_];
+    // Where each thing is, by its page and name: for who works the panel without eyes (panel_check).
+    const auto mark = [&](const std::string& name) {
+        const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        if (places) (*places)[name] = {a.x, a.y, b.x, b.y};
+    };
+
+    const float top = ImGui::GetCursorPosY();
+    ImGui::BeginChild("pages", {kSide, io.DisplaySize.y - top - kFoot});
+    for (int n = 0; n < int(std::size(kPages)); n++) {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(n == tab_ ? ImGuiCol_ButtonActive : ImGuiCol_FrameBg));
+        if (ImGui::Button(kPages[n], {kSide - 12, 0})) tab_ = n, scale_ = 0;
+        mark(kPages[n]);
+        ImGui::PopStyleColor();
+    }
+    ImGui::EndChild();
+    ImGui::SameLine();
+    ImGui::BeginChild("page", {0, io.DisplaySize.y - top - kFoot});
+    ImGui::PushItemWidth(kWide);
+
+    // The rows: a name, what is set, and what that is good for.
+    bool cut = false; // some words do not fit
+    const float left = ImGui::GetCursorScreenPos().x, right = left + ImGui::GetContentRegionAvail().x;
+    const auto row = [&](const char* name) { ImGui::AlignTextToFramePadding(), ImGui::TextUnformatted(name), cut |= ImGui::GetItemRectMax().x > left + kAt - 4, ImGui::SameLine(kAt); };
+    const auto hint = [&](const char* what) { if (*what) ImGui::SameLine(0, kApart), ImGui::TextDisabled("%s", what), cut |= ImGui::GetItemRectMax().x > right; };
+    const auto toggle = [&](const char* name, bool* on, const char* what = "") {
+        row(name);
+        ImGui::PushID(name);
+        const bool changed = ImGui::Checkbox("##on", on);
+        mark(page + "/" + name), ImGui::PopID(), hint(what);
+        return changed;
+    };
+    const auto also = [&](const char* name, bool* on) { // another on the same row
+        ImGui::SameLine(0, kApart);
+        const bool changed = ImGui::Checkbox(name, on);
+        return mark(page + "/" + name), changed;
+    };
+    struct Choice { const char* name; bool on, can = true; };
+    const auto choose = [&](const char* name, std::initializer_list<Choice> all) { // the one that was taken, or -1
+        row(name);
+        ImGui::PushID(name);
+        int taken = -1, n = 0;
+        for (const Choice& c : all) {
+            if (n) ImGui::SameLine(0, kApart);
+            ImGui::BeginDisabled(!c.can);
+            if (ImGui::RadioButton(c.name, c.on)) taken = n;
+            mark(page + "/" + name + "/" + c.name), ImGui::EndDisabled(), n++;
+        }
+        ImGui::PopID();
         return taken;
     };
-    ImGui::PushItemWidth(wide);
+    // `times`: of what is kept, as it is told; by steps of `step` of those.
+    const auto slide = [&](const char* name, float* value, float least, float most, const char* format, float times = 1, float step = 0) {
+        row(name);
+        ImGui::PushID(name);
+        float told = *value * times;
+        const bool changed = ImGui::SliderFloat("##of", &told, least, most, format, ImGuiSliderFlags_AlwaysClamp);
+        if (changed) *value = (step > 0 ? float(int(told / step + (told < 0 ? -0.5f : 0.5f))) * step : told) / times;
+        mark(page + "/" + name), ImGui::PopID();
+        return changed;
+    };
+    const auto group = [&](const char* name) { ImGui::SeparatorText(name); };
 
-    for (int n = 0; n < 5; n++) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(n == tab_ ? ImGuiCol_ButtonActive : ImGuiCol_FrameBg));
-        if (ImGui::Button(n == 0 ? "Picture" : n == 1 ? "Light" : n == 2 ? "Moving" : n == 3 ? "Effects" : "Levels", {232, 0})) tab_ = n, scale_ = 0;
-        ImGui::PopStyleColor();
-        ImGui::SameLine();
-    }
-    ImGui::NewLine();
-    ImGui::Spacing();
-
-    if (tab_ == 0) {
-        row("MSAA");
-        ImGui::PushID("msaa");
-        for (int n : {1, 2, 4}) if (choice(n == 1 ? "Off" : n == 2 ? "2x" : "4x", d.msaa == n, std::find(facts.msaa.begin(), facts.msaa.end(), n) != facts.msaa.end())) d.msaa = n;
-        ImGui::PopID();
-        ImGui::NewLine();
-
-        row("TAA");
-        ImGui::Checkbox("##taa", &d.taa);
+    if (page == "Picture") {
+        const auto msaa = [&](int n) { return std::find(facts.msaa.begin(), facts.msaa.end(), n) != facts.msaa.end(); };
+        if (const int n = choose("MSAA", {{"Off", d.msaa == 1, msaa(1)}, {"2x", d.msaa == 2, msaa(2)}, {"4x", d.msaa == 4, msaa(4)}}); n >= 0) d.msaa = 1 << n;
+        toggle("TAA", &d.taa);
         ImGui::BeginDisabled(!d.taa);
-        ImGui::SameLine(0, 36), ImGui::Checkbox("Upscale", &d.upscale);
-        row("  Sharpness");
-        ImGui::SliderFloat("##fall", &d.fall, 0.5f, 20, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        row("  New frame");
-        float share = d.blend * 100;
-        if (ImGui::SliderFloat("##blend", &share, 3, 30, "%.0f%%", ImGuiSliderFlags_AlwaysClamp)) d.blend = share / 100;
-        ImGui::SameLine(), ImGui::TextDisabled("less: steadier");
+        also("Upscale", &d.upscale), hint("to the size shown, from any");
+        slide("  Sharpness", &d.fall, 0.5f, 20, "%.1f");
+        slide("  New frame", &d.blend, 3, 30, "%.0f%%", 100), hint("less: steadier");
         ImGui::EndDisabled();
-
-        // (Set when it is let go: the frame's pictures are made again.)
-        row("Resolution");
-        float percent = (scale_ > 0 ? scale_ : d.scale) * 100;
-        if (ImGui::SliderFloat("##scale", &percent, 50, 150, "%.0f%%", ImGuiSliderFlags_AlwaysClamp)) scale_ = std::clamp(float(int(percent / 5 + 0.5f)) * 0.05f, 0.5f, 1.5f);
-        if (scale_ > 0 && !ImGui::IsItemActive()) d.scale = scale_, scale_ = 0;
-        const float scale = scale_ > 0 ? scale_ : d.scale;
-        ImGui::SameLine(), ImGui::TextDisabled("%.0f x %.0f", double(float(facts.width) * scale), double(float(facts.height) * scale));
-
-        row("  Dynamic");
-        ImGui::Checkbox("##dynamic", &d.dynamic);
-        ImGui::SameLine(), ImGui::SetNextItemWidth(wide - 60);
-        ImGui::BeginDisabled(!d.dynamic);
-        float least = d.least * 100;
-        if (ImGui::SliderFloat("##least", &least, 50, 130, "at least %.0f%%", ImGuiSliderFlags_AlwaysClamp)) d.least = float(int(least / 5 + 0.5f)) * 0.05f;
-        ImGui::EndDisabled();
-        ImGui::SameLine(), ImGui::Text("now %.0f%%", double(facts.now * 100));
-
-        row("Sharpening");
-        ImGui::PushID("sharpening");
-        if (choice("Off", d.sharpening == Sharpening::Off)) d.sharpening = Sharpening::Off;
-        if (choice("RCAS", d.sharpening == Sharpening::Rcas)) d.sharpening = Sharpening::Rcas;
-        if (choice("QSR", d.sharpening == Sharpening::Qsr, facts.qsr)) d.sharpening = Sharpening::Qsr;
-        ImGui::PopID();
-        ImGui::NewLine();
-        row("  Strength");
+        if (const int n = choose("Sharpening", {{"Off", d.sharpening == Sharpening::Off}, {"RCAS", d.sharpening == Sharpening::Rcas}, {"QSR", d.sharpening == Sharpening::Qsr, facts.qsr}}); n >= 0) d.sharpening = Sharpening(n);
         if (d.sharpening == Sharpening::Qsr) {
-            if (choice("Fast", !d.qsr_quality)) d.qsr_quality = false;
-            if (choice("Quality", d.qsr_quality)) d.qsr_quality = true;
-            ImGui::NewLine();
+            if (const int n = choose("  Its filter", {{"Fast", !d.qsr_quality}, {"Quality", d.qsr_quality}}); n >= 0) d.qsr_quality = n;
         } else {
             ImGui::BeginDisabled(d.sharpening == Sharpening::Off);
-            float strength = d.rcas * 100;
-            if (ImGui::SliderFloat("##rcas", &strength, 0, 100, "%.0f%%", ImGuiSliderFlags_AlwaysClamp)) d.rcas = strength / 100;
+            slide("  Strength", &d.rcas, 0, 100, "%.0f%%", 100);
             ImGui::EndDisabled();
         }
-
-        row("Space warp");
-        ImGui::Checkbox("##warp", &d.space_warp);
+        if (const int n = choose("Colours", {{"The game's", d.graded}, {"Plain", !d.graded}}); n >= 0) d.graded = n == 0;
+    } else if (page == "Speed") {
+        // (Set when it is let go: the frame's pictures are made again.)
+        float scale = scale_ > 0 ? scale_ : d.scale;
+        if (slide("Resolution", &scale, 50, 150, "%.0f%%", 100, 5)) scale_ = scale;
+        const bool holds = ImGui::IsItemActive();
+        ImGui::SameLine(0, 20), ImGui::TextDisabled("%.0f x %.0f", double(float(facts.width) * scale), double(float(facts.height) * scale));
+        if (scale_ > 0 && !holds) d.scale = scale_, scale_ = 0;
+        slide("  At least", &d.least, 50, 130, "%.0f%%", 100, 5);
+        also("Dynamic", &d.dynamic), ImGui::SameLine(0, 14), ImGui::TextDisabled("now %.0f%%", double(facts.now * 100)), cut |= ImGui::GetItemRectMax().x > right;
+        toggle("Space warp", &d.space_warp);
+        ImGui::SameLine(0, kApart), ImGui::TextDisabled("%d drawn of %d shown", d.space_warp || facts.half_rate ? d.refresh / 2 : d.refresh, d.refresh);
         row("Refresh rate");
-        ImGui::PushID("refresh");
-        for (int n : facts.rates) if (choice(std::to_string(n).c_str(), d.refresh == n)) d.refresh = n;
-        ImGui::PopID();
-        ImGui::TextDisabled("%d drawn", d.space_warp || facts.half_rate ? d.refresh / 2 : d.refresh);
-        row("Foveation");
-        ImGui::PushID("foveation");
-        for (int n = 0; n < 4; n++) if (choice(n == 0 ? "Off" : n == 1 ? "Low" : n == 2 ? "Medium" : "High", d.foveation == n)) d.foveation = n;
-        ImGui::PopID();
-        ImGui::NewLine();
-    } else if (tab_ == 1) {
-        row("Colours");
-        ImGui::PushID("colours");
-        if (choice("The game's", d.graded)) d.graded = true;
-        if (choice("Plain", !d.graded)) d.graded = false;
-        ImGui::PopID();
-        ImGui::NewLine();
-        row("Reflections");
-        ImGui::PushID("reflections");
-        for (int n = 0; n < 3; n++) if (choice(n == 0 ? "Off" : n == 1 ? "Game's" : "In the room", d.reflections == n)) d.reflections = n;
-        ImGui::PopID();
-        ImGui::NewLine();
-        row("Bounce light");
-        ImGui::Checkbox("##bounce", &d.bounce);
-        row("Water");
-        float of = d.quality.particles * 100;
-        if (ImGui::SliderFloat("##particles", &of, 25, 100, "%.0f%% of the size shown", ImGuiSliderFlags_AlwaysClamp)) d.quality.particles = float(int(of / 5 + 0.5f)) * 0.05f;
-        row("Shadows");
-        ImGui::Checkbox("##shadows", &d.shadows.lamps);
-        row("Torch");
-        ImGui::Checkbox("##lit", &d.torch);
-        row("  Shadows");
-        ImGui::Checkbox("##torch", &d.shadows.torch);
-        row("  Map");
-        ImGui::PushID("map");
-        for (int n : {512, 1024, 2048}) if (choice(std::to_string(n).c_str(), d.shadows.torch_side == n, d.shadows.torch)) d.shadows.torch_side = n;
-        ImGui::PopID();
-        ImGui::NewLine();
-        row("Shadow edges");
-        ImGui::PushID("edges");
-        if (choice("Sharp", d.shadows.filter == 0)) d.shadows.filter = 0;
-        if (choice("Soft", d.shadows.filter != 0)) d.shadows.filter = 1;
-        ImGui::PopID();
-        ImGui::NewLine();
-        row("Quality");
-        ImGui::PushID("quality");
-        for (const Quality* q : {&kQuest, &kPc}) if (choice(q == &kPc ? "PC's" : "Headset's", d.quality == *q)) d.quality = *q;
-        ImGui::PopID();
-        ImGui::TextDisabled("(water, maps, small things)");
-    } else if (tab_ == 3) {
-        bool thinner = d.quality.puffs < 1 || d.quality.least_smoke < 1;
-        const bool thin = thinner;
-        const std::tuple<const char*, const char*, bool*> all[] = {{"Water, smoke", "", &d.effects.particles}, {"  In shadow", "", &d.effects.smoke_shadows}, {"Fog", "", &d.effects.fog}, {"Light shafts", "", &d.effects.shafts},
-            {"  Mixed as light", "", &d.mixed}, {"Clothes", "their dirt, wear, folds and fuzz", &d.effects.clothes}, {"Things lit", "and people, by the walls about them", &d.effects.probes},
-            {"Coarse edges", "enlarged less finely away from the middle (no saving so far)", &d.quality.coarse_edges}, {"Shadow turns", "a saving: moving shadows every other frame", &d.quality.lamp_turns}, {"Thinner smoke", "a saving, where much of it is in view", &thinner},
-            {"Round smoke", "", &d.effects.round_smoke}, {"Flare smoke", "", &d.effects.flare_smoke}, {"Helmet shade", "lamps get in by its window alone", &d.effects.helmet}};
-        for (const auto& [name, what, on] : all) {
-            row(name);
-            ImGui::PushID(name), ImGui::Checkbox("##on", on), ImGui::PopID();
-            ImGui::SameLine(0, 36), ImGui::TextDisabled("%s", what);
-            // (No room for more rows: these two beside the ones they belong to.)
-            if (on == &d.effects.particles) {
-                bool at_hand = d.depths == 3;
-                ImGui::SameLine(0, 0);
-                if (ImGui::Checkbox("Depths at hand", &at_hand)) d.depths = at_hand ? 3 : 1;
-                ImGui::SameLine(0, 36), ImGui::TextDisabled("the same picture; saves nothing on the headset");
-            }
-            if (on == &d.effects.fog) {
-                bool shorter = d.quality.glow < 1;
-                ImGui::SameLine(0, 0);
-                if (ImGui::Checkbox("Glow cut short", &shorter)) d.quality.glow = shorter ? kQuest.glow : 1;
-                ImGui::SameLine(0, 36), ImGui::TextDisabled("a saving: a flare's in the hand, where it is faintest");
-            }
-            if (on == &d.effects.smoke_shadows) ImGui::SameLine(0, 0), ImGui::Checkbox("Smoke smoothed", &d.smoke_first), ImGui::SameLine(0, 36), ImGui::TextDisabled("no steps where it ends at a thing");
-            if (on == &d.mixed) ImGui::SameLine(0, 0), ImGui::Checkbox("Fog smoothed", &d.fog_first), ImGui::SameLine(0, 36), ImGui::TextDisabled("no steps where it ends; off: a saving");
-            if (on == &d.effects.shafts) ImGui::SameLine(0, 0), ImGui::Checkbox("Lenses' part alone", &d.lenses), ImGui::SameLine(0, 36), ImGui::TextDisabled("a saving: what no lens shows is not drawn");
-            if (on == &d.effects.round_smoke) ImGui::SameLine(0, 0), ImGui::Checkbox("Steady smoke", &d.effects.steady_smoke), ImGui::SameLine(0, 36), ImGui::TextDisabled("goes evenly; off: as the game's frames come");
-            if (on == &d.effects.flare_smoke) ImGui::SameLine(0, 0), ImGui::Checkbox("Smoke stays", &d.effects.smoke_stays), ImGui::SameLine(0, 36), ImGui::TextDisabled("each card as it began; off: a cloud turns after you");
+        for (const int n : facts.rates) {
+            const std::string name = std::to_string(n);
+            if (ImGui::RadioButton(name.c_str(), d.refresh == n)) d.refresh = n;
+            mark("Speed/Refresh rate/" + name), ImGui::SameLine(0, kApart);
         }
-        if (thinner != thin) d.quality.smoke = thinner ? kQuest.smoke : 0, d.quality.puffs = thinner ? kQuest.puffs : 1, d.quality.least_smoke = thinner ? kQuest.least_smoke : 1;
-        ImGui::TextDisabled("Each off: what it costs. Bounce light, shadows and reflections are under Light.");
-    } else if (tab_ == 2) {
-        row("Walk towards");
-        ImGui::PushID("walk");
-        for (int n = 0; n < 3; n++) if (choice(n == 0 ? "Head" : n == 1 ? "Off hand" : "Primary hand", d.comfort.walk_by == n)) d.comfort.walk_by = n;
-        ImGui::PopID();
         ImGui::NewLine();
-        row("  Dead zone");
-        ImGui::SliderFloat("##straight", &d.comfort.straight, 0, 30, "straight within %.0f degrees", ImGuiSliderFlags_AlwaysClamp);
-        row("Turning");
-        ImGui::PushID("turning");
-        if (choice("Snap", d.comfort.snap)) d.comfort.snap = true;
-        if (choice("Smooth", !d.comfort.snap)) d.comfort.snap = false;
-        ImGui::PopID();
-        ImGui::NewLine();
+        if (const int n = choose("Foveation", {{"Off", d.foveation == 0}, {"Low", d.foveation == 1}, {"Medium", d.foveation == 2}, {"High", d.foveation == 3}}); n >= 0) d.foveation = n;
+        if (const int n = choose("Quality", {{"Headset's", d.quality == kQuest}, {"PC's", d.quality == kPc}}); n >= 0) d.quality = n ? kPc : kQuest;
+        hint("water, maps, savings");
+        toggle("Lenses' part", &d.lenses, "what no lens shows is not drawn");
+        toggle("Shadow turns", &d.quality.lamp_turns, "moving shadows every other frame");
+        bool thinner = d.quality.puffs < 1 || d.quality.least_smoke < 1, shorter = d.quality.glow < 1, at_hand = d.depths == 3;
+        if (toggle("Thinner smoke", &thinner, "where much of it is in view")) d.quality.smoke = thinner ? kQuest.smoke : 0, d.quality.puffs = thinner ? kQuest.puffs : 1, d.quality.least_smoke = thinner ? kQuest.least_smoke : 1;
+        if (toggle("Short glow", &shorter, "a flare's, where it is faintest")) d.quality.glow = shorter ? kQuest.glow : 1;
+        toggle("Coarse edges", &d.quality.coarse_edges, "away from the middle; no saving so far");
+        if (toggle("Depths at hand", &at_hand, "for smoke; no saving so far")) d.depths = at_hand ? 3 : 1;
+    } else if (page == "Light") {
+        if (const int n = choose("Reflections", {{"Off", d.reflections == 0}, {"Game's", d.reflections == 1}, {"In the room", d.reflections == 2}}); n >= 0) d.reflections = n;
+        toggle("Bounce light", &d.bounce, "light that goes round");
+        toggle("Things lit", &d.effects.probes, "and people, by the walls about them");
+        toggle("Shadows", &d.shadows.lamps);
+        if (const int n = choose("  Edges", {{"Sharp", d.shadows.filter == 0}, {"Soft", d.shadows.filter != 0}}); n >= 0) d.shadows.filter = n;
+        group("The torch");
+        toggle("Lit", &d.torch, "in the right hand; until she has her own");
+        toggle("Its shadows", &d.shadows.torch);
+        const bool can = d.shadows.torch;
+        if (const int n = choose("  Their map", {{"512", d.shadows.torch_side == 512, can}, {"1024", d.shadows.torch_side == 1024, can}, {"2048", d.shadows.torch_side == 2048, can}}); n >= 0) d.shadows.torch_side = 512 << n;
+        group("Surfaces");
+        toggle("Clothes", &d.effects.clothes, "their dirt, wear, folds and fuzz");
+        toggle("Helmet shade", &d.effects.helmet, "lamps get in by its window alone");
+    } else if (page == "Smoke, fog") {
+        toggle("Water, smoke", &d.effects.particles);
+        toggle("  In shadow", &d.effects.smoke_shadows, "by the lamps' shadows");
+        toggle("  Smoothed", &d.smoke_first, "no steps where it ends at a thing");
+        toggle("  Steady", &d.effects.steady_smoke, "off: as the game's frames come");
+        toggle("  Stays", &d.effects.smoke_stays, "off: a cloud turns after you");
+        toggle("  Round", &d.effects.round_smoke);
+        toggle("  Flares'", &d.effects.flare_smoke, "white, and at arm's length");
+        slide("  Water's size", &d.quality.particles, 25, 100, "%.0f%% of the size shown", 100, 5);
+        toggle("Fog", &d.effects.fog);
+        toggle("Light shafts", &d.effects.shafts);
+        toggle("Fog smoothed", &d.fog_first, "no steps where it ends; off: a saving");
+        toggle("Mixed as light", &d.mixed, "smoke and fog; off: as colours");
+    } else if (page == "Walking") {
+        if (const int n = choose("Walk towards", {{"Head", d.comfort.walk_by == 0}, {"Off hand", d.comfort.walk_by == 1}, {"Primary hand", d.comfort.walk_by == 2}}); n >= 0) d.comfort.walk_by = n;
+        slide("Dead zone", &d.comfort.straight, 0, 30, "straight within %.0f degrees");
+        if (const int n = choose("Turning", {{"Snap", d.comfort.snap}, {"Smooth", !d.comfort.snap}}); n >= 0) d.comfort.snap = n == 0;
         if (d.comfort.snap) {
-            row("  Step");
-            ImGui::PushID("step");
-            for (int n : {15, 30, 45, 60, 90}) if (choice(std::to_string(n).c_str(), int(d.comfort.step + 0.5f) == n)) d.comfort.step = float(n);
-            ImGui::PopID();
-            ImGui::NewLine();
-        } else {
-            row("  Speed");
-            ImGui::SliderFloat("##turn", &d.comfort.turn_speed, 30, 300, "%.0f degrees a second", ImGuiSliderFlags_AlwaysClamp);
-        }
-        row("Own body");
-        ImGui::Checkbox("##body", &d.comfort.body);
-        ImGui::SameLine(0, 36), ImGui::Checkbox("Hands", &d.comfort.hands);
-        row("Scenes");
-        ImGui::Checkbox("Told with a blink", &d.comfort.blink);
-        ImGui::SameLine(0, 36), ImGui::Checkbox("Cards by hand", &d.comfort.cards);
-        ImGui::SameLine(0, 36), ImGui::Checkbox("Loose things", &d.comfort.things);
-        row("Pockets");
-        ImGui::Checkbox("Their things pulse", &d.comfort.calls);
-        ImGui::SameLine(0, 36);
-        if (bool tell = !d.comfort.knows_stash; ImGui::Checkbox("Teach the chest (until one is put there)", &tell)) d.comfort.knows_stash = !tell;
-        row("Flares");
-        ImGui::Checkbox("In the own hand", &d.comfort.flares);
-        ImGui::SameLine(0, 36), ImGui::Checkbox("Ours", &d.comfort.own_flares);
-        ImGui::SameLine(0, 36);
+            const auto is = [&](int n) { return int(d.comfort.step + 0.5f) == n; };
+            if (const int n = choose("  Step", {{"15", is(15)}, {"30", is(30)}, {"45", is(45)}, {"60", is(60)}, {"90", is(90)}}); n >= 0) d.comfort.step = n < 4 ? 15.0f * float(n + 1) : 90.0f;
+        } else slide("  Speed", &d.comfort.turn_speed, 30, 300, "%.0f degrees a second");
+        group("How high the eyes are over her feet");
+        slide("Standing", &d.comfort.standing, 130, 175, "%.0f cm", 100, 1), hint("the game's: 157");
+        slide("Crouched", &d.comfort.crouched, 60, 110, "%.0f cm", 100, 1), hint("the game's: 95");
+    } else if (page == "Hands") {
+        toggle("Her hands", &d.comfort.hands, "where the controllers are");
+        toggle("Own body", &d.comfort.body);
+        slide("Tipped", &d.comfort.hand_lean, -10, 60, "%.0f degrees back");
+        slide("Size", &d.comfort.hand_size, 0.8f, 1.5f, "%.2f of the game's");
+        group("What they do");
+        toggle("Loose things", &d.comfort.things, "taken in the hand, and thrown");
+        toggle("Cards", &d.comfort.cards, "put in by hand");
+    } else if (page == "Carrying") {
+        bool chest = !d.comfort.knows_stash, how = !d.comfort.knows_flares;
+        toggle("Pulse", &d.comfort.calls, "what goes into her pockets, where it lies");
+        if (toggle("Teach the chest", &chest, "until something has been put there")) d.comfort.knows_stash = !chest;
+        group("Flares");
+        toggle("In the hand", &d.comfort.flares, "off: the game's own way");
+        toggle("Ours", &d.comfort.own_flares, "one can burn in each hand; off: the old way");
+        if (toggle("Hint", &how, "how to light one, until one was lit")) d.comfort.knows_flares = !how;
+        row("");
         if (ImGui::Button("One more, in the hand")) flare_ = true;
-        ImGui::SameLine(0, 36);
-        if (bool tell = !d.comfort.knows_flares; ImGui::Checkbox("Hint", &tell)) d.comfort.knows_flares = !tell;
-        row("The wheel");
-        ImGui::Checkbox("At the hand (hold B or Y)", &d.comfort.wheel);
-        ImGui::SameLine(0, 36), ImGui::Checkbox("Its ray", &d.comfort.wheel_ray), ImGui::SameLine(0, 36), ImGui::Checkbox("Faces the hand", &d.comfort.wheel_to_hand);
-        row("Ladders");
-        ImGui::Checkbox("Hand over hand", &d.comfort.ladders);
-        ImGui::SameLine(0, 36), ImGui::TextUnformatted("Teleport"), ImGui::SameLine(0, 16);
-        ImGui::PushID("ladder");
-        if (choice("Shift", d.comfort.ladder_shift)) d.comfort.ladder_shift = true;
-        if (choice("Blink", !d.comfort.ladder_shift)) d.comfort.ladder_shift = false;
-        ImGui::PopID();
-        ImGui::Checkbox("Stops a hand", &d.comfort.ladder_solid);
-        row("Hands tipped");
-        ImGui::SliderFloat("##lean", &d.comfort.hand_lean, -10, 60, "%.0f degrees back", ImGuiSliderFlags_AlwaysClamp);
-        row("Hand size");
-        ImGui::SliderFloat("##size", &d.comfort.hand_size, 0.8f, 1.5f, "%.2f of the game's", ImGuiSliderFlags_AlwaysClamp);
-    }
-    if (tab_ == 4) {
+        mark("Carrying/One more");
+        group("The wheel");
+        toggle("At the hand", &d.comfort.wheel, "hold B or Y; off: on the game's screen");
+        toggle("Its ray", &d.comfort.wheel_ray);
+        toggle("Faces the hand", &d.comfort.wheel_to_hand, "off: the eyes");
+    } else if (page == "Places") {
+        toggle("Scenes", &d.comfort.blink, "told with a blink; off: as the game has them");
+        group("Ladders");
+        toggle("Hand over hand", &d.comfort.ladders, "off: by the button");
+        toggle("Stop a hand", &d.comfort.ladder_solid, "an open one, at the rungs and rails");
+        if (const int n = choose("Teleport", {{"Shift", d.comfort.ladder_shift}, {"Blink", !d.comfort.ladder_shift}}); n >= 0) d.comfort.ladder_shift = n == 0;
+    } else {
         ImGui::Checkbox("With its opening scene", &intro_);
-        ImGui::SameLine(0, 36), ImGui::TextDisabled(facts.starts.empty() ? "Only as the game runs." : "On a copy of the saves: not kept.");
+        mark("Levels/With its opening scene"), hint(facts.starts.empty() ? "only as the game runs" : "on a copy of the saves: not kept");
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {4, 4}), ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8, 7});
         for (size_t i = 0; i < facts.starts.size(); i++) {
-            if (i % 4) ImGui::SameLine();
-            if (ImGui::Button(kLevelStarts[facts.starts[i]].shown, {296, 0})) jump_ = facts.starts[i];
+            if (i % 3) ImGui::SameLine();
+            const char* const name = kLevelStarts[facts.starts[i]].shown;
+            if (ImGui::Button(name, {318, 0})) jump_ = facts.starts[i];
+            mark(std::string("Levels/") + name);
         }
+        ImGui::PopStyleVar(2);
     }
-    ImGui::SetCursorPosY(io.DisplaySize.y - 64); // (in one place, whatever is above)
-    if (ImGui::Button("Defaults")) d = {}, scale_ = 0;
-    ImGui::SameLine(at), ImGui::AlignTextToFramePadding(), ImGui::TextDisabled("Kept for the next start. Closed as it was opened.");
+    fits_ = ImGui::GetScrollMaxY() <= 0 && !cut;
     ImGui::PopItemWidth();
+    ImGui::EndChild();
+
+    ImGui::SetCursorPosY(io.DisplaySize.y - 64); // (in one place, whatever is above)
+    if (ImGui::Button("Defaults", {kSide - 12, 0})) d = {}, scale_ = 0;
+    mark("Defaults");
+    ImGui::SameLine(kSide + 26), ImGui::AlignTextToFramePadding(), ImGui::TextDisabled("Kept for the next start. Closed as it was opened.");
     ImGui::End();
     ImGui::Render();
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer_);

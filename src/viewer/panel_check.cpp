@@ -1,8 +1,9 @@
 // The headset's debug panel worked with a made-up pointer: each press must change what it should and nothing else.
-// panel_check [name]: also <name>-0.bmp to -3.bmp, its tabs.
+// panel_check [name]: also a picture of each page, <name>-<page>.bmp.
 #include "viewer/levels.h"
 #include "viewer/debug_panel.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <functional>
 
@@ -21,7 +22,19 @@ int main(int argc, char** argv) {
         for (int i = 0; i < int(std::size(kLevelStarts)); i++) facts.starts.push_back(i);
         int changes = 0;
         auto frame = [&](float x, float y, bool pressed) { changes += panel.draw(d, facts, {true, pressed, x / 1280, y / 720}, 1280, 720, 1 / 36.0f); };
+        std::map<std::string, std::array<float, 4>> places;
+        panel.places = &places;
         auto click = [&](float x, float y) { for (int i = 0; i < 9; i++) frame(x, y, i >= 3 && i < 6); };
+        auto show = [&](const std::string& page) { const auto p = places.at(page); places.clear(), click((p[0] + p[2]) / 2, (p[1] + p[3]) / 2), frame(0, 719, false); };
+        // By its name, on whichever page that is; `along`: so far from its left end to its right one (a box and a dot are at the left).
+        std::string shown;
+        auto press = [&](const std::string& name, float along = 0) {
+            if (const std::string page = name.substr(0, name.find('/')); page != name && page != shown) show(shown = page);
+            const auto at = places.find(name);
+            if (at == places.end()) { std::printf("no \"%s\" WRONG\n", name.c_str()), wrong++; return; }
+            const auto& p = at->second;
+            click(std::clamp(p[0] + (p[2] - p[0]) * along, p[0] + 14, p[2] - 14), (p[1] + p[3]) / 2);
+        };
         auto expect = [&](const char* what, const std::function<void(Display&)>& change, const std::function<void()>& act) {
             Display want = d;
             change(want);
@@ -31,85 +44,53 @@ int main(int argc, char** argv) {
             wrong += !right;
             d = want;
         };
-        frame(0, 700, false);
-        for (int tab = 0; tab < 5 && argc > 1; tab++) {
-            click(130 + 250 * float(tab), 76);
-            frame(0, 700, false);
-            SDL_RenderPresent(renderer);
-            SDL_SaveBMP(surface, (std::string(argv[1]) + "-" + std::to_string(tab) + ".bmp").c_str());
+        frame(0, 719, false);
+        const char* const kAll[] = {"Picture", "Speed", "Light", "Smoke, fog", "Walking", "Hands", "Carrying", "Places", "Levels"};
+        for (const char* page : kAll) {
+            show(shown = page);
+            if (!panel.fits()) std::printf("%s: more than fits WRONG\n", page), wrong++;
+            for (const auto& [name, p] : places) if (p[2] > 1280 || p[3] > 720) std::printf("%s: outside WRONG\n", name.c_str()), wrong++;
+            if (argc > 1) SDL_RenderPresent(renderer), SDL_SaveBMP(surface, (std::string(argv[1]) + "-" + std::string(page).substr(0, 5) + ".bmp").c_str());
         }
-        click(130, 76);
         d = {};
-        expect("MSAA 4x", [](Display& w) { w.msaa = 4; }, [&] { click(518, 128); });
-        expect("MSAA off", [](Display& w) { w.msaa = 1; }, [&] { click(279, 128); });
-        expect("upscale off", [](Display& w) { w.upscale = false; }, [&] { click(350, 173); });
-        expect("TAA off", [](Display& w) { w.taa = false; }, [&] { click(279, 173); });
-        expect("TAA's sharpness, disabled", [](Display&) {}, [&] { click(700, 218); });
-        expect("TAA on", [](Display& w) { w.taa = true; }, [&] { click(279, 173); });
-        expect("strength, disabled", [](Display&) {}, [&] { click(700, 443); });
-        expect("dynamic off", [](Display& w) { w.dynamic = false; }, [&] { click(279, 353); });
-        expect("its least, disabled", [](Display&) {}, [&] { click(700, 353); });
-        expect("RCAS", [](Display& w) { w.sharpening = Sharpening::Rcas; }, [&] { click(406, 398); });
-        expect("RCAS all the way", [](Display& w) { w.rcas = 1; }, [&] { click(815, 443); });
-        expect("sharpening off", [](Display& w) { w.sharpening = Sharpening::Off; }, [&] { click(279, 398); });
-        expect("QSR", [](Display& w) { w.sharpening = Sharpening::Qsr; }, [&] { click(548, 398); });
-        expect("QSR fast", [](Display& w) { w.qsr_quality = false; }, [&] { click(279, 443); });
-        expect("space warp off", [](Display& w) { w.space_warp = false; }, [&] { click(279, 488); });
-        expect("refresh 90", [](Display& w) { w.refresh = 90; }, [&] { click(503, 533); });
-        expect("foveation medium", [](Display& w) { w.foveation = 2; }, [&] { click(533, 578); });
-        expect("resolution, held: not yet", [](Display&) {}, [&] { for (int i = 0; i < 12; i++) frame(650 - float(i) * 40, 308, i >= 3); });
-        expect("resolution, let go: 50%", [](Display& w) { w.scale = 0.5f; }, [&] { for (int i = 0; i < 3; i++) frame(210, 308, false); });
-        click(1090, 76), frame(0, 700, false);
-        expect("a level: no setting", [](Display&) {}, [&] { click(400, 173); });
+        using D = Display;
+        const auto one = [&](const char* name, const std::function<void(D&)>& change, float along = 0) { expect(name, change, [&] { press(name, along); }); };
+        one("Picture/MSAA/4x", [](D& w) { w.msaa = 4; }), one("Picture/MSAA/Off", [](D& w) { w.msaa = 1; }), one("Picture/Upscale", [](D& w) { w.upscale = false; }), one("Picture/TAA", [](D& w) { w.taa = false; });
+        one("Picture/  Sharpness", [](D&) {}, 0.8f); // (disabled)
+        one("Picture/TAA", [](D& w) { w.taa = true; }), one("Picture/  New frame", [](D& w) { w.blend = 0.3f; }, 1), one("Picture/  Strength", [](D&) {}, 0.8f), one("Picture/Sharpening/RCAS", [](D& w) { w.sharpening = Sharpening::Rcas; });
+        one("Picture/  Strength", [](D& w) { w.rcas = 1; }, 1), one("Picture/Sharpening/QSR", [](D& w) { w.sharpening = Sharpening::Qsr; }), one("Picture/  Its filter/Fast", [](D& w) { w.qsr_quality = false; });
+        one("Picture/Sharpening/Off", [](D& w) { w.sharpening = Sharpening::Off; }), one("Picture/Colours/Plain", [](D& w) { w.graded = false; });
+        one("Speed/Dynamic", [](D& w) { w.dynamic = false; }), one("Speed/  At least", [](D& w) { w.least = 1.3f; }, 1), one("Speed/Space warp", [](D& w) { w.space_warp = false; }), one("Speed/Refresh rate/90", [](D& w) { w.refresh = 90; });
+        one("Speed/Foveation/Medium", [](D& w) { w.foveation = 2; });
+        const auto size = places.at("Speed/Resolution");
+        const float y = (size[1] + size[3]) / 2;
+        expect("resolution, held: not yet", [](D&) {}, [&] { for (int i = 0; i < 12; i++) frame(size[2] - 40 - float(i) * 40, y, i >= 3); });
+        expect("resolution, let go: 50%", [](D& w) { w.scale = 0.5f; }, [&] { for (int i = 0; i < 6; i++) frame(size[0] - 20, y, i < 3); });
+        one("Speed/Lenses' part", [](D& w) { w.lenses = false; }), one("Speed/Shadow turns", [](D& w) { w.quality.lamp_turns = !w.quality.lamp_turns; }), one("Speed/Coarse edges", [](D& w) { w.quality.coarse_edges = !w.quality.coarse_edges; });
+        one("Speed/Thinner smoke", [](D& w) { w.quality.smoke = kQuest.smoke, w.quality.puffs = kQuest.puffs, w.quality.least_smoke = kQuest.least_smoke; }), one("Speed/Short glow", [](D& w) { w.quality.glow = w.quality.glow < 1 ? 1 : kQuest.glow; });
+        one("Speed/Depths at hand", [](D& w) { w.depths = 3; }), one("Speed/Quality/Headset's", [](D& w) { w.quality = kQuest; }), one("Speed/Quality/PC's", [](D& w) { w.quality = kPc; });
+        one("Levels/4.1 Airport", [](D&) {});
         if (panel.jump() != 1 || panel.jump() != -1 || !panel.with_intro()) std::printf("a level chosen WRONG\n"), wrong++;
-        click(130, 76);
         const int before = changes;
-        expect("the pointer passing over", [](Display&) {}, [&] { for (int i = 0; i < 60; i++) frame(float(i) * 20, float(i) * 11, false); });
+        expect("the pointer passing over", [](D&) {}, [&] { for (int i = 0; i < 60; i++) frame(float(i) * 20, float(i) * 11, false); });
         wrong += changes != before;
-        expect("the light's tab", [](Display&) {}, [&] { click(388, 76); });
-        expect("plain colours", [](Display& w) { w.graded = false; }, [&] { click(500, 128); });
-        expect("reflections, the game's", [](Display& w) { w.reflections = 1; }, [&] { click(406, 173); });
-        expect("bounce light off", [](Display& w) { w.bounce = false; }, [&] { click(279, 218); });
-        expect("shadows off", [](Display& w) { w.shadows.lamps = false; }, [&] { click(279, 308); });
-        expect("torch lit", [](Display& w) { w.torch = true; }, [&] { click(279, 353); });
-        expect("the torch's map 2048", [](Display& w) { w.shadows.torch_side = 2048; }, [&] { click(548, 443); });
-        expect("torch shadows off", [](Display& w) { w.shadows.torch = false; }, [&] { click(279, 398); });
-        expect("their map, disabled", [](Display&) {}, [&] { click(279, 443); });
-        expect("sharp edges", [](Display& w) { w.shadows.filter = 0; }, [&] { click(279, 488); });
-        expect("quality, a PC's", [](Display& w) { w.quality = kPc; }, [&] { click(500, 533); });
-        expect("moving's tab", [](Display&) {}, [&] { click(642, 76); });
-        expect("walk towards the off hand", [](Display& w) { w.comfort.walk_by = 1; }, [&] { click(421, 128); });
-        expect("the primary hand", [](Display& w) { w.comfort.walk_by = 2; }, [&] { click(622, 128); });
-        expect("straight within 0", [](Display& w) { w.comfort.straight = 0; }, [&] { click(262, 173); });
-        expect("turning by 30", [](Display& w) { w.comfort.step = 30; }, [&] { click(391, 263); });
-        expect("turning smoothly", [](Display& w) { w.comfort.snap = false; }, [&] { click(421, 218); });
-        expect("own body", [](Display& w) { w.comfort.body = true; }, [&] { click(279, 308); });
-        expect("the chest not taught", [](Display& w) { w.comfort.knows_stash = true; }, [&] { click(709, 398); });
-        expect("the wheel on the game's screen", [](Display& w) { w.comfort.wheel = false; }, [&] { click(279, 488); });
-        expect("over a ladder's top by a shift", [](Display& w) { w.comfort.ladder_shift = true; }, [&] { click(709, 533); });
-        expect("a ladder that stops no hand", [](Display& w) { w.comfort.ladder_solid = false; }, [&] { click(1007, 533); });
-        expect("ladders by the button", [](Display& w) { w.comfort.ladders = false; }, [&] { click(279, 533); });
-        expect("effects' tab", [](Display&) {}, [&] { click(896, 76); });
-        expect("no water", [](Display& w) { w.effects.particles = false; }, [&] { click(279, 128); });
-        expect("no shadows in smoke", [](Display& w) { w.effects.smoke_shadows = false; }, [&] { click(279, 173); });
-        expect("no fog", [](Display& w) { w.effects.fog = false; }, [&] { click(279, 218); });
-        expect("no light shafts", [](Display& w) { w.effects.shafts = false; }, [&] { click(279, 263); });
-        expect("not mixed as light", [](Display& w) { w.mixed = false; }, [&] { click(279, 308); });
-        expect("plain clothes", [](Display& w) { w.effects.clothes = false; }, [&] { click(279, 353); });
-        expect("no probes", [](Display& w) { w.effects.probes = false; }, [&] { click(279, 398); });
-        expect("the edges coarse or not", [](Display& w) { w.quality.coarse_edges = !w.quality.coarse_edges; }, [&] { click(279, 443); });
-        expect("moving shadows by turns or not", [](Display& w) { w.quality.lamp_turns = !w.quality.lamp_turns; }, [&] { click(279, 488); });
-        expect("smoke thinner", [](Display& w) { w.quality.smoke = kQuest.smoke, w.quality.puffs = kQuest.puffs, w.quality.least_smoke = kQuest.least_smoke; }, [&] { click(279, 533); });
-        expect("round smoke", [](Display& w) { w.effects.round_smoke = true; }, [&] { click(279, 578); });
-        expect("smoke of flares", [](Display& w) { w.effects.flare_smoke = true; }, [&] { click(279, 623); });
-        expect("the depths at hand", [](Display& w) { w.depths = 3; }, [&] { click(352, 128); });
-        expect("a flare's glow whole or not", [](Display& w) { w.quality.glow = w.quality.glow < 1 ? 1 : kQuest.glow; }, [&] { click(352, 218); });
-        expect("fog laid on after the smoothing", [](Display& w) { w.fog_first = false; }, [&] { click(352, 308); });
-        expect("smoke laid on after the smoothing", [](Display& w) { w.smoke_first = false; }, [&] { click(352, 173); });
-        expect("all that no lens shows", [](Display& w) { w.lenses = false; }, [&] { click(352, 263); });
-        expect("smoke as the game's frames come", [](Display& w) { w.effects.steady_smoke = false; }, [&] { click(352, 578); });
-        expect("smoke that turns after you", [](Display& w) { w.effects.smoke_stays = false; }, [&] { click(352, 623); });
-        expect("defaults", [](Display& w) { w = {}; }, [&] { click(80, 676); });
+        one("Light/Reflections/Game's", [](D& w) { w.reflections = 1; }), one("Light/Bounce light", [](D& w) { w.bounce = false; }), one("Light/Things lit", [](D& w) { w.effects.probes = false; }), one("Light/Shadows", [](D& w) { w.shadows.lamps = false; });
+        one("Light/  Edges/Sharp", [](D& w) { w.shadows.filter = 0; }), one("Light/Lit", [](D& w) { w.torch = true; }), one("Light/  Their map/2048", [](D& w) { w.shadows.torch_side = 2048; }), one("Light/Its shadows", [](D& w) { w.shadows.torch = false; });
+        one("Light/  Their map/512", [](D&) {}), one("Light/Clothes", [](D& w) { w.effects.clothes = false; }), one("Light/Helmet shade", [](D& w) { w.effects.helmet = false; });
+        one("Smoke, fog/Water, smoke", [](D& w) { w.effects.particles = false; }), one("Smoke, fog/  In shadow", [](D& w) { w.effects.smoke_shadows = false; }), one("Smoke, fog/  Smoothed", [](D& w) { w.smoke_first = false; });
+        one("Smoke, fog/  Steady", [](D& w) { w.effects.steady_smoke = false; }), one("Smoke, fog/  Stays", [](D& w) { w.effects.smoke_stays = false; }), one("Smoke, fog/  Round", [](D& w) { w.effects.round_smoke = true; });
+        one("Smoke, fog/  Flares'", [](D& w) { w.effects.flare_smoke = true; }), one("Smoke, fog/Fog", [](D& w) { w.effects.fog = false; }), one("Smoke, fog/Light shafts", [](D& w) { w.effects.shafts = false; });
+        one("Smoke, fog/Fog smoothed", [](D& w) { w.fog_first = false; }), one("Smoke, fog/Mixed as light", [](D& w) { w.mixed = false; }), one("Smoke, fog/  Water's size", [](D& w) { w.quality.particles = 0.25f; });
+        one("Walking/Walk towards/Off hand", [](D& w) { w.comfort.walk_by = 1; }), one("Walking/Dead zone", [](D& w) { w.comfort.straight = 0; }), one("Walking/  Step/30", [](D& w) { w.comfort.step = 30; }), one("Walking/  Step/90", [](D& w) { w.comfort.step = 90; });
+        one("Walking/Turning/Smooth", [](D& w) { w.comfort.snap = false; }), one("Walking/  Speed", [](D& w) { w.comfort.turn_speed = 300; }, 1), one("Walking/Standing", [](D& w) { w.comfort.standing = 1.75f; }, 1), one("Walking/Crouched", [](D& w) { w.comfort.crouched = 0.6f; });
+        one("Hands/Her hands", [](D& w) { w.comfort.hands = false; }), one("Hands/Own body", [](D& w) { w.comfort.body = true; }), one("Hands/Loose things", [](D& w) { w.comfort.things = false; }), one("Hands/Cards", [](D& w) { w.comfort.cards = false; });
+        one("Hands/Tipped", [](D& w) { w.comfort.hand_lean = 60; }, 1), one("Hands/Size", [](D& w) { w.comfort.hand_size = 1.5f; }, 1);
+        one("Carrying/Pulse", [](D& w) { w.comfort.calls = false; }), one("Carrying/Teach the chest", [](D& w) { w.comfort.knows_stash = true; }), one("Carrying/In the hand", [](D& w) { w.comfort.flares = false; }), one("Carrying/Ours", [](D& w) { w.comfort.own_flares = false; });
+        one("Carrying/Hint", [](D& w) { w.comfort.knows_flares = true; }), one("Carrying/One more", [](D&) {}, 0.5f);
+        if (!panel.flare() || panel.flare()) std::printf("one more flare WRONG\n"), wrong++;
+        one("Carrying/At the hand", [](D& w) { w.comfort.wheel = false; }), one("Carrying/Its ray", [](D& w) { w.comfort.wheel_ray = false; }), one("Carrying/Faces the hand", [](D& w) { w.comfort.wheel_to_hand = false; });
+        one("Places/Scenes", [](D& w) { w.comfort.blink = false; }), one("Places/Hand over hand", [](D& w) { w.comfort.ladders = false; }), one("Places/Stop a hand", [](D& w) { w.comfort.ladder_solid = false; }), one("Places/Teleport/Shift", [](D& w) { w.comfort.ladder_shift = true; });
+        one("Defaults", [](D& w) { w = {}; }, 0.5f);
     }
     SDL_DestroyRenderer(renderer);
     SDL_DestroySurface(surface);
