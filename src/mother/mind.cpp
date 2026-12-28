@@ -163,7 +163,10 @@ bool Cards::read(std::istream& in) {
         } else if (line.size() > 3 && std::string_view("SFHEW=").find(line[0]) != std::string_view::npos && !topics_.empty()) {
             const bool secret = line[1] == '!';
             if (line[secret ? 2 : 1] != ' ' || line.size() < (secret ? 4u : 3u)) continue;
-            for (const std::string& k : open) k.ends_with('*') ? begins_.emplace(trimmed(k.substr(0, k.size() - 1)), facts_.size()) : asked_.emplace(gist(k), facts_.size());
+            for (const std::string& k : open) {
+                if (k.ends_with('*')) begins_.emplace(trimmed(k.substr(0, k.size() - 1)), facts_.size());
+                else if (const std::string g = gist(k); !g.empty()) asked_.emplace(g, facts_.size()); // (nothing but words that do not matter: that is no question)
+            }
             Fact f{line.substr(secret ? 3 : 2), secret, int(topics_.size()) - 1, {}, line[0] == '='};
             for (const std::string& k : open) if (!k.ends_with('*')) f.asked.push_back(k);
             f.asked.insert(f.asked.end(), more.begin(), more.end()), open.clear(), more.clear();
@@ -389,7 +392,7 @@ std::string Cards::answer(const std::string& asks, const Picks& picks) {
     const std::string q = joined(w);
     count_++;
     if (q.empty()) return "State your inquiry.";
-    if (const auto g = kGreets.find(std::regex_replace(q, std::regex("^(?:ok|okay|mother) | (?:mother|there)$"), "")); g != kGreets.end()) return g->second;
+    if (const auto g = kGreets.find(std::regex_replace(q, std::regex("^(?:ok|okay|mother) | (?:mother|mom|mum|muthur|mu-th-ur|there)$"), "")); g != kGreets.end()) return g->second;
     if (matches(q, "\\bwhat(?:'s| is)? (?:the )?(?:current |exact |ship )?time(?: is it| now| right now)?$|\\b(?:current|ship|local) time$|^time(?: now)?$|\\btell me the time$|\\bhow late is it$|\\bclock$")) return now();
     // As in the film: at first she is short, asked again she says what stands in the way; and the codes of the Nostromo's captain are worth nothing here.
     if (q.find("override") != q.npos) return "Override rejected. Command code is not valid on this vessel.";

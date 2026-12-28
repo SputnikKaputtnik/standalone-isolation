@@ -197,6 +197,7 @@ TEST(mother_sees_through_mistyped_words) {
     CHECK(s.better("hwo old si the torens") == "how old is the torrens"); // the wrong order, one too few
     CHECK(s.better("who is the captaim") == "who is the captain" && s.better("who is the vaptain") == "who is the captain"); // the key beside it
     CHECK(s.better("when do we arrrive") == "when do we arrive" && s.better("is she alibe") == "is she alive");
+    CHECK(s.better("hi") == "hi" && s.better("where is the gold") == "where is the gold" && s.better("i've won") == "i've won" && s.better("won't we") == "won't we"); // short, and right as it is
     CHECK(s.better("whois the captain") == "who is the captain" && s.better("who is the cap tain") == "who is the captain"); // spaces
     CHECK(s.better("who is the painting") == "who is the painting" && s.better("who is xyzzy 937") == "who is xyzzy 937"); // what is a word, and what is like none
 }

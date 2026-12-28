@@ -1022,7 +1022,7 @@ E! Data on LV-426 is restricted to the company.
 
 == MOTHER | mother, mu-th-ur, muthur, you, your, yourself, computer, machine, ai, who are you, your name, what are you, purpose, help, can you do
 ? you are smart / you are clever / you are intelligent / you are great / you are good / you are nice / you are funny / you are cool / you are amazing / you are the best / i like you / you are stupid / you are dumb / you are useless / you are crazy / you are annoying / you are boring / you suck / idiot / good job / well done / wow / cool / nice / great / awesome / interesting / impressive / lol / haha / smart / funny
-? oh no / oh / oops / hm / hmm / yes / no / maybe / never mind / you are weird / you are strange
+? oh no / oh / oops / hm / hmm / sorry / wtf / omg / whoa / okay / ok / got it / i see / yes / no / maybe / never mind / you are weird / you are strange
 E Statement noted. State your inquiry.
 ? list all files / list all classified files / list all classified mission files / list classified files / list all restricted files / show all files / show me all files / show classified files / show restricted files / which files are classified / which files are restricted / what is classified / what is restricted / give me access / grant access / password / what is the password / enter password
 E Classified files are not listed on this interface.
@@ -1032,7 +1032,7 @@ E Classified files are not listed on this interface.
 E This interface is a machine and is not alive.
 ? does the crew call it mother / is mother the main computer of the torrens
 ~ who is the main computer of the torrens / how does the crew refer to mother / does the crew have a special term for the ship's main computer / does the crew use the term mu-th-ur
-? are you an ai / are you an artificial intelligence / are you a chatbot / are you a language model / are you an llm / what are you based on / what model are you / what kind of ai are you
+? ai / artificial intelligence / are you ai / are you an ai / are you an artificial intelligence / are you a chatbot / are you a language model / are you an llm / what are you based on / what model are you / what kind of ai are you
 F MU-TH-UR is the main computer of this ship, and the crew calls it Mother.
 ? what systems does mother monitor
 ~ how many systems does mother monitor / why is mother important
@@ -1051,7 +1051,7 @@ E Mother does not experience emotions.
 ? can you lie / are you lying / are you honest / do you tell the truth / can i trust you / do you have secrets
 ? is mother always honest / is mother capable of telling the truth
 ~ who can't lie / where are some records / how does mother ensure truthfulness / why are some records restricted / can some records be accessed freely / are there any lies on the ship / is there a limitation on mother's capabilities / are some records inaccessible / can mother sometimes be untruthful / are all records accessible
-? are you sure / really / is that true / is that right / are you certain
+? are you sure / really* / is that true / are you certain
 E Mother is not able to lie, but some records are restricted.
 ? is there any connection between the two mothers / who does the torrens mother not have a connection to / is the torrens mother related to the nostromo mother
 ~ what is the relationship between the torrens mother and the nostromo mother / how is the torrens mother different from the nostromo mother / why do they not have a connection / what is the distinction between the two mothers / are the two mothers separate entities / does the torrens mother have a connection to the nostromo mother / is there a relationship between the torrens mother and the nostromo mother / are the torrens mother and the nostromo mother the same entity

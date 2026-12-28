@@ -4,6 +4,9 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <iterator>
+#include <set>
+#include <sstream>
 #include <vector>
 
 namespace iso {
@@ -11,6 +14,19 @@ namespace iso {
 namespace {
 
 bool small(char c) { return c >= 'a' && c <= 'z'; }
+
+// Short words that are meant as they are, however rare. (The model knows many more of up to four letters, but most of them are of other languages, and here only slips.)
+bool brief(const std::string& w) {
+    static const auto all = [] {
+        std::istringstream in("ad ads aged ah ai aid ali ann ant art ate aye bag bat bay bet bin bind bit borg bow bug cab cam car cart cast chip cm crop dan dare dies dj doom "
+                              "dose dr drew ear eyed fake fan far fare fat fear fell foe fog fold fond ford fore fort ft fuel funk gay gear gig gold ha hay herd hers hi hood horn "
+                              "hour hp hq hr ii ion iv jade jake jane jars jon jr kgb kong lane lb lime luke lust mace marc mare mere mg mm mob mode mon mono moon mp mr ms neat nest "
+                              "net nod noon nor oh owen ox pc pike pm rake rate rid rook rot sat seed sees shed shy sir sr sue sued tale tame tar tear thus tile tour tram uh um user "
+                              "uss van vile vs wax wed whip whoa won worm yell yo");
+        return std::set<std::string>{std::istream_iterator<std::string>(in), {}};
+    }();
+    return all.contains(w);
+}
 
 // Two keys side by side on her keyboard (viewer/prompt_picture.h): in the same row, or above or below each other.
 bool beside(char a, char b) {
@@ -75,15 +91,15 @@ void Spelling::knows(const std::map<std::string, int>& words) {
 double Spelling::rare(const std::string& w) const { const auto at = often_.find(w); return std::log(all_ / (1 + (at == often_.end() ? 0 : at->second))); }
 
 std::string Spelling::word(const std::string& x) const {
-    if (x.size() < 2 || whole(x)) return x;
+    if (x.size() < 2 || whole(x) || brief(x)) return x;
     const size_t n = x.size();
-    const bool brief = known_.contains(x); // (a short word of the language, or of another one: only if it is very near to one that is common)
+    const bool other = known_.contains(x); // (a short word of the language, or of another one: only if it is very near to one that is common)
     std::pair<double, std::string> best{1e9, x};
     for (const auto& [v, times] : often_) {
         const size_t m = v.size();
-        if (m < 2 || m > n + 2 || n > m + 2 || (n < 3 && times < 40) || (brief && times < 40) || unlike(x, v) > 4) continue;
+        if (m < 2 || m > n + 2 || n > m + 2 || (n < 3 && times < 40) || (other && times < 40) || unlike(x, v) > 4) continue;
         const float k = far(x, v);
-        if (k <= (n < 6 ? 1 : 2) && (!brief || k <= (n < 3 ? 1 : 0.5f))) best = std::min(best, {4 * double(k) + (x[0] != v[0]) + rare(v), v}); // how unlikely the slip is, and how rare the word
+        if (k <= (n < 6 ? 1 : 2) && (!other || k <= (n < 3 ? 1 : 0.5f))) best = std::min(best, {4 * double(k) + (x[0] != v[0]) + rare(v), v}); // how unlikely the slip is, and how rare the word
     }
     // Words without a space between them.
     const std::function<void(size_t, int, double, const std::string&)> parts = [&](size_t from, int more, double sum, const std::string& before) {
@@ -111,7 +127,10 @@ std::string Spelling::better(const std::string& question) const {
         else k++;
     }
     std::string all;
-    for (const std::string& w : t) all += small(w[0]) ? word(w) : w;
+    for (size_t k = 0; k < t.size(); k++) { // (what stands around the ' of "i've" and "won't" is no word)
+        const bool part = (k > 0 && t[k - 1] == "'") || (k + 2 < t.size() && t[k + 1] == "'" && t[k + 2] == "t");
+        all += small(t[k][0]) && !part ? word(t[k]) : t[k];
+    }
     return all;
 }
 
