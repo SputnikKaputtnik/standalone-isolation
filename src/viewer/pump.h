@@ -1,7 +1,7 @@
 #pragma once
 
-// The starting lever of a generator in a wall: docs/VR_MOMENTS.md, "Generators". A short bar with its hinge at one end, taken hold of and pulled down so many times. It is heavy: it
-// comes after the hand, faster the farther that is ahead of it, but never fast. It goes back up with the hand, or slowly by itself, and only from up there does it pull again.
+// The starting lever of a generator in a wall: docs/VR_MOMENTS.md, "Generators". A short bar with its hinge at one end, taken hold of and pulled down so many times. It goes
+// with the hand, as fast as that goes: a bar that dragged behind it was tried, and felt broken. Let go it springs back up; only from up there does it pull again.
 
 #include "render/hand_rig.h"
 #include "render/math3d.h"
@@ -15,9 +15,8 @@ class Pump {
 public:
     using V = gt3r::render::Vec3;
     static constexpr float kGrip = 0.55f, kLoose = 0.35f;             // a grip closes, and opens
-    static constexpr float kNear = 0.13f, kFar = 0.9f, kLost = 0.35f; // metres: a hand is at its bar; points at it from no farther; has gone too far from it to have it still
-    static constexpr float kStuck = 0.06f, kGives = 2.6f, kFast = 1.05f; // radians that the hand is ahead before it moves at all; radians a second for each more; and at most
-    static constexpr float kLifts = 5, kCreeps = 1.0f;                // radians a second: up with the hand; and by itself
+    static constexpr float kNear = 0.13f, kFar = 0.9f, kLost = 0.6f; // metres: a hand is at its bar; points at it from no farther; has gone too far from it to have it still (its stroke is counted first)
+    static constexpr float kSprings = 5;                              // radians a second, up by itself
     static constexpr float kAgain = 0.45f, kNotch = 0.1f;             // radians from its rest, so near it pulls again; between two ticks
     static constexpr float kHeld = 0.09f;                             // metres from the hinge: the middle of a hand on it
     // It goes from `along` towards `down`, `end` radians; out: towards who pulls it.
@@ -39,7 +38,7 @@ public:
             near_[h] = near;
             takes_[h] = near || (may && points(hand));
             if (!takes_[h] || was || !closed_[h]) continue; // (a hand closed elsewhere takes nothing as it passes)
-            holder_ = h, ticks_ = h, strength_ = 0.65f, taken_ = true, ahead_ = 0;
+            holder_ = h, ticks_ = h, strength_ = 0.65f, taken_ = true;
             off_ = grip() - hand.at, off_ = off_ - s.out * dot(off_, s.out); // (from wherever it was taken, it is its way that counts)
         }
         bool done = false;
@@ -47,30 +46,25 @@ public:
             const Hand& hand = hands[holder_];
             const V d = hand.at + off_ - s.hinge;
             const float x = dot(d, s.along), y = dot(d, s.down);
-            if (!hand.is || !closed_[holder_] || (!there && !charged) || length(hand.at + off_ - grip()) > kLost) holder_ = -1;
+            if (!hand.is || !closed_[holder_] || (!there && !charged)) holder_ = -1;
             else {
-                const float to = std::hypot(x, y) > 0.03f ? std::clamp(std::atan2(y, x), -0.5f, s.end + 1.2f) : angle_;
-                ahead_ = to - angle_;
-                if (ahead_ < 0) angle_ = std::max(angle_ - std::min(kLifts * dt, -ahead_), 0.0f);
-                else if (charged) angle_ = std::min(angle_ + std::min(kLifts * dt, ahead_), s.end); // (nothing holds it back any more)
-                else if (spent_) ahead_ = 0;                                                        // (down there, until it has been up)
-                else if (const float more = ahead_ - kStuck; more > 0) {
-                    if (angle_ < kAgain && !pulls_) pulls_ = strains_ = true;
-                    angle_ = std::min(angle_ + std::min(kGives * more, kFast) * dt, s.end);
-                    // The more it is pulled at, and the farther down it is, the more it is felt; and a tick for each notch.
-                    ticks_ = holder_, strength_ = 0.06f + 0.22f * load() + 0.12f * angle_ / s.end;
-                    if (const int n = int(angle_ / kNotch); n != notch_) notch_ = n, strength_ = 0.6f;
-                    if (angle_ >= s.end - 0.02f) done = spent_ = true, strength_ = 1;
+                const float was = angle_;
+                if (std::hypot(x, y) > 0.03f) angle_ = std::clamp(std::atan2(y, x), 0.0f, s.end);
+                if (angle_ > was && !spent_ && !charged) { // it pulls: a tick for each notch, the farther down the more, and a strong one at its end
+                    if (!pulls_) pulls_ = strains_ = true;
+                    if (const int n = int(angle_ / kNotch); n != notch_) notch_ = n, ticks_ = holder_, strength_ = 0.35f + 0.3f * angle_ / s.end;
+                    if (angle_ >= s.end - 0.02f) done = spent_ = true, ticks_ = holder_, strength_ = 1;
                 }
+                if (length(hand.at + off_ - grip()) > kLost) holder_ = -1;
             }
         }
-        if (holder_ < 0) angle_ = std::max(angle_ - kCreeps * dt, 0.0f), ahead_ = 0;
+        if (holder_ < 0) angle_ = std::max(angle_ - kSprings * dt, 0.0f);
         if (angle_ < kAgain) {
             if (spent_ && holder_ >= 0 && !charged) ticks_ = holder_, strength_ = 0.45f; // (it has caught again)
             spent_ = false;
-            if (ahead_ <= 0) pulls_ = false;
+            if (holder_ < 0 || angle_ < kNotch) pulls_ = false;
         }
-        if (ticks_ < 0 || strength_ < 0.3f) notch_ = int(angle_ / kNotch);
+        if (ticks_ < 0) notch_ = int(angle_ / kNotch);
         return done;
     }
     void clear() { *this = Pump{}; }
@@ -78,7 +72,6 @@ public:
 
     float angle() const { return angle_; }
     float share() const { return shape_.end > 0 && !spent_ ? angle_ / shape_.end : 0; } // of the stroke that is being pulled
-    float load() const { return std::clamp((ahead_ - kStuck) * kGives / kFast, 0.0f, 1.0f); }
     float flashes() const { return flash_; }
     bool moved() const { return angle_ > 0.001f; }
     bool takes(int hand) const { return takes_[hand] || holder_ == hand; } // nothing else is that hand's now
@@ -136,7 +129,7 @@ private:
     }
 
     Shape shape_;
-    float angle_ = 0, strength_ = 0, ahead_ = 0, flash_ = 0;
+    float angle_ = 0, strength_ = 0, flash_ = 0;
     V off_{};
     int holder_ = -1, ticks_ = -1, notch_ = 0;
     bool closed_[2] = {true, true}, takes_[2] = {}, near_[2] = {}, spent_ = false, pulls_ = false, taken_ = false, strains_ = false;

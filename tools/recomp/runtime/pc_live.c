@@ -6,7 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
+#include <time.h>
 #include <unistd.h>
 #define OUT __attribute__((visibility("default")))
 static int game = -1;
@@ -29,10 +31,33 @@ static int all_of(void* data, size_t size) {
     for (char* p = data; size;) { const ssize_t n = recv(game, p, size, 0); if (n <= 0) return 0; p += n, size -= (size_t)n; }
     return 1;
 }
+// The films' pictures, as pc_films.c leaves them.
+static void (*film_shown)(const LiveFilm*, int, int, const uint8_t*);
+OUT void player_films(void (*to)(const LiveFilm*, int, int, const uint8_t*)) { film_shown = to; }
+static void films(const char* live) {
+    static struct timespec seen[PC_FILMS];
+    for (int i = 0; film_shown && i < PC_FILMS; i++) {
+        char at[512];
+        struct stat is;
+        snprintf(at, sizeof at, "%s.film.%d", live, i);
+        if (stat(at, &is) || !memcmp(&is.st_mtim, &seen[i], sizeof seen[i])) continue;
+        seen[i] = is.st_mtim;
+        FILE* const f = fopen(at, "rb");
+        PcFilm film;
+        if (f && fread(&film, sizeof film, 1, f) == 1 && film.width >= 0 && film.height >= 0 && film.width <= 4096 && film.height <= 4096) {
+            const size_t bytes = (size_t)film.width * (size_t)film.height * 4;
+            uint8_t* const p = bytes ? malloc(bytes) : NULL;
+            if (!bytes || (p && fread(p, 1, bytes, f) == bytes)) film_shown(&film.is, film.width, film.height, p);
+            free(p);
+        }
+        if (f) fclose(f);
+    }
+}
 OUT int game_run(int count, char** given, void (*to)(const LiveFrame*, const LiveLists*)) {
     struct sockaddr_un at = {.sun_family = AF_UNIX};
     if (count < 2 || snprintf(at.sun_path, sizeof at.sun_path, "%s/live", given[1]) >= (int)sizeof at.sun_path) return 2;
     unlink(at.sun_path);
+    for (int i = 0; i < PC_FILMS; i++) { char film[512]; snprintf(film, sizeof film, "%s.film.%d", at.sun_path, i), unlink(film); } // (of a game before)
     const int s = socket(AF_UNIX, SOCK_STREAM, 0);
     if (s < 0 || bind(s, (struct sockaddr*)&at, sizeof at) || listen(s, 1)) return perror("live"), 1;
     fprintf(stderr, "live: waiting for the game at %s\n", at.sun_path);
@@ -48,6 +73,7 @@ OUT int game_run(int count, char** given, void (*to)(const LiveFrame*, const Liv
         }
         const LiveLists l = {lists[0].at, lists[1].at, lists[2].at, lists[3].at, lists[4].at, lists[5].at};
         to(&f, &l);
+        films(at.sun_path);
     }
     return 0;
 }

@@ -59,12 +59,14 @@ SDL_GPUTextureFormat block_format(const Texture& t) {
 
 // The buttons that a finger presses, by their models: the middle of the front of what moves, the way it faces, its size, and how deep it goes back.
 // (cut: how far from its middle what moves goes, if farther than a finger is to push it; whole: a mesh moves as it is, or not at all, and all that do are one button.)
+// (low, high: the box that what moves is in, for a key among others. What moves in several meshes is one button then, too.)
 // (least: of how many triangles it is made. The box of the second level's fence has two small dark buttons, of the same model, beside the red one.)
-struct ButtonShape { const char* model; gr::Vec3 at, out; float radius, deep; size_t least = 12; float cut = 0; bool whole = false; };
+struct ButtonShape { const char* model; gr::Vec3 at, out; float radius, deep; size_t least = 12; float cut = 0; bool whole = false; gr::Vec3 low{}, high{}; };
 const ButtonShape kButtons[] = {{"CUBICLE_SHOWER\\CUBICLE_SHOWER_DISPLAY", {-0.5914f, 1.26565f, 0.0027f}, {1, 0, 0}, 0.0419f, 0.0135f},
                                 {"PUSHBUTTON_A\\PUSHBUTTON_A_DISPLAY", {0, 0.0125f, 0}, {0, 1, 0}, 0.0172f, 0.013f, 100},
                                 {"HABITATION\\BOOMBOX\\BOOMBOX_DISPLAY", {0.0027f, 0.3595f, -0.028f}, {0, 1, 0}, 0.026f, 0.0125f, 1, 0.048f, true},   // (a radio's: a key on its top, with a sign on it)
-                                {"WALL_GENERATOR\\WALL_GENERATOR_DISPLAY", {0, 0, 0}, {0, 1, 0}, 0.024f, 0.03f, 1, 0.045f, true}}; // (what starts a generator)
+                                {"WALL_GENERATOR\\WALL_GENERATOR_DISPLAY", {0, 0, 0}, {0, 1, 0}, 0.024f, 0.03f, 1, 0.045f, true}, // (what starts a generator)
+                                {"GENERIC\\AUDIO_RECORDER\\AUDIO_RECORDER_DISPLAY", {-0.1198f, 0.1008f, 0.0341f}, {-0.37f, 0.929f, 0}, 0.0122f, 0.02f, 2, 0, false, {-0.1318f, 0.0830f, 0.0215f}, {-0.0948f, 0.1095f, 0.0467f}}}; // (a tape recorder's PLAY, beside the red one)
 
 // A surface's tints and where its pictures start, from its placement's constants.
 template <typename I> void set_constants(I& instance, const uint8_t* from) {
@@ -497,6 +499,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
         if (meshes[i].positions.empty() || level.submeshes[i].model.find(b.model) == std::string::npos) continue;
         Mesh& m = meshes[i];
         const auto of = [&](uint16_t v) {
+            if (const auto& p = m.positions[v]; b.high.x > b.low.x) return p[0] > b.low.x && p[0] < b.high.x && p[1] > b.low.y && p[1] < b.high.y && p[2] > b.low.z && p[2] < b.high.z;
             const gr::Vec3 d = gr::Vec3{m.positions[v][0], m.positions[v][1], m.positions[v][2]} - b.at;
             const float off = gr::dot(d, b.out);
             return off < 0.002f && off > -b.deep && gr::length(d - b.out * off) < std::max(b.radius, b.cut);
@@ -602,10 +605,12 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
         batches_.back().count++;
         batch_surface_.push_back(s);
         places_[size_t(part.place)].parts.push_back(int(parts_.size()));
-        if (live && level.submeshes[size_t(p.model)].model.find("TERMINAL") != std::string::npos) {
-            const Material& m = mats.materials[size_t(p.material)];
-            if (std::any_of(m.textures.begin(), m.textures.end(), [&](const TextureRef& t) { const TexturePack& pack = t.source ? shared_ : own_; return t.index >= 0 && size_t(t.index) < pack.textures.size() && pack.textures[size_t(t.index)].name.find("screen_anim") != std::string::npos; }))
-                screens_.push_back({int(parts_.size()), meshes[size_t(p.model)].positions, meshes[size_t(p.model)].uvs, meshes[size_t(p.model)].indices});
+        if (live) {
+            const std::string& of = level.submeshes[size_t(p.model)].model;
+            const bool pad = of.find("KEYPAD_NEW") != std::string::npos;
+            const auto shows = [&](const char* film) { const auto& all = mats.materials[size_t(p.material)].textures; return std::any_of(all.begin(), all.end(), [&](const TextureRef& t) { const TexturePack& pack = t.source ? shared_ : own_; return t.index >= 0 && size_t(t.index) < pack.textures.size() && pack.textures[size_t(t.index)].name.find(film) != std::string::npos; }); };
+            if (pad ? shows("screen_anim_int_01") : of.find("TERMINAL") != std::string::npos && shows("screen_anim"))
+                (pad ? keypads_ : screens_).push_back({int(parts_.size()), meshes[size_t(p.model)].positions, meshes[size_t(p.model)].uvs, meshes[size_t(p.model)].indices});
         }
         if (live) parts_of_.emplace(p.renderable, int(parts_.size()));
         parts_.push_back(part);
@@ -618,7 +623,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
         const auto way = [&](const gr::Vec3& v) { return gr::Vec3{r[0] * v.x + r[1] * v.y + r[2] * v.z, r[4] * v.x + r[5] * v.y + r[6] * v.z, r[8] * v.x + r[9] * v.y + r[10] * v.z}; };
         part.geometry = cut->second.first;
         const gr::Vec3 at = way(b.at) + gr::Vec3{r[3], r[7], r[11]};
-        const auto same = std::find_if(buttons_.begin(), buttons_.end(), [&](const Button& o) { return b.whole && o.place == part.place && gr::length(o.at - at) < 0.001f; });
+        const auto same = std::find_if(buttons_.begin(), buttons_.end(), [&](const Button& o) { return (b.whole || b.high.x > b.low.x) && o.place == part.place && gr::length(o.at - at) < 0.001f; });
         part.button = int(same - buttons_.begin());
         put(part);
         if (same == buttons_.end()) buttons_.push_back({part.place, at, gr::normalize(way(b.out)), b.radius});
@@ -1915,6 +1920,12 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
         for (const auto& [place, much] : lamps) if (place == p.place) {
             Emits e = places_[size_t(place)].emits;
             e.flags = much > 0 ? e.flags & ~Uint32(Emits::Off) : e.flags | Emits::Off, e.strength = std::max(e.strength, 1.0f) * much;
+            out[at - 1].emits = packed(e);
+        }
+        if (keypad_calls >= 0 && keypad_glow > 0 && keypads_[size_t(keypad_calls)].part == int(i)) { // (its numbers alone are bright in its picture)
+            Emits e = places_[size_t(p.place)].emits;
+            for (const int k : {0, 2}) e.tint[size_t(k)] *= 1 - 0.93f * keypad_glow;
+            e.strength *= 1 + 5 * keypad_glow, e.flags |= Emits::Known;
             out[at - 1].emits = packed(e);
         }
         if (live_ && places_[size_t(p.place)].lit) out[at - 1].room = room_of(p.instance.room) + kGlows;

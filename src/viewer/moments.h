@@ -17,6 +17,7 @@
 #include "viewer/stash.h"
 #include "viewer/swing.h"
 #include "viewer/things.h"
+#include "viewer/keypad.h"
 #include "viewer/touch_button.h"
 #include "viewer/veil.h"
 
@@ -39,7 +40,7 @@ public:
     void scene(LiveFrame& frame, const LiveLists& lists, const Comfort& comfort) {
         const bool own = frame.flags & LIVE_FIRST_PERSON;
         const std::string level = frame.level;
-        terminal_ = frame.terminal;
+        terminal_ = frame.terminal, pad_state_ = frame.keypad;
         if (frame.flags & LIVE_SCREEN && own) off_ = 0.3f, off_at_ = {frame.use[0], frame.use[1], frame.use[2]};
         eye_ = {frame.eye[0], frame.eye[1], frame.eye[2]};
         presses_ = frame.button && own && !(frame.flags & LIVE_FAR), far_ = frame.button && own && (frame.flags & LIVE_FAR), icon_ = frame.button || kept_ <= 0 ? gr::Vec3{frame.button_at[0], frame.button_at[1], frame.button_at[2]} : icon_; // (just pressed, it stays under the finger though the game has it off for a while)
@@ -211,7 +212,7 @@ public:
     void give_flare() { asks(ASK_GIVE), asks(ASK_HOLD); }
 // --orders "flare": the right hand lights the one it has, and throws it. "drop": lets it fall; "unlit": throws it as it is; "back": brings it to her chest; "take": first picks up the nearest one that lies about; a number: holds it for so many seconds.
     void try_flare(bool lit, float until, bool back, bool take, bool drop, float tilts = 0) { flare_tilts_ = tilts; flare_acts_ = 0, flare_drops_ = drop, flare_lights_ = lit, flare_until_ = until, flare_back_ = back, flare_takes_ = take, flare_catch_ = 0; }
-    void try_catch(int how, bool over) { flare_catch_ = how, flare_over_ = over; } // 1: tossed up and caught again; 3: at once; 2: passed to the left hand; over: taken with the hand upside down
+    void try_catch(int how, bool over) { flare_catch_ = how, flare_over_ = over; } // 1: tossed up and caught again; 3: at once; 2: passed to the left hand; 4: and back, eight times ("drop": one hand opens before the other closes); over: taken with the hand upside down
     // The game's button, pressed for her; and those it is not to hear of, as a hand is busy with something of ours.
     bool presses() const { return press_ > 0 && press_ < kPress; }
     // The nearest thing that takes her card, and whether that is in it: what the game's button does there it does by the card alone.
@@ -297,6 +298,7 @@ public:
         if (const int there = std::exchange(at_chest_, 0)) buzz = {there >> 1, 1.0f, 0.1f};
         if (lights_ >= 0) buzz = {std::exchange(lights_, -1), 0.7f, 0.12f};
         if (const int touched = screen(level, dt, hand, eye, free && comfort.hands, comfort.hand_size); touched && buzz.hand < 0) buzz = {touched - 1, 0.5f, 0.025f};
+        if (const Buzz b = keypad(level, dt, hand, eye, free && comfort.hands, comfort.hand_size); b.hand >= 0) buzz = b;
         if (const Buzz b = lever(level, dt, hand, eye, free); b.hand >= 0 && buzz.hand < 0) buzz = b; else buzz.sound = b.sound;
         if (const Buzz b = pump(level, dt, hand, eye, free); b.hand >= 0 && buzz.hand < 0) buzz = b; else if (b.sound) buzz.sound = b.sound;
         if (const Buzz b = button(level, dt, hand, eye, free, comfort.hand_size); b.hand >= 0 && buzz.hand < 0) buzz = b;
@@ -322,7 +324,7 @@ public:
             HandPose& to = level.hands[h];
             to.is = shown && comfort.hands && hand[h].is;
             to.size = comfort.hand_size;
-            to.at = at.at + (has ? gr::Vec3{} : screen_.back(h) + faces_ * button_.back(h)), to.ahead = at.y * -1.0f, to.thumb = at.z * -1.0f;
+            to.at = at.at + (has ? gr::Vec3{} : screen_.back(h) + keypad_.back(h) + faces_ * button_.back(h)), to.ahead = at.y * -1.0f, to.thumb = at.z * -1.0f;
             const bool pulls = lever_.holder() == h;
             if (pulls) { // round the bar, whichever way it was taken
                 const gr::Vec3 side = shape_.side * (gr::dot(to.thumb, shape_.side) < 0 ? -1.0f : 1.0f), ahead = to.ahead - side * gr::dot(to.ahead, side);
@@ -357,7 +359,7 @@ public:
             }
             const float grip = has || pulls || pumps || swings || climbs ? 1.0f : hand[h].grip, point = has || pulls || pumps || swings || climbs ? 1.0f : std::max(hand[h].trigger, hand[h].trigger > 0.05f ? grip : 0.0f);
             float wants[5] = {has ? 1.0f : 0.15f + 0.65f * std::max(grip, 0.5f * hand[h].trigger), 0.12f + 0.88f * point, 0.18f + 0.82f * grip, 0.22f + 0.78f * grip, 0.26f + 0.74f * grip};
-            if (const float p = has ? 0 : std::max(screen_.points(h), button_.points(h)); p > 0) { // the first finger stretched out, the others closed
+            if (const float p = has ? 0 : std::max({screen_.points(h), keypad_.points(h), button_.points(h)}); p > 0) { // the first finger stretched out, the others closed
                 constexpr float kPointing[5] = {0.7f, 0.0f, 0.85f, 0.9f, 0.9f};
                 for (int f = 0; f < 5; f++) wants[f] += (kPointing[f] - wants[f]) * p;
             }
@@ -392,21 +394,18 @@ public:
     const Swing& door() const { return door_; }
     // The button for a finger that is near.
     const TouchButton& button() const { return button_; }
-    // The terminal's screen: a ray goes to that.
+    // The terminal's screen, under a finger or a ray.
     const ScreenHands& screen() const { return screen_; }
-    bool at_screen() const { return screen_.state() > 0 && terminal_.state; }        // its button and stick are the terminal's
+    bool at_screen() const { return screen_.state() > 0 && terminal_.state; }        // the buttons and the stick are the terminal's
     const gr::Vec3& touched_at() const { return touched_at_; }
+    // The door's keypad that she is at: the middle of its numbers; how many have been pressed so far, and the last.
+    bool at_keypad() const { return pad_ >= 0; }
+    const gr::Vec3& keypad_at() const { return pad_at_; }
+    uint32_t keyed() const { return keyed_; }
+    uint32_t key() const { return key_; }
+    const std::vector<ScreenHands::Triangle>& keypad_pane() const { return pane_; }
+    const std::vector<ScreenHands::Triangle>& terminal_pane() const { return glass_; }
     uint32_t touched() const { return touched_; }                                    // how many times a terminal that is off was
-    const std::pair<int, int>& film() const { return shows_; }                        // what is on it; index below 0: nothing yet
-    // How much of the cursor is seen where the screen has no picture of ours to draw it into (it is off, or only begins).
-    float bare_cursor() const { return screen_.hand() < 0 || (terminal_.state == 2 && shows_.second >= 0) ? 0 : screen_.cursor(); }
-    ScreenMarks marks() const {
-        ScreenMarks m;
-        if (shows_.second < 0 || terminal_.state != 2) return m;
-        m.x = screen_.x(), m.y = screen_.y(), m.cursor = screen_.hand() < 0 ? 0 : screen_.cursor();
-        if (screen_.lights() && terminal_.over == 1 && terminal_.box[0] > 250 && terminal_.page == 1) std::copy_n(terminal_.box, 4, m.box.begin()); // (folders and keys shine by themselves)
-        return m;
-    }
 
     // The terminal's screen nearest to the eyes, for them to be level with (FirstPerson::screen): its middle, and the way it faces.
     static bool faces_screen(const LevelRenderer& level, const gr::Vec3& eye, float at[3], float out[2]) {
@@ -443,33 +442,62 @@ public:
 private:
     // The screen she is at: the running terminal's, or one that is off and near enough to touch. The hand (1, 2) whose finger has just touched it.
     int screen(LevelRenderer& level, float dt, const Hand (&hand)[2], const gr::Vec3& eye, bool free, float size) {
-        off_ -= dt;
         const LevelRenderer::Screen* best = nullptr;
         const gr::Vec3 about = terminal_.state ? gr::Vec3{terminal_.at[0], terminal_.at[1], terminal_.at[2]} : eye;
-        float nearest = terminal_.state ? 0.7f : 1.6f;
-        shows_ = {0, -1};
+        float nearest = terminal_.state ? 0.7f : 2.0f;
         if (free) for (const LevelRenderer::Screen& s : level.screens()) {
             const float away = gr::length(level.screen_at(s) - about);
             if (away < nearest && level.screen_shown(s)) nearest = away, best = &s;
         }
+        // The rays of one that is off are there as long as the game would have it turned on: the hand's button does that, as with anything else.
+        const bool on = best && (terminal_.state || (off_ > 0 && gr::length(level.screen_at(*best) - off_at_) < 1.2f));
+        off_ -= dt;
         glass_.clear();
         if (best) {
             level.screen_triangles(*best, found_);
             for (const auto& t : found_) glass_.push_back({t.at, t.uv});
-            if (terminal_.state) shows_ = level.screen_film(*best);
         }
-        // (One that is off is pointed at just so, as long as it can be turned on: by the hand that the game's button goes by.)
-        const bool dark = best && !terminal_.state && off_ > 0 && gr::length(level.screen_at(*best) - off_at_) < 1.2f, on = terminal_.state || dark;
         ScreenHands::Hand hands[2];
         for (int h = 0; h < 2; h++) {
             HandPose as;
             as.is = hand[h].is, as.at = hand[h].at.at, as.ahead = hand[h].at.y * -1.0f, as.thumb = hand[h].at.z * -1.0f, as.size = size;
-            hands[h] = {hand[h].is, things_.held(h) < 0 && card_.holder() != h, hand[h].press, hand[h].from, hand[h].along, hand[h].at.at, !dark || h == 1};
+            hands[h] = {hand[h].is, things_.held(h) < 0 && card_.holder() != h, hand[h].at.at, on, hand[h].press, hand[h].from, hand[h].along};
             if (hand[h].is && level.hand_rig().ready() && best) hands[h].tip = level.hand_rig().tip(h, as, 1);
         }
-        screen_.frame(dt, glass_, eye, on, hands);
+        screen_.frame(dt, glass_, eye, hands);
         if (screen_.tapped() && !terminal_.state) touched_++, touched_at_ = screen_.end(), std::printf("moment: a terminal touched\n");
         return screen_.tapped() ? screen_.tapper() + 1 : 0;
+    }
+    // The keypad nearest to her, if it wants numbers. She need not have been told them, as the game has it: whoever knows them can press them.
+    Buzz keypad(LevelRenderer& level, float dt, const Hand (&hand)[2], const gr::Vec3& eye, bool free, float size) {
+        const int was = std::exchange(pad_, -1);
+        float nearest = was >= 0 ? 1.7f : 1.5f;
+        const auto& all = level.keypads();
+        for (size_t i = 0; free && i < all.size(); i++)
+            if (const float away = gr::length(level.screen_at(all[i]) - eye); away < nearest && level.screen_shown(all[i])) nearest = away, pad_ = int(i);
+        if (pad_ != was) keypad_.clear();
+        pane_.clear(), level.keypad_calls = -1;
+        if (pad_ < 0) return {};
+        pad_at_ = level.screen_at(all[size_t(pad_)]);
+        if (pad_state_ == Keypad::None) { keypad_.clear(); return {}; } // (another kind, or the game has not come to it)
+        level.screen_triangles(all[size_t(pad_)], found_);
+        for (const auto& t : found_) pane_.push_back({t.at, t.uv});
+        ScreenHands::Hand hands[2];
+        for (int h = 0; h < 2; h++) {
+            HandPose as;
+            as.is = hand[h].is, as.at = hand[h].at.at, as.ahead = hand[h].at.y * -1.0f, as.thumb = hand[h].at.z * -1.0f, as.size = size;
+            hands[h] = {hand[h].is, things_.held(h) < 0 && card_.holder() != h, hand[h].at.at};
+            if (hand[h].is && level.hand_rig().ready()) hands[h].tip = level.hand_rig().tip(h, as, 1);
+        }
+        const bool pressed = keypad_.frame(dt, pad_state_, !known_pads_.contains(pad_), pane_, eye, hands);
+        level.keypad_calls = pad_, level.keypad_glow = keypad_.glow();
+        if (!pressed) return {};
+        known_pads_.insert(pad_);
+        const bool hears = pad_state_ == Keypad::Waits || pad_state_ == Keypad::Takes;
+        std::printf("moment: %d pressed on a keypad%s\n", keypad_.key(), hears ? "" : ", for nothing");
+        if (!hears) return {keypad_.hand(), 0.25f, 0.02f};
+        keyed_++, key_ = uint32_t(keypad_.key());
+        return {keypad_.hand(), 0.6f, 0.03f, "KEYPAD_key_press"};
     }
     // The lever nearest to her, if the game says that its locker can be used. (Its icon is at the locker's foot.) As she comes in a suit it lets go the door of the side
     // that has none, and she opens that; only then is the game told, which does all of it by itself. Else the lever alone does it.
@@ -648,12 +676,12 @@ private:
         return {};
     }
     void begin() {
-        pickups_.clear(), picked_.fill(0), near_her_ = {}, at_belt_[0] = at_belt_[1] = false, lesson_.clear(), lesson_hand_ = -1, lever_.clear(), door_.clear(), pump_.clear(), called_ = true, counts_ = 0, pulled_ = 0, changes_ = skips_ = fades_ = false, off_ = 0, button_.clear(), presses_ = false;
+        pickups_.clear(), picked_.fill(0), near_her_ = {}, at_belt_[0] = at_belt_[1] = false, lesson_.clear(), lesson_hand_ = -1, lever_.clear(), door_.clear(), pump_.clear(), called_ = true, counts_ = 0, pulled_ = 0, changes_ = skips_ = fades_ = false, button_.clear(), presses_ = false;
         veil_.begin(), given_ = false, gives_ = 0;
         blink_.reset(), lid_.reset(), used_.clear(), first_ = {};
         falls_ = fell_ = landed_ = false, sounds_.clear();
         woke_ = lay_ = lies_ = dressing_ = dressed_ = keeps_ = stands_ = up_ = was_first_ = stays_ = scripted_ = back_ = was_own_ = here_ = false;
-        screen_.clear();
+        screen_.clear(), keypad_.clear(), known_pads_.clear(), pad_ = -1;
         card_ = {}, slot_ = spent_ = -1, press_ = 0, things_.clear(), based_.clear();
         asks_.clear(), flare_ = swaps_ = swap_hand_ = lights_ = -1, lets_go_ = flare_near_ = false, landing_ = unlit_ = -1, stows_ = 0, burning_.clear(), forgets_ = true, was_fire_ = -1, bare_ = false;
     }
@@ -665,6 +693,13 @@ private:
         pickups(level, dt, free);
         const int shown = carries_.is && flares_ ? level.held_flare() : -1;
         things_.all.resize(loose.size()), based_.resize(loose.size()); // (pickups are added to them as they are come upon)
+        // The game uses its few models of a flare again and again, with the cap or without, so one of them can be in more than one of these. The ones a hand has, or that are seen at a hand
+        // in place of the game's, are no other thing's: else what lay there once is there again, at the game's own hand.
+        std::vector<int> ours;
+        const auto at_hand = [&](int i) { return things_.all[size_t(i)].out || i == shown || i == was_fire_ || (stows_ > 0 && i == stowed_); };
+        const auto look_ours = [&] { ours.clear(); for (size_t i = 0; i < loose.size(); i++) if (at_hand(int(i))) ours.insert(ours.end(), loose[i].places.begin(), loose[i].places.end()); };
+        const auto anothers = [&](int i) { return !at_hand(i) && std::any_of(loose[size_t(i)].places.begin(), loose[size_t(i)].places.end(), [&](int p) { return std::find(ours.begin(), ours.end(), p) != ours.end(); }); };
+        look_ours();
         const auto stand = [](const float* r) { return Stand{{r[3], r[7], r[11]}, gr::normalize({r[0], r[4], r[8]}), gr::normalize({r[1], r[5], r[9]}), gr::normalize({r[2], r[6], r[10]})}; };
         for (size_t i = 0; i < loose.size(); i++) {
             Things::Thing& t = things_.all[i];
@@ -673,6 +708,7 @@ private:
             t.shown = std::any_of(loose[i].places.begin(), loose[i].places.end(), [&](int p) { return level.place_shown(p); });
             if (const auto it = pickups_.find(int(i)); it != pickups_.end()) t.shown = t.shown && it->second.listed && it->second.gone <= 0;
             if (int(i) == shown || int(i) == was_fire_ || (stows_ > 0 && int(i) == stowed_)) t.shown = false; // (it is given, not taken; or it is in her pockets by now)
+            if (t.shown && anothers(int(i))) { t.shown = false; if (flare_catch_ || flare_acts_ >= 0) std::printf("ghost: %d kept away, %s\n", int(i), loose[i].name.c_str()); }
             if (documents(loose[i], t)) t.shown = t.shown && !given_ && presses_ && gr::length(icon_ - kDocuments) < 0.5f, t.kept = true; // (as soon as the game would have them taken)
         }
         fit(level, eye, hand, size, shown);
@@ -690,6 +726,7 @@ private:
         const int teacher = lesson_hand_ < 0 ? -1 : things_.held(lesson_hand_);
         lesson_.frame(dt, teacher, teacher < 0 ? eye : things_.all[size_t(teacher)].at().at, eye, eye - gr::Vec3{0, kChest, 0} + ahead * 0.14f, teacher >= 0 && at_belt_[lesson_hand_], call_.beat()); // (the spot: before her, not in her)
         flare(level, shown, hand, dt);
+        look_ours();
         for (size_t i = 0; i < loose.size(); i++) {
             const Things::Thing& t = things_.all[i];
             std::vector<Based>& based = based_[i];
@@ -703,7 +740,7 @@ private:
                 based.clear();
                 continue;
             }
-            if (!t.out) { based.clear(); if (!things_.shows(int(i)) && !(calls_ && t.shown && keeps(int(i)))) continue; }
+            if (!t.out) { based.clear(); if (!things_.shows(int(i)) && !(calls_ && t.shown && keeps(int(i)))) continue; if (anothers(int(i))) { if (flare_catch_) std::printf("ghost: %s\n", loose[i].name.c_str()); continue; } }
             if (t.out && based.empty()) {
                 for (const int p : loose[i].places) { // (a level may have two of it in one place, one of them hidden)
                     based.push_back({level.place_shown(p), {}});
@@ -726,6 +763,10 @@ private:
                 level.elsewhere.push_back(e);
             }
         }
+        // (The one the game has in her hand is hidden, too, for as long as no hand of the player's has it yet: it would hang in the air before her.)
+        if (shown >= 0 && flare_ < 0) for (const int p : loose[size_t(shown)].places)
+            if (std::none_of(level.elsewhere.begin(), level.elsewhere.end(), [&](const LevelRenderer::Elsewhere& e) { return e.place == p; })) { if (level.place_shown(p) && flare_catch_) std::printf("hers hidden: at none\n"); hide(level, p); }
+        if (flare_catch_) for (size_t i = 0; i < level.elsewhere.size(); i++) for (size_t k = 0; k < i; k++) if (level.elsewhere[i].place == level.elsewhere[k].place) std::printf("twice: place %d, %.2f m apart\n", level.elsewhere[i].place, double(gr::length(gr::Vec3{level.elsewhere[i].rows[3] - level.elsewhere[k].rows[3], level.elsewhere[i].rows[7] - level.elsewhere[k].rows[7], level.elsewhere[i].rows[11] - level.elsewhere[k].rows[11]})));
         return took;
     }
 
@@ -751,6 +792,14 @@ private:
     }
     // Where the game has a thing, by its box's middle.
     static Stand lies(const LevelRenderer& level, const LevelRenderer::Loose& l) { Stand s = stand_of(level.place_rows(l.places[0])); s.at = s.point(l.middle); return s; }
+    // The same for one of the game's that is seen as another of its kind, by the middle of that: with its cap off it is shorter, and what burns at its end would be off by half of that.
+    static Stand lies(const LevelRenderer& level, const LevelRenderer::Loose& l, const LevelRenderer::Loose& as) {
+        const auto it = std::find_if(l.places.begin(), l.places.end(), [&](int p) { return !level.is_cap(p); }); // (the cap goes its own way as the game strikes one)
+        if (l.name != as.name || it == l.places.end()) return lies(level, l);
+        Stand s = stand_of(level.place_rows(*it));
+        s.at = s.point(as.middle);
+        return s;
+    }
     // Those thrown. Each is ours from the hand to where it lies, and can be taken again and thrown again; the game's own burns under it, counted, heard and found by
     // whoever looks for one, and what it shows of light and smoke is seen at ours. So nothing jumps as one goes over to the other.
     void burning(LevelRenderer& level, float dt) {
@@ -930,7 +979,7 @@ private:
         }
         if (landing_ < 0 && !carries_.is && (thrown_ += dt) > 0.05f) { things_.forget(flare_), flare_ = -1; return; } // (it has burnt down)
         if (shown < 0) return;
-        level.along.push_back(move(lies(level, loose[size_t(shown)]), things_.all[size_t(flare_)].now, things_.all[size_t(flare_)].hand >= 0, carries_.begins > 0 ? LevelRenderer::Move::Begins : LevelRenderer::Move::All));
+        level.along.push_back(move(lies(level, loose[size_t(shown)], loose[size_t(flare_)]), things_.all[size_t(flare_)].now, things_.all[size_t(flare_)].hand >= 0, carries_.begins > 0 ? LevelRenderer::Move::Begins : LevelRenderer::Move::All));
         if (shown != flare_) for (const int p : loose[size_t(shown)].places) hide(level, p);
     }
     // For --orders "flare": held before her, lit, swung, let go.
@@ -958,12 +1007,18 @@ private:
             hand[1].at.at = hand[1].from = flare_from_ + (hand[1].at.at - flare_from_) * up;
         }
         if (flare_over_ && t < 1.2f) hand[1].at.y = hand[1].at.y * -1.0f, hand[1].at.z = hand[1].at.z * -1.0f;
-        if (flare_catch_) {
+        if (flare_catch_ && !(flare_takes_ && t < flare_until_)) {
             const float since = t - flare_until_;
             const gr::Vec3 rests = eye - gr::Vec3{0, 0.25f, 0} + ahead * 0.35f, side = gr::cross({0, 1, 0}, ahead);
             Hand& first = hand[1];
             first.at.at = first.from = rests, first.grip = t > 0.5f || things_.held(1) >= 0 ? 1.0f : 0.0f;
-            if (flare_catch_ == 2) { // the left hand comes to it, closes, and goes aside with it as the right one opens
+            if (flare_catch_ == 4) { // from hand to hand and back, one time after the other
+                const float f = since < 0 ? 9.0f : std::fmod(since, 2.0f), apart = 0.02f + 0.16f * std::clamp(std::abs(f - 0.4f) / 0.4f, 0.0f, 1.0f);
+                const int to = since < 0 ? 1 : int(since / 2) & 1; // (the left one first)
+                Hand& other = hand[0] = first;
+                first.at.at = first.from = rests - side * apart, other.at.at = other.from = rests + side * apart - gr::Vec3{0, 0.02f, 0};
+                hand[to].grip = f > (flare_drops_ ? 0.5f : 0.4f) && t > 0.5f ? 1.0f : 0.0f, hand[to ^ 1].grip = f < (flare_drops_ ? 0.38f : 0.55f) ? 1.0f : 0.0f, other.trigger = 0;
+            } else if (flare_catch_ == 2) { // the left hand comes to it, closes, and goes aside with it as the right one opens
                 Hand& other = hand[0] = first;
                 other.at.at = other.from = rests + side * (0.3f * std::clamp(std::abs(since) / 0.4f, 0.0f, 1.0f)) - gr::Vec3{0, 0.02f, 0}, other.grip = since > 0 ? 1.0f : 0.0f, other.trigger = 0;
                 if (since > 0.15f) first.grip = 0;
@@ -984,7 +1039,7 @@ private:
                     else if (h == 1 || flare_catch_ == 2) std::printf("catch: %.2f s, the %s hand has none (landing %d, swaps %d, burning %zu, lit %d)\n", double(since), h ? "right" : "left", landing_, swaps_, burning_.size(), int(carries_.lit));
             }
         }
-        if (t > flare_until_ + (flare_catch_ ? 5.0f : 1.5f)) flare_acts_ = -1, flare_catch_ = 0, flare_over_ = false;
+        if (t > flare_until_ + (flare_catch_ ? 5.0f : 1.5f) + (flare_catch_ == 4 ? 11 : 0)) flare_acts_ = -1, flare_catch_ = 0, flare_over_ = false;
     }
 
     // What of the level the game would have her take along: things like the others for a hand.
@@ -1192,9 +1247,16 @@ private:
     bool presses_ = false;   // the game's button there can be pressed
     gr::Vec3 icon_{1e9f, 0, 0}, faces_;
     ScreenHands screen_;
+    float off_ = 0;                            // a terminal that is off can be turned on: for so long yet, unless it is said again;
+    gr::Vec3 off_at_{};                        // its icon
+    Keypad keypad_;
+    int pad_ = -1;                             // which of the level's she is at
+    uint32_t pad_state_ = 0, keyed_ = 0, key_ = 0; // LiveFrame::keypad
+    gr::Vec3 pad_at_;
+    std::set<int> known_pads_;                 // some number of it has been pressed
+    std::vector<ScreenHands::Triangle> pane_;
     std::vector<ScreenHands::Triangle> glass_;
     std::vector<LevelRenderer::ScreenTriangle> found_;
-    std::pair<int, int> shows_{0, -1};
     LiveTerminal terminal_{};
     uint32_t touched_ = 0;
     gr::Vec3 touched_at_;
@@ -1239,8 +1301,6 @@ private:
     float press_ = 0, acts_ = -1;
     int shines_ = 0;                      // what has to be found, now: a lever, a door
     bool far_ = false;                    // what icon_ is at can be used once she is nearer
-    float off_ = 0;                       // a terminal that is off can be turned on: for so long yet, unless it is said again;
-    gr::Vec3 off_at_{};                   // its icon
 };
 
 } // namespace iso

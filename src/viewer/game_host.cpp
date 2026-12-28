@@ -40,7 +40,10 @@ GameHost& GameHost::start(const std::string& libraries, const std::string& playe
         if (give && screen) give(screen), screen_shown = reinterpret_cast<decltype(screen_shown)>(dlsym(player_parts, "player_screen_shown"));
         say_wheel = reinterpret_cast<decltype(say_wheel)>(dlsym(player_parts, "player_wheel")), wheel_is_seen = reinterpret_cast<decltype(wheel_is_seen)>(dlsym(player_parts, "player_wheel_seen"));
     }
-    if (!say_pad) say_pad = reinterpret_cast<decltype(say_pad)>(dlsym(library, "player_pad")); // (on the PC it is all one)
+    if (!say_pad) { // (on the PC it is all one)
+        say_pad = reinterpret_cast<decltype(say_pad)>(dlsym(library, "player_pad"));
+        if (const auto films = reinterpret_cast<void (*)(void (*)(const LiveFilm*, int, int, const uint8_t*))>(dlsym(library, "player_films"))) films(film);
+    }
     given[0] = "game", given[1] = libraries, given[2] = player;
     pthread_attr_t a;
     pthread_attr_init(&a);

@@ -144,7 +144,7 @@ TEST(uses_are_what_the_hand_points_at_and_the_eyes_could_reach) {
     const float eye[3] = {0, 1.6f, 0}, looks[3] = {0, 0, 1};
     std::memcpy(w.at(kEyes + 0xC0), eye, 12), std::memcpy(w.at(kEyes + 0xD0), looks, 12);
     LiveHead h{};
-    h.on = h.points = 1, h.hand[1] = 1.2f, h.along[2] = 1;
+    h.on = 1, h.points = 2, h.hand[1][1] = 1.2f, h.along[1][2] = 1;
     bool walled = false;
     auto frame = [&] { // the game's part: what its rays meet
         game_head(&h), own_uses();
@@ -166,20 +166,34 @@ TEST(uses_are_what_the_hand_points_at_and_the_eyes_could_reach) {
     };
     float at[3] = {};
     CHECK(frame() == 3 && own_dark(at) && at[2] == 2);
-    h.along[0] = 0.62f, h.along[2] = 0.785f;
+    h.along[1][0] = 0.62f, h.along[1][2] = 0.785f;
     CHECK(frame() == 9 && !own_dark(at) && at[0] == 1.5f); // (where it is, all the same)
-    h.along[0] = -0.6f, h.along[2] = 0.8f;
+    h.along[1][0] = -0.6f, h.along[1][2] = 0.8f;
     CHECK(frame() == -1);
-    h.along[0] = 0, h.along[2] = 1, h.card = 1, h.slot[0] = 0.3f, h.slot[1] = 0.9f, h.slot[2] = 2; // (it takes her card)
+    h.along[1][0] = 0, h.along[1][2] = 1, h.card = 1, h.slot[0] = 0.3f, h.slot[1] = 0.9f, h.slot[2] = 2; // (it takes her card)
     CHECK(frame() == -1);
     h.slot[1] = 1.5f; // (what is under the slot does not)
     CHECK(frame() == 3);
+    // The left hand's at something and the right one at nothing: it has the pointer, and keeps it as the right one comes to something, too;
+    const auto points = [&](int k, float x, float z) { h.along[k][0] = x, h.along[k][2] = z; };
+    h.card = 0, h.points = 3, h.hand[0][1] = 1.2f, points(0, 0.62f, 0.785f), points(1, -0.6f, 0.8f);
+    CHECK(frame() == 9 && own_used_is() == (LIVE_LEFT | LIVE_AT_LEFT));
+    points(1, 0, 1);
+    CHECK(frame() == 9 && own_used_is() == (LIVE_LEFT | LIVE_AT_LEFT | LIVE_AT_RIGHT));
+    h.wants = 2; // until that one's button is pressed,
+    CHECK(frame() == 3 && own_used_is() == (LIVE_AT_LEFT | LIVE_AT_RIGHT));
+    h.wants = 0;
+    CHECK(frame() == 3);
+    points(1, -0.26f, 0.966f); // or is by far the truer one.
+    CHECK(frame() == 9 && own_used_is() & LIVE_LEFT);
+    h.card = 1, h.points = 2, points(1, 0, 1);
+    CHECK(frame() == 3 && own_used_is() == LIVE_AT_RIGHT);
     walled = true;
     const auto began = std::chrono::steady_clock::now();
     int still = 0;
     while (std::chrono::steady_clock::now() - began < std::chrono::milliseconds(700)) { still = frame(); std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
     CHECK(still == -1);
-    h.along[2] = -1, h.card = 2, h.slot[1] = 0.9f; // (the card is in, wherever the hand is)
+    h.along[1][2] = -1, h.card = 2, h.slot[1] = 0.9f; // (the card is in, wherever the hand is)
     CHECK(frame() == 3);
     h.on = 0, game_head(&h), own_uses(); // (no headset: the game's own way)
     CHECK(own_used() == 0 && is(3) == 0x97 && is(9) == 7);
@@ -214,7 +228,7 @@ TEST(a_button_for_a_finger_is_told_and_not_pointed_at) {
     w.put(use + 0xA6, uint8_t(0x87)), w.put(use + 0x58, 0x447656CDu), w.put(use + 0x5C, 0xE22CEC2Eu);
     CHECK(by_touch(use));
     LiveHead h{};
-    h.on = h.points = 1, h.hand[1] = 1.2f, h.along[2] = 1;
+    h.on = 1, h.points = 2, h.hand[1][1] = 1.2f, h.along[1][2] = 1;
     game_head(&h), own_uses(), w.put(kUses + 0x2C088, -1), own_uses_after();
     CHECK(own_used() == 0);
     LiveFrame f;

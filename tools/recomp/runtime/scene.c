@@ -176,7 +176,7 @@ int scene_read(LiveFrame* f, LiveLists* lists) {
     const uint64_t player = own_player();
     own_drawn(f->seconds);
     f->loads = own_loads();
-    f->terminal = *terminal_now();
+    f->terminal = *terminal_now(), f->keypad = keypad_now();
     if (player) {
         const uint64_t own = AT(uint64_t, player + 0x8D0);
         if (own) own_first = AT(uint32_t, own + 0x114) / 48, own_count = AT(uint32_t, own + 0x130);

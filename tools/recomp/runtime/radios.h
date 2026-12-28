@@ -10,12 +10,20 @@ static const uint32_t radios[] = {
     0xABD54BAB, 0xAC5299C4, 0xAF9BE129, 0xB610F91E, 0xBC86089B, 0xBF927E27, 0xC5173EDB, 0xCA0AE5A6, 0xD2ECB439, 0xDB557F63,
     0xDDA553B4, 0xE71E1896, 0xEDF23007, 0xF8296F61, 0xFB47CB5D, 0xFEBDA1AF,
 };
-static int is_radio(uint32_t where) {
-    int from = 0, to = (int)(sizeof radios / sizeof *radios);
+// The tape recorders with a log on them, the same way (ARCHETYPES\GAMEPLAY\PICKUPS\LOGS\AUDIOLOG_RECORDER, its USE 3e5cf73d): 27, in order.
+static const uint32_t recorders[] = {
+    0x1C6CCE5B, 0x2093EC52, 0x2589C3C1, 0x391E1143, 0x48FDE0AE, 0x4A390234, 0x51701B0D, 0x593CD392, 0x614362A5, 0x6888AAA4,
+    0x6B670945, 0x7D1718AA, 0x81D6F747, 0x88AEDE89, 0x9D5B84CA, 0xA21D1650, 0xA4F2C641, 0xAE56C7DA, 0xAEAE6050, 0xD351A84B,
+    0xD7E599DE, 0xDDBA3EA9, 0xDEFCF488, 0xE3285ECB, 0xE789B6D6, 0xF11AD875, 0xFE60DBC9,
+};
+static int is_in(const uint32_t* list, int to, uint32_t where) {
+    int from = 0;
     while (from < to) {
         const int half = (from + to) / 2;
-        if (radios[half] == where) return 1;
-        if (radios[half] < where) from = half + 1; else to = half;
+        if (list[half] == where) return 1;
+        if (list[half] < where) from = half + 1; else to = half;
     }
     return 0;
 }
+static int is_radio(uint32_t where) { return is_in(radios, (int)(sizeof radios / sizeof *radios), where); }
+static int is_recorder(uint32_t where) { return is_in(recorders, (int)(sizeof recorders / sizeof *recorders), where); }

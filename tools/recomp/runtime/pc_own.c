@@ -212,7 +212,7 @@ static int draws_told(void) { // (and whether it is to be done: draws:N is, for 
 }
 typedef void (*Draws)(long, long, long, long, long, long, long, long, long, long);
 static Draws reals[32];
-#define SLOT(n) static void draws_##n(long a, long b, long c, long d, long e, long f, long g, long h, long i, long j) { if (all_drawn || draws_told()) reals[n](a, b, c, d, e, f, g, h, i, j); }
+#define SLOT(n) static void draws_##n(long a, long b, long c, long d, long e, long f, long g, long h, long i, long j) { if (all_drawn || pc_film_drawn() || draws_told()) reals[n](a, b, c, d, e, f, g, h, i, j); }
 SLOT(0) SLOT(1) SLOT(2) SLOT(3) SLOT(4) SLOT(5) SLOT(6) SLOT(7) SLOT(8) SLOT(9) SLOT(10) SLOT(11) SLOT(12) SLOT(13) SLOT(14) SLOT(15)
 SLOT(16) SLOT(17) SLOT(18) SLOT(19) SLOT(20) SLOT(21) SLOT(22) SLOT(23) SLOT(24) SLOT(25) SLOT(26) SLOT(27) SLOT(28) SLOT(29) SLOT(30) SLOT(31)
 static void draws_nothing(void) {}
@@ -221,7 +221,7 @@ static void* drawn(const char* name, void* real) { // (one for each, as each has
                                     draws_16, draws_17, draws_18, draws_19, draws_20, draws_21, draws_22, draws_23, draws_24, draws_25, draws_26, draws_27, draws_28, draws_29, draws_30, draws_31};
     static const char* names[32];
     static int n;
-    if (strncmp(name, "glDraw", 6) && !getenv("ISO_DRAWS")) return (void*)draws_nothing;
+    if (strncmp(name, "glDraw", 6) && !getenv("ISO_DRAWS") && !getenv("ISO_FILMS")) return (void*)draws_nothing;
     for (int i = 0; i < n; i++) if (!strcmp(names[i], name)) return (void*)slots[i];
     if (n == 32) return SAY("%s is never done\n", name), (void*)draws_nothing;
     names[n] = strdup(name), reals[n] = (Draws)real;
@@ -230,6 +230,7 @@ static void* drawn(const char* name, void* real) { // (one for each, as each has
 __attribute__((visibility("default"))) void* SDL_GL_GetProcAddress(const char* name) {
     static void* (*real)(const char*);
     if (!real) real = (void* (*)(const char*))dlsym(RTLD_NEXT, "SDL_GL_GetProcAddress");
+    if (viewer >= 0 && getenv("ISO_FILMS") && !strcmp(name, "glTextureView")) return pc_films_view(real(name));
     const int draws = !strncmp(name, "glDraw", 6) && strncmp(name, "glDrawBuffer", 12);
     return viewer >= 0 && (draws || !strncmp(name, "glMultiDraw", 11) || !strncmp(name, "glDispatchCompute", 17) || !strncmp(name, "glBlitFramebuffer", 17)) && (!getenv("ISO_DRAWS") || !strcmp(getenv("ISO_DRAWS"), "later")) ? drawn(name, real(name)) : real(name);
 }
@@ -254,5 +255,6 @@ void pc_own_begin(void) {
     terminal_begin(guest_call_with), ladder_begin(guest_call_with), carried_begin(guest_call_with, guest_floats), wheel_begin(guest_first), jump_begin(guest_call_with, saves_aside), sounds_begin(guest_call_with);
     pthread_t t;
     pthread_create(&t, NULL, listens, NULL);
+    pc_films_begin();
     SAY("the viewer is there\n");
 }

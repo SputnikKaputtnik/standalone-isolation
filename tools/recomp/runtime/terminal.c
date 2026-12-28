@@ -6,6 +6,8 @@
 #include "own_view.h"
 #include "radios.h"
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define AT(type, address) (*(type*)(uintptr_t)(address))
@@ -24,6 +26,8 @@ enum { PUSH = 0x77EF54E0, FENCE = 0x48A8EE82, PUSH_ASKED = (int)0xB96C0FC4, PUSH
 // A generator in a wall, whose lever is pumped three times and whose button then starts it: AYZ\CONTROLS\WALL_GENERATOR. It has a counter of three, which lights a lamp and sounds for each.
 enum { GEN = (int)0xA493A82B, GEN_ICON = 0x65FD8C1C, GEN_BUSY = (int)0xCEDDCC0B, GEN_COUNT = 0x064CC972, GEN_STEP = (int)0xE19E0D96, GEN_PUSH = 0x3CE2272D, GEN_FIRST = (int)0x85A15F2E, GEN_PILOT = 0x339DB392, GEN_MAP = (int)0xDDF82717, GEN_BEEPS = 0x7213BA62, GEN_ACT = 0x381C9B9D };
 enum { UP = 0x539D4314, UNDER = (int)0xBACA1CEE, AT_LIMIT = 0x39BE64DA, OVER = 0x369A29E8, AGAIN = 0x3AC0B851, TRIGGER = (int)0xD9D0CA29, STARTED = (int)0xFBB3171D, ENDED = 0x050A8E4E, SUCCESS = (int)0xDE4F553F };
+// A door's keypad, or what takes a card there: ARCHETYPES\GAMEPLAY\KEYPADKEYCARD. (Only the numbers' way through it is changed: a card goes as it did.)
+enum { PAD = 0x2B7753F2, PAD_FILM = (int)0xCC0BFD4F, PAD_USED = 0x08CB14C9, PAD_ENDS = (int)0xC23513AC, PAD_HUD = (int)0x95B2B3C7, ON_TRUE = (int)0x91D86A0D, STOP_USE = 0x04004FE5 };
 typedef struct { uint32_t to, kind, what; } End; // (to 0: as it was)
 static const struct { uint32_t script, from, when, to; End instead; uint32_t of, at; } links[] = { // (of, at: from whom and when instead, if not 0)
     // As its icon is used: not the animation (an "Interaction" with its two switches, and the character's part), nor the camera, nor what follows her aim. A flag is put down once more instead.
@@ -32,6 +36,10 @@ static const struct { uint32_t script, from, when, to; End instead; uint32_t of,
     {SCRIPT, GATE, LEFT, 0x5316FCA4, {ICON, 0, ENABLE}}, {SCRIPT, GATE, LEFT, 0x93F931EA, {0x7C68AF63, 0, 0}},
     // The shower's button, pressed by her own finger: not the animation at whose end the switch is thrown, but the switch; and the interface is not put away.
     {SHOWER, SHOWER_ICON, SHOWER_USED, 0xB27B202F, {SHOWER_SWITCH, 0, 0x539D4314}}, {SHOWER, SHOWER_ICON, SHOWER_USED, SHOWER_HUD, {SHOWER_HUD, 0, 0xC9AE9127}},
+    // A keypad: as it is used its film hears numbers at once, not at the end of putting her weapon away, an animation and a camera; and as that is over she is not said to be
+    // busy with it, instead of being shown to aim; with which the interface is as before.
+    {PAD, 0x83897F62, (uint32_t)ON_TRUE, 0x02F9BB29, {(uint32_t)PAD_FILM, 0, (uint32_t)TRIGGER}}, {PAD, 0xE72677CA, (uint32_t)PUSH_GRIPS, 0x0FFB5016, {PAD_USED, 0, STOP_USE}},
+    {PAD, (uint32_t)PAD_ENDS, (uint32_t)PUSH_GRIPS, 0xA7DE8870, {(uint32_t)PAD_HUD, 0, 0x73ADC603}},
     // A vent: as she steps on the floor before it, the barrier in its opening is not put up, so that she can walk in as she can walk out; and once she is inside,
     // she is told to be in a vent there, not at the end of the animation of climbing in. (What that link did is done as she steps on that floor, too.)
     {(uint32_t)VENT, VENT_BEFORE, (uint32_t)BOX_ENTERED, VENT_BARRIER, {VENT_BARRIER, 0, DISABLE}}, {(uint32_t)VENT, (uint32_t)VENT_INSIDE, (uint32_t)ENTERED, 0x3541C1CF, {(uint32_t)VENT_ITSELF, 0, (uint32_t)ENTER}},
@@ -57,7 +65,7 @@ int terminal_script(uint8_t* data, size_t size) {
     for (int pass = 0; pass < 2; pass++)
         for (size_t at = 0; at + 32 <= size; at += 4) {
             const uint32_t script = word(data + at);
-            if (script != SCRIPT && script != SHOWER && script != (uint32_t)VENT && script != (uint32_t)GEN && !(fence && script == PUSH)) continue;
+            if (script != SCRIPT && script != SHOWER && script != (uint32_t)VENT && script != (uint32_t)GEN && script != PAD && !(fence && script == PUSH)) continue;
             uint8_t* const d = data + at;
             const uint32_t from = word(d + 8), when = word(d + 16), to = word(d + 20), kind = word(d + 24), what = word(d + 28);
             for (int i = 0; i < LINKS; i++) {
@@ -152,7 +160,7 @@ static LiveTerminal now;
 const LiveTerminal* terminal_now(void) { return &now; }
 static int opened;                 // a folder of it is
 static int part;                   // which of its two parts is shown
-static int page_was = -1, shows = -1, lit = -1; // what the page was; the folder and the key that shine because they are pointed at
+static int page_was = -1, lit = -1; // what the page was; the key that a finger is on
 static uint32_t touching;          // how the hand was at it
 static float grabbed;              // where the page is held (down the stage), below 0: it is not
 static float roll;
@@ -239,24 +247,17 @@ static void touch(uint64_t it, const LiveHead* h, const float eye[3]) {
             if (in(kPage, x, y)) over(kPage, 2);
         }
     }
-    // The folder a ray points at shines (a finger only presses). With none open the film goes there; with one open it only looks so, and stays where it is.
-    if (!opened && folder >= 0 && (h->ray || pressed)) for (int k = 0; k < count && k < 4 && (at + k) % count != folder; k++) keys[n++] = KEY_DOWN;
-    if (opened) {
-        const int to = h->ray && folder != at ? folder : -1;
-        if (to != shows) { if (shows >= 0 && shows != at) shine(&list, "folder_entry_mc_", shows, "idle"); if (to >= 0) shine(&list, "folder_entry_mc_", to, "highlight"); }
-        shows = to;
-    }
+    if (!opened && folder >= 0 && pressed) for (int k = 0; k < count && k < 4 && (at + k) % count != folder; k++) keys[n++] = KEY_DOWN;
     if (folder >= 0 && pressed) {
         if (opened && folder != at) {
             keys[n++] = KEY_B;
             for (int k = 0; k < 4 && (at + k) % count != folder; k++) keys[n++] = KEY_DOWN;
-            shows = -1;
         }
         if (!opened || folder != at) keys[n++] = KEY_A, opened = 1, part = 0; // (one that is locked does not open: seen below)
     }
     static int struck;
     if (pressed) struck = digit;
-    const int shown = h->ray || (held && digit == struck) ? digit : -1; // (a key that a finger is on, for as long as it is)
+    const int shown = held && digit == struck ? digit : -1; // (a key that a finger is on, for as long as it is)
     if (is == KEYS && (shown != lit || (digit >= 0 && pressed))) {
         Value pad;
         if (member(&page, "keycode_root_mc", &pad)) {
@@ -323,7 +324,7 @@ int by_hand(const LiveHead* h, uint64_t record, int which) {
     return 0;
 }
 int is_locker(uint64_t record) { return AT(uint32_t, record + 0x58) == SUIT_ICON; }
-int by_touch(uint64_t record) { return is_fence(record) || AT(uint32_t, record + 0x58) == SUIT_ICON || (AT(uint32_t, record + 0x58) == BUTTON_ICON && (AT(uint32_t, record + 0x5C) == (uint32_t)SHOWER_WHERE || AT(uint32_t, record + 0x5C) == (uint32_t)DOCUMENTS_WHERE || is_radio(AT(uint32_t, record + 0x5C)) || is_generator(AT(uint32_t, record + 0x5C)))); }
+int by_touch(uint64_t record) { return is_fence(record) || AT(uint32_t, record + 0x58) == SUIT_ICON || (AT(uint32_t, record + 0x58) == BUTTON_ICON && (AT(uint32_t, record + 0x5C) == (uint32_t)SHOWER_WHERE || AT(uint32_t, record + 0x5C) == (uint32_t)DOCUMENTS_WHERE || is_radio(AT(uint32_t, record + 0x5C)) || is_recorder(AT(uint32_t, record + 0x5C)) || is_generator(AT(uint32_t, record + 0x5C)))); }
 // (ARCHETYPES\TRAVERSAL\VENT_Y075: to climb in once its iris is open, and what it says while it has no power or is locked. The game shows the first only
 // as she stands on the floor before it, open; used, a scripted animation takes her in, and until then a barrier keeps her out. Here there is neither: see its links above.)
 enum { VENT_ICON = 0x046A82A5, VENT_POWER = 0x50096612, VENT_LOCK = (int)0xE8767FC5 };
@@ -421,6 +422,111 @@ int fence_step(uint64_t player, float by[2]) {
     by[0] = goes * kFenceWay[0] + across * kFenceWay[1], by[1] = goes * kFenceWay[1] - across * kFenceWay[0];
     return 1;
 }
+
+// ---- a door's keypad ----
+// Two films: what it shows, and its numbers. They are those of the one she is near; the first says by its picture (KEYPAD_DISPLAY.GFX) what it waits for.
+enum { USE_ICON = 0x447656CD, DENIED = 0x10 };
+enum { KEYS_MOST = 8 };
+static struct { uint32_t state, heard; float at[3]; int is, keys[KEYS_MOST], count, begun, lit; double asked, shone; } pad;
+uint32_t keypad_now(void) { return pad.state; }
+int by_keypad(uint64_t use) {
+    const float* const at = (const float*)(uintptr_t)(use + 0x40);
+    return pad.is && pad.state && hypotf(at[0] - pad.at[0], at[2] - pad.at[2]) < .3f && fabsf(at[1] - pad.at[1]) < 1.9f; // (its own, and the door's, at the foot)
+}
+static uint32_t pad_picture(int is) {
+    return is >= 19 && is < 34 ? 1 : is >= 111 && is < 121 ? 2 : is >= 50 && is < 77 ? 3 : (is >= 77 && is < 111) || (is >= 121 && is < 154) ? 4 : 0;
+}
+static uint64_t pad_film(const char* name) {
+    const uint64_t all = AT(uint64_t, LAYERS), it = all ? run(LAYER_CALLED, all, P(name), 0) : 0;
+    return it && AT(uint8_t, it + 0x18) && AT(uint64_t, it + 0x10) && AT(uint64_t, it + 0xA0) ? it : 0;
+}
+static void shine_key(const Value* film, int key, const char* how) { const double n = key; invoke(film, how, &n, NULL); }
+void keypad_step(const LiveHead* h, const float eye[3]) {
+    const uint64_t shows = call && eye && (h->pad || pad.begun) ? pad_film("keypad_display") : 0, takes = shows ? pad_film("keypad_control") : 0;
+    const int fresh = h->pad && h->keyed != pad.heard;
+    if (h->pad) pad.heard = h->keyed, memcpy(pad.at, h->pad_at, 12);
+    pad.is = h->pad != 0;
+    if (!takes) { pad.state = 0; if (eye) pad.count = pad.begun = 0; return; }
+    enter(shows);
+    const uint32_t was = pad.state;
+    pad.state = pad_picture((int)number_of((const Value*)(uintptr_t)AT(uint64_t, shows + 0xA0), "currentFrame", 0));
+    leave();
+    if (pad.state != was) {
+        fprintf(stderr, "keypad: %u after %u\n", pad.state, was);
+        if (pad.state == 2) pad.lit = 5, pad.shone = 0; // (the film lights that one as it begins)
+    }
+    if (fresh && pad.count < KEYS_MOST && h->key < 10 && (pad.state == 1 || pad.state == 2)) pad.keys[pad.count++] = (int)h->key;
+    if (pad.state == 1 && pad.count && !pad.begun) {
+        // The first number begins it, as its icon being used would: also if she has not found the numbers yet, for which the game would refuse her.
+        const uint64_t uses = AT(uint64_t, USES), player = own_player(), over = run(LAYER_CALLED, AT(uint64_t, LAYERS), P("pickupOverlay"), 0);
+        uint64_t one = 0;
+        float least = .4f;
+        for (int i = 0; uses && i < 1024; i++) {
+            const uint64_t r = uses + 0x78 + 0xB0 * (uint64_t)i;
+            const float far = apart((const float*)(uintptr_t)(r + 0x40), pad.at);
+            if (AT(uint8_t, r + 0xA6) & 4 && AT(uint32_t, r + 0x58) == USE_ICON && far < least) least = far, one = r;
+        }
+        if (one && over && player) {
+            uint8_t* const is = &AT(uint8_t, one + 0xA6);
+            const uint8_t kept_ = *is & DENIED;
+            *is &= (uint8_t)~DENIED, AT(uint8_t, over + 0x46C) = 1, run(USE, uses, player, one), *is |= kept_;
+            pad.begun = 1, pad.lit = 5, pad.shone = 0, pad.asked = h->at;
+        } else pad.count = 0;
+    }
+    if (pad.begun && pad.state == 1 && h->at - pad.asked > 3) pad.begun = pad.count = 0; // (it is over, or did not begin)
+    if (pad.state == 2 && pad.begun) {
+        const Value* const film = (const Value*)(uintptr_t)AT(uint64_t, takes + 0xA0);
+        enter(takes);
+        // The film has one number lit, for a stick that would go from it: here only what was pressed is, for a moment.
+        if (pad.lit >= 0 && h->at - pad.shone > .2) shine_key(film, pad.lit, "SetButtonIdle"), pad.lit = -1;
+        if (!h->pad || apart(eye, pad.at) > 1.75f) invoke(film, "onBack", NULL, NULL), pad.asked = h->at - 2, pad.count = 0; // (she has walked off)
+        else if (pad.count) {
+            // (The film hears nothing at first, nor while it says that a code was wrong, and does not tell so: the layer counts what it was given, and is asked again until it does.)
+            const uint32_t had = AT(uint32_t, takes + 0x1A8);
+            const int key = pad.keys[0];
+            shine_key(film, key, "SelectButton");
+            if (AT(uint32_t, takes + 0x1A8) != had) {
+                memmove(pad.keys, pad.keys + 1, sizeof pad.keys - sizeof *pad.keys), pad.count--;
+                if (pad.lit >= 0) shine_key(film, pad.lit, "SetButtonIdle");
+                shine_key(film, 5, "SetButtonIdle"), shine_key(film, key, "SetButtonHover");
+                pad.lit = key, pad.shone = h->at;
+            }
+        }
+        leave();
+    }
+    if (pad.state >= 3) pad.count = 0;
+    if (pad.state == 4) pad.begun = 0;
+}
+// ---- the prompt's button ----
+// Before the prompt is a field of its own with a word in it that its film shows as the picture of a button: that of using things, A. The left hand's is X, which the film knows from
+// reloading: its word is put there instead, and back.
+void prompt_hand(int left) {
+    static const char* const word_of[2] = {"#use#", "#wpn_rld#"};
+    const uint64_t it = call ? pad_film("pickupOverlay") : 0;
+    if (!it) return;
+    enter(it);
+    Value part[4];
+    const Value* of = (const Value*)(uintptr_t)AT(uint64_t, it + 0xA0);
+    static const char* const way[4] = {"staticPrompt_mc", "mc", "glyph_txt", "text"};
+    int got = 0;
+    for (; got < 4; got++) if (!member(of, way[got], &part[got])) { got++; break; } else of = &part[got];
+    if (got == 4 && (part[3].kind & KIND) == STRING) {
+        const char* const is = part[3].kind & HELD ? *(const char* const*)(uintptr_t)part[3].is.at : (const char*)(uintptr_t)part[3].is.at;
+        static char told[256];
+        if (getenv("ISO_USES") && is && strncmp(told, is, sizeof told - 1)) snprintf(told, sizeof told, "%s", is), fprintf(stderr, "prompt: '%s'\n", is);
+        const char* const at = is ? strstr(is, word_of[!left]) : NULL;
+        char now_[256];
+        if (at && strlen(is) + 8 < sizeof now_) {
+            Value v;
+            value(&v);
+            snprintf(now_, sizeof now_, "%.*s%s%s", (int)(at - is), is, word_of[left], at + strlen(word_of[!left]));
+            v.kind = STRING, v.is.at = P(now_);
+            call(its(&part[2], 0x30), (const uint64_t[8]){part[2].owner, part[2].is.at, P("text"), P(&v), (part[2].kind & KIND) == SHOWN});
+        }
+    }
+    while (got--) value_end(&part[got]);
+    leave();
+}
 // A finger on the screen of one that is off, or on a button of the world, uses it as the pad's button would, if it can be used now.
 void terminal_press(const LiveHead* h) {
     static uint32_t heard;
@@ -444,7 +550,7 @@ void terminal_step(const LiveHead* h, const float eye[3]) {
     const uint64_t it = call && eye ? layer() : 0;
     const int on = it && AT(uint8_t, it + 0x44) && AT(uint8_t, it + 0x18) && AT(uint64_t, it + 0x10) && AT(uint64_t, it + 0xA0);
     if (!on) {
-        if (eye) memset(&now, 0, sizeof now), opened = part = 0, page_was = shows = lit = -1, grabbed = -1, touching = h->screen, ended = 0;
+        if (eye) memset(&now, 0, sizeof now), opened = part = 0, page_was = lit = -1, grabbed = -1, touching = h->screen, ended = 0;
         return;
     }
     if (!now.state) now.state = 1, where(eye, h->at);

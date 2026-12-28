@@ -9,10 +9,10 @@ together later.
 | Menus and films | Everywhere | A flat screen that hangs in the room; over the world it has no depth of its own, and what is behind it can be nearer than it is | Baseline: 2.4 m ahead, 62 degrees across, comes round when one has turned away. Prompts and subtitles may want to be nearer the middle |
 | Any camera turn that is not the head's | Everywhere | The game's camera is taken whole, so the stick's pitch and an animation's roll tilt the world | Gone while the player has control: the view is ours, level. Scripted cameras are still taken whole |
 | Getting dressed | First level, the locker with her name on it in the crew's room, (31.1, 9.0) | The same: the camera is animated | Built: her own eyes and the player's hands are kept as the locker opens, they shut once its door rests (or after 3 s), and open as she stands there dressed. Opening it by hand would go well with it |
-| What can be used | Everywhere | What the eyes look at glows, has its prompt in the middle of the picture, and gets the button | Built: the main hand (the right) points at it instead. Orange: point, and press A. Blue: take it with a grip (`viewer/glow.h`: all of its light at once, then down to half and back every 1.6 s for as long as the hand points; for orange a faint ray goes from the hand to it, a layer of its own over the eyes; blue has none, it was in the way). Our choice of it (`own_view.c`) is one the game's own rays from her eyes meet too, within its 2.5 m: nothing through a wall or from across the room, which once begun left her without hands and with the stick on the camera. What the game has nothing glow of (cupboards that can be searched, some terminals) our renderer lights (`light_up`). Run in the original game on the PC: from afar nothing is chosen, close by the cupboard is. The prompt is over that hand, her health under the other. What takes her card has neither glow, prompt nor button: the card is the only way |
+| What can be used | Everywhere | What the eyes look at glows, has its prompt in the middle of the picture, and gets the button | Built: a hand points at it instead, either of them ("Two hands to point with" below). Orange: point, and press A, or X with the left. Blue: take it with a grip (`viewer/glow.h`: all of its light at once, then down to half and back every 1.6 s for as long as the hand points; for orange a faint ray goes from the hand to it, a layer of its own over the eyes; blue has none, it was in the way). Our choice of it (`own_view.c`) is one the game's own rays from her eyes meet too, within its 2.5 m: nothing through a wall or from across the room, which once begun left her without hands and with the stick on the camera. What the game has nothing glow of (cupboards that can be searched, some terminals) our renderer lights (`light_up`). Run in the original game on the PC: from afar nothing is chosen, close by the cupboard is. The prompt is over the hand that points, and shows that hand's button; her health under the other. What takes her card has neither glow, prompt nor button: the card is the only way |
 | The card | First level: the sign-in console by her locker. Every level: the emergency phones the game is saved at | A button starts an animation | Built (`viewer/card.h`), the console tried on the headset, the phones not yet: near a slot the card waits beside it, seen through; pointed at (within 18 degrees, no loose thing being straighter) it glows and a grip brings it to the hand, as with loose things; gripped it is solid, its handle in the fist wherever it was taken, and free; within 4 cm of the slot and about straight it is drawn onto the slot's line, and only what the hand does along that counts, with a light buzz; 7 cm out or 10 cm aside it is free again; let go it goes back. In whole (15 cm), the game's button is pressed for her and her own eyes are kept while its animation runs. It flies there from her chest, just behind what one sees, and back there when done or left behind. With cards by hand switched off, the button works as in the game |
 | The shower | First level, a few rooms in | The water was not drawn; a button and an animation worked it | Built: the water is drawn (docs/RENDERER.md, "Particles"), and the button is pressed with a finger ("Buttons" below) |
-| The radios | One on the sofa of the first level, one over the first ladder of the second, 65 in all | The pad's A | Built: the large key on top is pressed with a finger, for on and for off ("Buttons" below) |
+| The radios, and tape recorders | One radio on the sofa of the first level, one over the first ladder of the second, 65 in all; 27 recorders with a log on them | The pad's A | Built: a radio's large key on top is pressed with a finger, for on and for off, and a recorder's PLAY ("Buttons" below) |
 | The fence at the first ladder | Second level, below the ladder | Out of a finger's reach, and an animation pressed it | Built: she may step up to the floor's edge, and presses it with a finger ("Buttons" below) |
 | Steps in the room | Everywhere | The eyes went and her body stayed: the two drifted apart for good | She follows (`viewer/first_person.h`): a lean of 15 cm is free, beyond that she is walked after the head, and wholly under it as the stick walks her; a wall or a table stops her, and the stick, but never the head: one can lean over it, and she comes after as soon as she can. A headset recentred moves nothing |
 | Doorways | Everywhere | The eyes jolted as one crossed them: brushing the frame held her for a frame, and the eyes took that for a wall | Made gentle (`viewer/first_person.h`; at worst 3 cm between two frames where it was 11). On the headset, eight times through the first door: never over 1.2 cm. To be felt by someone |
@@ -22,13 +22,13 @@ together later.
 | Waking on the floor | The second level's start | The game holds her head: lying in smoke, two heavy blinks, then she gets up | Built: lying is kept still as first seen, the head and the player's own hands free (the suit's gloves), the game's own blinks in it; as she stirs the eyes shut, the game goes 8 times as fast, and they open once she stands (about 1.6 s) |
 | The plank that gives way | The second level, soon after the first vent | 18 seconds with her head thrown about: she catches a pipe and hangs, falls 4 m onto a ledge, rolls off it and down, lies, gets up | Built (`viewer/fall.h`): she falls, lands and slides, with no blink. Below, "A fall". To be felt in the headset |
 | The spacesuit's helmet | The second level | Fixed to the game's camera | Built: below, "The helmet" |
-| Terminals with text | Every level | An animation takes her to the screen and a camera holds her there; the pad steps through the folders, B leaves | Built: no animation, her own eyes, and she can walk. Touch the screen or press A to start it; one that is off (1.6 m off at most) already has the green ray and the cross on it, and no orange: pointing at it is the same before and after. The first finger points at whatever hand is at the screen; beyond 12 cm a faint green ray and a cursor of blocks on the film show where, and both go as the hand comes near. A (X for the left hand) or a tap clicks; what the ray is at shines or has a frame; a finger lights nothing but the key it presses. The right stick scrolls a page the hand is at, or it is dragged. 2.1 m away it goes out by itself. From 80 cm before the screen the eyes come down level with it, as in a crouch, and go up again 90 cm away; and where the game's walls stop her, within 1.5 m of it, the stick takes the eyes on, to 38 cm from it (`FirstPerson::screen`). The game's bar of buttons is hidden; its "Access terminal" stays, at the hand (`viewer/screen.h`, `terminal.c`) |
+| Terminals with text | Every level | An animation takes her to the screen and a camera holds her there; the pad steps through the folders, B leaves | Built: no animation, her own eyes, and she can walk. Touch the screen to start it, or point at it and press that hand's button, A or X; one that is off (2 m off at most) already has the green ray and the cross on it, and no orange: pointing at it is the same before and after. Each hand has a ray and a cross of its own; they go as the hand comes near, and are gone at 12 cm. **Pointing does nothing**, neither with the ray nor with a finger before the glass: nothing lights up or changes until the button is pressed or the glass is touched (a finger that went too far off it used to begin something else). The right stick scrolls a page a hand is at, or it is dragged. 2.1 m away it goes out by itself. From 80 cm before the screen the eyes come down level with it, as in a crouch, and go up again 90 cm away; and where the game's walls stop her, within 1.5 m of it, the stick takes the eyes on, to 38 cm from it (`FirstPerson::screen`). The game's bar of buttons is hidden; its "Access terminal" stays, at the hand (`viewer/screen.h`, `terminal.c`) |
 
 ## What shines, and what it asks for
 
 | Colour | What to do |
 |---|---|
-| Orange | Point at it and press A |
+| Orange | Point at it and press A, or X with the left hand |
 | Blue | Take hold of it with the grip |
 | Violet | The same, and it goes into her pockets: bring it to her chest and let go |
 | Green, a slow pulse | Touch it yourself. There is no other way: no A, and no prompt |
@@ -93,6 +93,22 @@ Its shell is a band about the opening, some 18 degrees wide; past that, in the u
 The end of the first level. As soon as the game would have them taken, any of the three folders on the desk is a loose thing like another: blue, taken
 with the grip, from as far. Whatever hand has it cannot let go of it. A second later the game is told that they were used (`by_touch`, record 0xCC3A9A6A), and
 goes black in two seconds by itself. It hides its own; the one in the hand stays. There is no prompt and no A. Until then they cannot be taken.
+
+## Two hands to point with
+
+`viewer/use_hands.h`, `own_view.c`. Either hand points at what is orange, with a ray of its own, and has its own button: A for the right, X for the left. The game knows of
+one thing at a time, so one hand has it: the one that points at something; if both do, the one that had it, unless the other is truer by about 7 degrees or its button is
+pressed. X is passed on as A only while the left hand has something; else it is the game's own X.
+
+## Keypads
+
+`viewer/keypad.h`, `keypad_step` in `terminal.c`. The numbers of a door's keypad pulse green, all together, until the first one is pressed; after that this one stays dark until the level is loaded again. Each is
+pressed with a finger where it is seen, with a buzz and the game's own sound, and only the one pressed lights up. Her own eyes and steps are kept. A wrong code can be tried again at once; walking away
+(1.75 m) ends it. The keypad has no prompt and no A.
+
+The right code opens the door even if Ripley has not found it yet. The original refuses her the keypad until she has.
+
+Tried in the original game on the PC, at the second level's first one: a wrong code, the right one, and walking off half way. Those that take a card are not changed.
 
 ## Before a terminal
 
@@ -202,9 +218,9 @@ short lever, by a camera and an animation, and ends with one of her pressing the
 - The bar shines blue, as all levers; not while it is held. A hand takes it with a grip and pulls it down, 55 degrees, about 9 cm at the hand.
 - It is held one way: a fist from the front, as she has it in the game, the back of the hand to the eyes, the fingers over the bar and round behind it, the thumb closed under it. Fitted to the skin of her
   hands in the slot as it is (17 mm over the bar, 27 behind it). The left hand has it a little aslant, so that its arm comes from the left. A hand behind the wall, or with its palm to the eyes, takes nothing.
-- It is heavy. It moves once the hand is 3.5 degrees ahead of it, faster the farther ahead that is, but never more than 60 degrees a second: so a stroke takes about a second, however hard it is pulled. The hand as drawn
-  stays on the bar. What is felt grows with the pull, with a light tick every 6 degrees and a strong one at the end.
-- It goes back up with the hand, and pulls again only from near its rest (a tick says so). Let go it creeps back in about a second, and half way up it can be pulled again. Strokes are not lost by letting go or walking off.
+- It goes with the hand, as fast as that goes, with a light tick every 6 degrees and a strong one at the end. (A heavy bar that came after the hand at its own pace was tried in the headset and dropped: it did
+  not follow the hand, a quick pull tore the hand off it, and it was too slow.) A stroke counts however hard it is pulled; the hand as drawn stays on the bar until the real one is 60 cm off.
+- It pulls again only from near its rest (a tick says so). Let go it springs back up. Strokes are not lost by letting go or walking off.
 - Each stroke lights one of the three amber lamps and is heard, by the game's own script. The next lamp blinks as long as nobody pulls, and shows how far a stroke is while somebody does.
 - After the third the bar hangs loose and shines no more, and the yellow button is one for a finger (see Buttons), in green. Pressed before that it clicks for nothing, and the bar shines up.
 - The green lamp beside the button, which flickers to be seen from across the room, goes dark once a hand has the lever.
@@ -283,7 +299,7 @@ missions that come back here later). Nothing past the first room has been played
 | **Done: vents in walls** | | | She walks in, and out, like through any door: no animation, no glow, no prompt, and at no moment is she not the player's. She crouches by herself 1.6 m before an open one, her feet go up over its edge while she walks, and once out again she stands up, unless she was crouched before. What the game does instead, and what is changed: docs/SCENE.md. Vents in floors are not done |
 | **Done: ladders** | | | Hand over hand: below, "Ladders" |
 | Lifts, wall switches, the transit's call boxes | 8, 3, 2 | A button, some with an animation | Green, by finger, as the shower's |
-| Keypads | 2 | A screen of its own, by pad | Green, by finger, on the keys |
+| Keypads | 2 | A screen of its own, by pad | Built: green, by finger, on the keys ("Keypads" below) |
 | Panels to cut | not counted | A tool, traced with the stick | Later, with the tool itself: the hand draws the line |
 | Containers | 9 | Held button, an animation | Orange at first; then as a locker's door |
 | Places to hide | 1 as it starts | Animation, a camera held inside, breath held | The hiding lockers' design (agreed); under desks the head goes in by itself |

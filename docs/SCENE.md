@@ -124,7 +124,7 @@ A monitor's picture is a texture of the level (`screen_anim_...`) that the game 
 
 `scene.c` finds which textures are swapped, `quest_ui.c` draws the film (it is the game's interface, into an sRGB target) and reads it
 back without waiting, `LevelRenderer::film` shows it on every surface with that texture. Seen: the sign-in at Ripley's console on
-its three monitors.
+its three monitors. On the PC `ISO_FILMS=1` has them drawn too (`pc_films.c`).
 
 ## Terminals
 
@@ -150,8 +150,8 @@ its kind, what of it. Names are hashes.
 The bar along the bottom that tells the buttons is the layer `pickupOverlay`'s: +0x4A0 its text, +0x4AC to be shown, +0x4AD to be hidden, +0x4AA whether it is
 (0xCC2F00, 0xCC2F20). `terminal_step` has it hidden while a terminal runs.
 
-The hand's place on the film (960 by 720) comes with `LiveHead`: `screen`, `spot`, `roll`. `terminal_step` finds what is there, has the film's own
-functions light it, and turns a press into the film's buttons (another folder: B, down so many times, A) or a digit. It lights only what the ray is at (`ray`), nothing for a finger.
+The hand's place on the film (960 by 720) comes with `LiveHead`: `screen` (1: at it, which does nothing; 2: it presses there), `spot`, `roll`. `terminal_step` turns a press into the film's
+buttons (another folder: B, down so many times, A) or a digit, and lights only the key that is pressed.
 As the film comes on it shows its first folder's page with that folder not open: the page scrolls all the same, and a key or part of it that is pressed opens it first. The film comes on in 3.7 s and
 cannot be closed meanwhile, so one she walks away from is closed after that. A film begins only once she has been in its room.
 
@@ -164,6 +164,8 @@ The shower's button is an `ARCHETYPES\GAMEPLAY\USE` of the bunk room's script (0
 is told by +0x5C, made of where it is among the level's scripts (`by_touch`). Two of its links are changed as a terminal's are: it throws the switch itself, not at the end of
 an animation, and the interface is not put away. `own_uses` never offers it, so it has neither a prompt nor the pad's button; `LiveFrame::button` says that it is within 3 m and
 can be pressed, and a press comes back as a terminal's touch does (`LiveHead::presses`). Tried in the original game: on at once, and off again, with her own eyes kept.
+
+**A tape recorder** is the same with another prefab: its PLAY is one key of five, cut out of the model (`level_renderer.cpp`), and it can be pressed again once the tape is over.
 
 **The radios** (`AYZ\_PROPS_\DYNAMIC\HABITATION\BOOMBOX`, 0x083CD07F, one prefab in all levels) are switched on and off by the large key on their top, whose three
 meshes move as one. Nothing of their script is changed: there is no animation, only the sound and the dial's light, and a second of rest before the next press.
@@ -183,6 +185,19 @@ and b as the high one, and is what CathodeLib has as `ShortGuid.Combine`. It giv
 Tried on the PC: pushing on, and to either side, she stays in that piece; the finger's press is heard, the ramp lowers with its sound and alarm, and she walks
 through; with a hand tracked the pad's A does nothing there, and the closed fence still stops her.
 
+## Keypads
+
+A door's keypad is `ARCHETYPES\GAMEPLAY\KEYPADKEYCARD` (0x2B7753F2). Three links are changed: its film hears numbers at once, instead of after an animation and a camera, and she is not said to be busy.
+
+- **Two films**, two layers: `keypad_display` on the texture `screen_anim_int_02`, and `keypad_control`, the numbers, on `screen_anim_int_01`.
+- **What it waits for** is told by the display's frame: 19 to 33 not begun, 111 to 120 it hears numbers, 50 to 76 wrong, 77 to 110 and 121 to 153 open.
+- **A number** is given by the control film's `SelectButton`. It hears none for a while and does not say so (`inputenabled` cannot be read), so it is asked again until the layer's count of them (+0x1A8) changes.
+- **Refused**: bit 0x10 of the record's +0xA6 is set until she has found the code. `keypad_step` leaves it out as it begins.
+
+## The prompt's picture
+
+The layer `pickupOverlay` shows a button by the text of `staticPrompt_mc.mc.glyph_txt`: `#use#` is A, `#wpn_rld#` a blue X in every layout of the pad. `prompt_hand` changes the one for the other as the left hand points.
+
 ## Who hears the pad
 
 `*(*0x4088C90 + 0xE8)` gives the interface its buttons (its step: 0xCD0010). From +0x90, 0x68 bytes for each of 36 buttons: how many
@@ -199,13 +214,14 @@ Eight axes follow from +0x1200. A layer: its class's table first, +0x44 shown, +
 ## What can be used, and glows
 
 One table (0x4024C60) has all that can be used: 1024 records of 0xB0 bytes from +0x78. In each, +0x40 is its icon's place and +0xA6 has bits:
-4 taken, 1 shown, 2 to be used (of the whole level's: it says nothing of how near); +0xA7 bit 0x10: it glows then, if its list at +0x78 has any objects
+4 taken, 1 shown, 2 to be used (of the whole level's: it says nothing of how near, but for some, a terminal's too, 1 and 2 come only as she stands before it), 0x10 refused; +0xA7 bit 0x10: it glows then, if its list at +0x78 has any objects
 (+0xC of that: how many; cupboards have none, so `LiveFrame::use` says where they are and the renderer lights them). Each frame 0xC25EE0 (called directly, so `guest_around` does not see it: the step 0xC269F0 that calls it is what we go around) takes the one nearest to the middle of the
 picture that the eyes' ray meets (+0x2C088: which that is; not asked when +0x2C098 is set), prompts for it and gives it the button. The rays are 2.5 m
 long, go the way the camera in use looks (its +0xC0 and +0xD0) and are answered some frames later. `own_uses` (`own_view.c`) hides all but one from the
-game meanwhile, what the hand points at (`LiveHead::hand`, 20 degrees to either side), and turns that way to it for the step; only once the rays have met
+game meanwhile, what a hand points at (`LiveHead::hand`, 20 degrees to either side; `points` says which hands do), and turns that way to it for the step; only once the rays have met
 it is it chosen. (Without them things behind walls could be begun, and the game was left between two cameras.) What takes her card
 is left out until the card is in it. Which one it is comes back in LiveFrame::flags, from bit LIVE_USES on.
+`ISO_USES=1` tells all of them every 10 seconds.
 LiveFrame::pickups are the six nearest things to take along (their icon is always the one numbered 1321FBF7), and LiveHead::picks says which of them a hand takes: those are left out of the search,
 and are used by where their icon is, as buttons are (docs/VR_MOMENTS.md, "What she takes along").
 LiveFrame::loads counts the times she came to be: a save loaded begins the moments anew, though the level is the same.

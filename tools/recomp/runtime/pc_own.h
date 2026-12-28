@@ -15,3 +15,9 @@ void pc_probe_scene(const LiveFrame* f, const LiveLists* l);
 void pc_draws(int frames);
 void pc_whole(int on);
 void pc_probe(void); // at a frame's start: pc_probe.c
+// pc_films.c: the pictures of films, each in a file: this, then its pixels (none: that film is over).
+enum { PC_FILMS = 8 };
+typedef struct { LiveFilm is; int width, height; } PcFilm;
+void pc_films_begin(void);
+void* pc_films_view(void* real); // instead of glTextureView
+int pc_film_drawn(void);

@@ -6,7 +6,8 @@ enum { LIVE_BEFORE = 0x354F5349, LIVE_BUTTONLESS = 0x374F5349, LIVE_CLOUDLESS = 
 enum { LIVE_GLOWS = 0x40 };       // in LiveObject::hidden too: the game has it glow, as something she can use
 enum { LIVE_OWN = 0x80 };         // in LiveObject::hidden: a part of the player's own body (the rest: the game does not show it)
 enum { LIVE_USES = 8 };            // LiveFrame::flags from this bit on: what her hand points at to use, by the game's number and 1 (0: nothing)
-enum { LIVE_FIRST_PERSON = 1, LIVE_PAUSED = 2, LIVE_FAR = 8, LIVE_SCREEN = 16 }; // in LiveFrame::flags: the player looks out of her own eyes (no film, no scripted camera); time stands still; `button` can be used only once she is nearer; what her hand points at to use is a terminal
+enum { LIVE_FIRST_PERSON = 1, LIVE_PAUSED = 2, LIVE_FAR = 8, LIVE_SCREEN = 16, LIVE_LEFT = 32, LIVE_AT_LEFT = 64, LIVE_AT_RIGHT = 128 }; // in LiveFrame::flags: the player looks out of her own eyes (no film, no scripted camera); time stands still; `button` can be used only once she is nearer; what her hand points at to use is a terminal
+// LIVE_LEFT: it is the left hand that points at what can be used; LIVE_AT_LEFT, LIVE_AT_RIGHT: that hand is at something, met by the game yet or not.
 
 typedef struct LiveObject {
     uint64_t id;    // its address in the game: who it is while it lives (and it may come to be another's later)
@@ -70,7 +71,8 @@ typedef struct LiveFrame {
     // (Those of LIVE_HANDLESS here.)
     LiveHeld held;
     // (Those of LIVE_WHEELLESS here.)
-    uint32_t wheel, unused; // the game's wheel of what she carries is up: 1, and over it which it is at, as a number that any other has not
+    uint32_t wheel;  // the game's wheel of what she carries is up: 1, and over it which it is at, as a number that any other has not
+    uint32_t keypad; // the one she is at (LiveHead::pad) wants numbers, not a card: 1 not begun, 2 it hears them, 3 they were wrong, 4 it is open, 5 it has no power; 0: none does
     // (Those of LIVE_LADDERLESS here.)
     LiveLadder ladder; // the nearest
 } LiveFrame;
@@ -108,16 +110,16 @@ typedef struct LiveHead {
     double went[2];   // how far the eyes have walked so far, over the world's x and z: she is moved by what is new of it
     double at;        // seconds: when this was said
     float clock;      // how many times as fast the game's time goes (0, 1: as ever)
-    uint32_t points;  // what she uses is what her hand points at, not what she looks at:
-    float hand[3], along[3]; // where that is, in the game's world, and the way it points (length 1)
+    uint32_t points;  // what she uses is what a hand points at, not what she looks at: 1 the left one, 2 the right one, 3 either;
+    float hand[2][3], along[2][3]; // where they are, in the game's world, and the way they point (length 1)
+    uint32_t wants;   // 1 or 2: that hand is to have the pointer, if it is at anything (its button was pressed)
     uint32_t card;    // 1: what is used at `slot` takes her card, and nothing else; 2: the card is in it, so it is what is used now
     float slot[3];
-    uint32_t screen;  // a hand at the terminal's screen: 1 points at it, 2 presses there, too;
+    uint32_t screen;  // a hand at the terminal's screen, by a finger or a ray: 1 is at it, which does nothing, 2 presses there;
     float spot[2];    // where, on its film's stage
     float roll;       // the stick: 1 all the way up
     uint32_t presses; // how many times what the hand is at has been used without the pad (a finger on a screen),
     float touch[3];   // and where that finger is
-    uint32_t ray;     // the ray from the hand to the terminal's screen is seen: what it is at lights up (a finger lights nothing)
     uint32_t picks[LIVE_PICKUPS]; // the pickups (LivePickup::number) that a hand takes, and so nothing else
     float wish[2];    // how she is meant to walk, m/s over the world's x and z, whatever stops her
     LiveAsk ask;
@@ -126,4 +128,7 @@ typedef struct LiveHead {
     uint32_t climbs;  // 1: she goes to `climb` with nothing to stop her, and does not fall (hand over hand on a ladder); 2: and is crouched;
     float climb[3];   // where her feet are to be
     uint32_t ladders; // 1: the ladder she is at is climbed by hand: the game does not offer it
+    uint32_t pad;     // 1: she is at a door's keypad, whose numbers are pressed by a finger;
+    float pad_at[3];  // the middle of its numbers;
+    uint32_t keyed, key; // how many have been pressed so far, and the last of them
 } LiveHead;

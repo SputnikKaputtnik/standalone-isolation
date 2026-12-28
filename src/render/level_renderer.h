@@ -169,6 +169,10 @@ public:
     std::pair<int, int> screen_film(const Screen& s) const;
     struct ScreenTriangle { std::array<gr::Vec3, 3> at; std::array<std::array<float, 2>, 3> uv; }; // in the world; 0..1 from the picture's left and top
     void screen_triangles(const Screen& s, std::vector<ScreenTriangle>& out) const;
+    // The numbers of the doors' keypads (viewer/keypad.h), each a pane of its own; and the one of them that shines green, with how much (0..1).
+    const std::vector<Screen>& keypads() const { return keypads_; }
+    int keypad_calls = -1;
+    float keypad_glow = 0;
     // The buttons that a finger presses (viewer/touch_button.h): their front's middle, the way that faces and its size; how far in each is
     // now, in metres, and how much it shines green.
     struct Button { int place; gr::Vec3 at, out; float radius; float in = 0, glow = 0; };
@@ -356,7 +360,7 @@ private:
     std::map<int, int> surface_of_;     // by material
     std::map<std::pair<int, int>, SDL_GPUTexture*> held_; // by where from and which
     struct Film { SDL_GPUTexture *own, *shown; int width, height; std::vector<uint32_t> some; Uint64 changed = 0; }; // (some of its texels, to know when it changes)
-    std::vector<Screen> screens_;
+    std::vector<Screen> screens_, keypads_;
     std::map<std::pair<int, int>, Film> films_; // likewise: those of held_ that are a film now
     std::map<std::array<uint32_t, 4>, int> material_at_;  // by shader and constants: as the running game's are known
     std::unordered_multimap<int, int> parts_of_; // renderable -> of parts_ (live)

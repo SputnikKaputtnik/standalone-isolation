@@ -24,44 +24,46 @@ struct Rig {
 };
 } // namespace
 
-TEST(pump_is_heavy_and_counts_whole_strokes) {
+TEST(pump_goes_with_the_hand_and_counts_whole_strokes) {
     Rig r;
     r.to(0, 0, 0.1f), r.to(0, 1, 0.1f);
     CHECK(r.pump.holder() == 1);
-    // Torn down at once, it is a long way behind; about a second does it.
-    r.to(1.4f, 1, 0.3f);
-    CHECK(r.pump.angle() > 0.1f && r.pump.angle() < 0.4f && r.pump.load() > 0.9f && !r.strokes);
-    r.to(1.4f, 1, 0.8f);
-    CHECK(r.strokes == 1 && r.ticks > 5);
+    r.to(0.5f, 1, 0.05f);
+    CHECK(std::abs(r.pump.angle() - 0.5f) < 0.04f && !r.strokes);
+    r.to(1.4f, 1, 0.05f);
+    CHECK(r.strokes == 1 && r.pump.angle() > 0.95f && r.pump.holder() == 1);
     // Down there nothing more comes of it; it has to go up first.
-    r.to(1.4f, 1, 1), r.to(0.6f, 1, 0.4f), r.to(1.4f, 1, 1.2f);
+    r.to(0.6f, 1, 0.2f), r.to(1.4f, 1, 0.2f);
     CHECK(r.strokes == 1);
-    r.to(0, 1, 0.5f), r.to(1.4f, 1, 1.2f), r.to(0, 1, 0.5f), r.to(1.4f, 1, 1.2f);
-    CHECK(r.strokes == 3);
+    for (int k = 0; k < 2; k++) r.to(0, 1, 0.2f, 1.4f), r.to(1.4f, 1, 0.2f, 0);
+    CHECK(r.strokes == 3 && r.ticks > 10);
 }
 
-TEST(pump_creeps_back_when_it_is_let_go) {
+TEST(pump_yanked_far_past_its_end_counts) {
+    // A hand torn straight down half a metre in a frame or two is not lost before its stroke is.
+    for (const float far : {0.3f, 0.5f, 0.9f}) {
+        Rig r;
+        r.to(0, 0, 0.1f), r.to(0, 1, 0.1f);
+        for (int k = 1; k <= 2; k++) {
+            Pump::Hand hands[2];
+            hands[1] = {true, true, V{-0.085f, 1.5f - far * float(k) / 2, 0}, {0, 1.5f, -0.4f}, r.ahead, r.palm, 1};
+            r.strokes += r.pump.frame(1 / 36.f, true, false, r.shape, hands);
+        }
+        CHECK(r.strokes == 1 && (r.pump.holder() == 1) == (far < 0.6f));
+    }
+}
+
+TEST(pump_springs_back_when_it_is_let_go) {
     Rig r;
-    r.to(0, 0, 0.1f), r.to(0, 1, 0.1f), r.to(0.6f, 1, 1.5f);
-    const float was = r.pump.angle();
-    CHECK(was > 0.4f && was < 0.6f && !r.strokes); // (it does not come all the way to a hand that rests)
+    r.to(0, 0, 0.1f), r.to(0, 1, 0.1f), r.to(0.6f, 1, 0.3f), r.to(0.6f, 0, 0.05f);
+    CHECK(r.pump.holder() < 0 && r.pump.angle() < 0.5f && r.pump.angle() > 0.2f && !r.strokes);
     r.to(0.6f, 0, 0.2f);
-    CHECK(r.pump.holder() < 0 && r.pump.angle() < was && r.pump.angle() > was - 0.25f);
-    r.to(0.6f, 0, 1);
     CHECK(!r.pump.moved());
-}
-
-TEST(pump_taken_again_on_its_way_up_pulls_at_once) {
-    Rig r;
-    r.to(0, 0, 0.1f), r.to(0, 1, 0.1f), r.to(1.4f, 1, 1.2f), r.to(0.2f, 0, 0.65f);
-    CHECK(r.strokes == 1 && r.pump.angle() > 0.2f);
-    r.to(0.3f, 1, 0.1f), r.to(1.6f, 1, 1.2f);
-    CHECK(r.strokes == 2);
 }
 
 TEST(pump_hangs_loose_once_it_is_done_with) {
     Rig r;
-    r.to(0, 0, 0.1f), r.to(0, 1, 0.1f), r.to(1.4f, 1, 1.2f);
+    r.to(0, 0, 0.1f), r.to(0, 1, 0.1f), r.to(1.4f, 1, 0.3f);
     r.charged = true, r.to(0, 1, 0.3f), r.to(1.4f, 1, 0.3f);
     CHECK(r.pump.holder() == 1 && r.pump.angle() > 0.9f && r.strokes == 1);
     r.to(0, 0, 0.5f), r.to(0, 1, 0.2f); // and is not taken again

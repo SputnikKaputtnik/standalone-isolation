@@ -19,4 +19,8 @@ int by_touch(uint64_t record); // of what can be used (docs/SCENE.md): a button 
 void terminal_step(const LiveHead* hand, const float eye[3]); // once a frame of the game, eye: where she looks from (NULL: not out of her own eyes)
 void terminal_roll(void), terminal_rolled(void); // around the game's step of its picture (0xd000c0)
 const LiveTerminal* terminal_now(void);
+void keypad_step(const LiveHead* h, const float eye[3]); // each frame, with terminal_step: a door's keypad under her finger
+uint32_t keypad_now(void);                               // LiveFrame::keypad
+void prompt_hand(int left);                             // each frame that a hand is on something: whose button the prompt is to show, A or the left hand's X
+int by_keypad(uint64_t use);                             // that is what the one she is at would be used by: a finger does
 // Not to be told of the pad, as she walks about with it: 0xcd5270 and 0xcd5660 are to do nothing.

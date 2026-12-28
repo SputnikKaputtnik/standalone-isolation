@@ -7,6 +7,7 @@
 #include "terminal.h"
 #include <math.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -166,24 +167,28 @@ void own_view_step(void) {
 enum { USES = 0x4024C60, USE_COUNT = 1024, USE_SIZE = 0xB0, EYES = 0x4468320 + 0xF2B0 };
 static const float kVentUp = .88f; // metres
 static const float kKeeps = .25f, kTurn = .1f, kMissed = .8f; // seconds
+static const float kTruer = .12f; // (the sine of about 7 degrees)
 static uint8_t kept[USE_COUNT];
 static double missed[USE_COUNT]; // when the rays had not found it
 static int asked = -1, chosen = -1, hiding; // asked: where the rays go; chosen: what they have met
+static int by = 1, at_any[2];               // the hand that has the pointer, 1 the right one; is each at something
 static int turn;           // where at it they go,
 static double since, last; // since when; when they last met it, or were first sent
 static uint8_t ray_kept, glow_kept;
 static float far_kept, along_kept[3];
 static uint64_t use_at(int i) { return AT(uint64_t, USES) + 0x78 + USE_SIZE * (uint64_t)i; }
 uint32_t own_used(void) { return (uint32_t)(chosen + 1); }
-uint32_t own_used_is(void) { return chosen < 0 || !AT(uint64_t, USES) ? 0 : is_terminal(use_at(chosen)) ? LIVE_SCREEN : 0; }
+uint32_t own_used_is(void) {
+    return (chosen < 0 || !AT(uint64_t, USES) ? 0 : is_terminal(use_at(chosen)) ? LIVE_SCREEN : 0) | (by ? 0 : LIVE_LEFT) | (at_any[0] ? LIVE_AT_LEFT : 0) | (at_any[1] ? LIVE_AT_RIGHT : 0);
+}
 static double clock_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
 double own_clock(void) { return clock_now(); }
 static float apart(const float* a, const float* b) { return sqrtf((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2])); }
 // How far off the hand's line a thing is, 0 right on it; below 0: it is not pointed at.
-static float off_line(const LiveHead* h, const float* at) {
-    const float far = apart(at, h->hand);
+static float off_line(const LiveHead* h, int k, const float* at) {
+    const float far = apart(at, h->hand[k]);
     if (far < .3f) return 0;
-    const float ahead = (at[0] - h->hand[0]) * h->along[0] + (at[1] - h->hand[1]) * h->along[1] + (at[2] - h->hand[2]) * h->along[2];
+    const float ahead = (at[0] - h->hand[k][0]) * h->along[k][0] + (at[1] - h->hand[k][1]) * h->along[k][1] + (at[2] - h->hand[k][2]) * h->along[k][2];
     const float aside = sqrtf(fmaxf(far * far - ahead * ahead, 0));
     return ahead > 0 && (aside < .3f || aside < .36f * ahead) ? aside / far : -1; // (20 degrees; an icon need not be at its thing's middle)
 }
@@ -257,33 +262,49 @@ void own_uses(void) {
     static int reach = -1; // ISO_REACH=1, for tests: what a hand touches can be used from anywhere
     if (reach < 0) reach = getenv("ISO_REACH") != NULL;
     if (reach && uses) for (int i = 0; i < USE_COUNT; i++) if (AT(uint8_t, use_at(i) + 0xA6) & 4 && apart((const float*)(uintptr_t)(use_at(i) + 0x40), h.touch) < .5f) AT(uint8_t, use_at(i) + 0xA6) |= 3;
+    static int tells = -1; // ISO_USES=1, for tests: all of them, every 10 seconds
+    static double told;
+    if (tells < 0) tells = getenv("ISO_USES") != NULL;
+    if (tells && uses && t - told > 10) {
+        told = t;
+        for (int i = 0; i < USE_COUNT; i++) if (AT(uint8_t, use_at(i) + 0xA6) & 4) {
+            const float* const p = (const float*)(uintptr_t)(use_at(i) + 0x40);
+            fprintf(stderr, "use: %d %02X icon %08X where %08X at %.2f %.2f %.2f middle %.2f %.2f %.2f\n", i, AT(uint8_t, use_at(i) + 0xA6), AT(uint32_t, use_at(i) + 0x58), AT(uint32_t, use_at(i) + 0x5C), (double)p[0], (double)p[1], (double)p[2], (double)p[3], (double)p[4], (double)p[5]);
+        }
+        fprintf(stderr, "use: done\n");
+    }
     terminal_press(&h);
     carried_step(&h);
     terminal_step(&h, camera && own_first_person() && !own_paused() ? (const float*)(uintptr_t)(camera + 0xC0) : NULL);
-    if (!uses || !camera || !h.on || !h.points || !own_first_person() || own_paused()) { chosen = asked = -1; return; }
+    keypad_step(&h, camera && own_first_person() && !own_paused() ? (const float*)(uintptr_t)(camera + 0xC0) : NULL);
+    if (!uses || !camera || !h.on || !h.points || !own_first_person() || own_paused()) { chosen = asked = -1, at_any[0] = at_any[1] = 0; return; }
     const float* const eye = (const float*)(uintptr_t)(camera + 0xC0);
-    int best = -1;
-    float least = 1e9f;
+    int first[2] = {-1, -1};
+    float least[2] = {1e9f, 1e9f};
     for (int i = 0; i < USE_COUNT; i++) {
         const uint8_t is = AT(uint8_t, use_at(i) + 0xA6);
         kept[i] = is & 4 ? is & 3 : 0;
-        if ((is & 0x47) != 7 || by_touch(use_at(i)) || is_open_vent(use_at(i)) /* (walked into) */ || (h.ladders && is_ladder(use_at(i))) || by_hand(&h, use_at(i), i)) continue;
+        if ((is & 0x47) != 7 || by_touch(use_at(i)) || by_keypad(use_at(i)) || is_open_vent(use_at(i)) /* (walked into) */ || (h.ladders && is_ladder(use_at(i))) || by_hand(&h, use_at(i), i)) continue;
         float at[3];
         place_of(use_at(i), eye, at);
         const int takes_card = h.card && apart(at, h.slot) < .9f && at[1] > h.slot[1]; // (what is below it is a cupboard)
-        float off;
-        if (h.card == 2) off = takes_card ? apart(at, h.slot) : -1;
-        else if (takes_card || apart(at, eye) > 3 || t - missed[i] < kMissed) off = -1;
-        else off = off_line(&h, at);
-        if (off < 0) continue;
-        if (i == asked) off *= .7f; // (not to and fro between two)
-        else if (chosen >= 0 && (AT(uint8_t, use_at(chosen) + 0xA6) & 0x47) == 7 && apart(at, (const float*)(uintptr_t)(use_at(chosen) + 0x40)) < .15f) continue; // (some are there twice)
-        if (off < least) least = off, best = i;
+        if (h.card == 2 ? !takes_card : takes_card || apart(at, eye) > 3 || t - missed[i] < kMissed) continue;
+        if (i != asked && chosen >= 0 && (AT(uint8_t, use_at(chosen) + 0xA6) & 0x47) == 7 && apart(at, (const float*)(uintptr_t)(use_at(chosen) + 0x40)) < .15f) continue; // (some are there twice)
+        for (int k = 0; k < 2; k++) if (h.points >> k & 1) {
+            float off = h.card == 2 ? apart(at, h.slot) : off_line(&h, k, at);
+            if (off >= 0 && i == asked && k == by) off *= .7f; // (not to and fro between two)
+            if (off >= 0 && off < least[k]) least[k] = off, first[k] = i;
+        }
     }
+    // The hand that is on something points; of two the one that has it stays, unless the other one is by far the truer, as one that is meant to point is, or its button was pressed.
+    for (int k = 0; k < 2; k++) at_any[k] = first[k] >= 0;
+    if (first[!by] >= 0 && (first[by] < 0 || (h.wants ? (int)h.wants - 1 != by : least[!by] + kTruer < least[by]))) by = !by;
+    const int best = first[by];
     if (best != asked) asked = best, chosen = -1, turn = 0, since = last = t;
     hiding = 1;
     for (int i = 0; i < USE_COUNT; i++) if (kept[i] && i != asked) AT(uint8_t, use_at(i) + 0xA6) &= (uint8_t)~3;
     if (asked < 0) return;
+    prompt_hand(!by);
     const uint64_t one = use_at(asked);
     ray_kept = AT(uint8_t, uses + 0x2C098), far_kept = AT(float, one + 0x9C), glow_kept = AT(uint8_t, one + 0xA7) & 0x10;
     memcpy(along_kept, (const void*)(uintptr_t)(camera + 0xD0), 12);
@@ -294,7 +315,7 @@ void own_uses(void) {
     float to[3];
     if (turn == 1 && !is_vent(one)) memcpy(to, (const void*)(uintptr_t)(one + 0x4C), 12);
     else place_of(one, eye, to);
-    if (turn == 2) { const float far = apart(to, h.hand); for (int k = 0; k < 3; k++) to[k] = h.hand[k] + h.along[k] * far; }
+    if (turn == 2) { const float far = apart(to, h.hand[by]); for (int k = 0; k < 3; k++) to[k] = h.hand[by][k] + h.along[by][k] * far; }
     const float far = apart(to, eye);
     if (far > .01f) for (int k = 0; k < 3; k++) AT(float, camera + 0xD0 + 4 * (uint64_t)k) = (to[k] - eye[k]) / far;
 }
