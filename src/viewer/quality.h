@@ -26,7 +26,7 @@ struct Quality {
     bool operator==(const Quality&) const = default;
 };
 
-inline constexpr Quality kQuest{0.5f, 8.0f, 1.0f, 0.5f, 4, 48, 512, 5, true, true, false, 0.002f, false, 0.75f}, kPc{1, 0, 1, 1, 16, 128, 1024, 9, false, false, false, 0.0005f, true, 1};
+inline constexpr Quality kQuest{0.5f, 8.0f, 1.0f, 0.5f, 4, 48, 512, 5, true, false, false, 0.002f, false, 0.75f}, kPc{1, 0, 1, 1, 16, 128, 1024, 9, false, false, false, 0.0005f, true, 1};
 #if defined(__ANDROID__)
 inline constexpr Quality kHere = kQuest;
 #else
