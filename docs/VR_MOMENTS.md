@@ -41,6 +41,7 @@ Blue is enough for a card reader: it is the card that shines. The renderer never
 stretched out and the light holds still. The button goes in with the fingertip, clicks at 7 of its 9 mm (a short buzz; the light goes out for 3 s) and
 comes back by itself; it has to be let out before it clicks again. Only what comes from its front pushes it, and the finger as drawn stops at it,
 whether it can be pressed then or not (the fence's is done with at its first press), until the hand is 25 cm deep or 5 cm beside it.
+The fence's stands behind a gutter: straight before it she can walk on over that, up to 42 cm from the box, as if the floor went on.
 Pointing and pressing A instead does nothing but have it shine up once, with a faint buzz.
 
 What moves is cut out of the game's own model as the level is loaded (`kButtons` in `level_renderer.cpp`: which model, where in it, how large). The game is told
@@ -193,6 +194,25 @@ finds both as they were. Getting into one is the lever alone still: not reached 
 one; black; and she stands there) is not seen: the eyes shut as the lever is down, the game hurries through it, and they open 0.9 seconds later,
 once she stands before it again (she is herself 0.8 seconds before that, over a floor she has not come to yet, and in the black). The locker cannot be used again after that, so its lever is at rest.
 
+## Generators
+
+The generators in walls (`AYZ\CONTROLS\WALL_GENERATOR`, five in all: three in the second level, one each in the shopping centre and the nest). The game asks for A again and again for each of three strokes of a
+short lever, by a camera and an animation, and ends with one of her pressing the yellow button. Here a hand does all of it (`src/viewer/pump.h`), and she stands and looks as she likes:
+
+- The bar shines blue, as all levers; not while it is held. A hand takes it with a grip and pulls it down, 55 degrees, about 9 cm at the hand.
+- It is held one way: a fist from the front, as she has it in the game, the back of the hand to the eyes, the fingers over the bar and round behind it, the thumb closed under it. Fitted to the skin of her
+  hands in the slot as it is (17 mm over the bar, 27 behind it). The left hand has it a little aslant, so that its arm comes from the left. A hand behind the wall, or with its palm to the eyes, takes nothing.
+- It is heavy. It moves once the hand is 3.5 degrees ahead of it, faster the farther ahead that is, but never more than 60 degrees a second: so a stroke takes about a second, however hard it is pulled. The hand as drawn
+  stays on the bar. What is felt grows with the pull, with a light tick every 6 degrees and a strong one at the end.
+- It goes back up with the hand, and pulls again only from near its rest (a tick says so). Let go it creeps back in about a second, and half way up it can be pulled again. Strokes are not lost by letting go or walking off.
+- Each stroke lights one of the three amber lamps and is heard, by the game's own script. The next lamp blinks as long as nobody pulls, and shows how far a stroke is while somebody does.
+- After the third the bar hangs loose and shines no more, and the yellow button is one for a finger (see Buttons), in green. Pressed before that it clicks for nothing, and the bar shines up.
+- The green lamp beside the button, which flickers to be seen from across the room, goes dark once a hand has the lever.
+
+The script (`tools/recomp/runtime/terminal.c`): being used counts as a stroke in the generator's own counter of three, and makes it usable again; once more after the third does what her pressing the button began and ended with.
+How many are done is never kept by us: it is how many lamps the game has lit. Without hands (a pad alone) A does the same, four times. That the bar goes 55 degrees is taken from its slot (its lower edge meets the bar at 54), not from the game's animation.
+For tests: `--orders "lever"` (or `"lever left"`) near one does a stroke, `poke` presses the button.
+
 ## Ladders
 
 `viewer/ladder.h`. The rungs before her pulse blue. A hand that closes on one stays there in the world, and whatever it then does in the room moves the player the other way: pull down to go up.
@@ -256,6 +276,7 @@ missions that come back here later). Nothing past the first room has been played
 | What | How many | In the game | How, in VR |
 |---|---|---|---|
 | Small things to pick up | 75 | Held button | Violet, by the grip, as loose things; let go at the chest to keep it (see What she takes along). With full pockets the game offers none, and none shines |
+| Generators in walls | 5 | A again and again, an animation | Blue: their lever, three strokes; then a finger on the button (see Generators) |
 | Levers, one and two hands | 7 | A button, an animation | Blue: take hold and pull; at its end the game is told. A camera animation goes away with it |
 | Braces on doors | 4 | Animation, with a tool | Blue at the brace: grip and turn. Until then orange, with a blink |
 | Vents in walls and floors | 9 and 4 | Animated in and out, then crawling | Orange and a blink to go in and out. Crawling is hers already; the eyes' height has to follow, whether one sits or stands |

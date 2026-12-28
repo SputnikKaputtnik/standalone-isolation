@@ -178,7 +178,7 @@ and b as the high one, and is what CathodeLib has as `ShortGuid.Combine`. It giv
   not said to be busy. The step before ("bind character") is left, as the sound of the press hangs on it. The same script is in some twenty other places of other
   levels, all untouched so far: it is changed only where the script has that part of the airport (0x48A8EE82).
 - **She may go nearer** (`fence_step`, `terminal.c`). An unseen wall keeps her 1.14 m from the box, though the floor goes on for 0.45 m, up to a gutter. In a piece
-  1.1 m wide straight before the box she may go on to 0.72 m. She is moved there as on a ladder (nothing of the game's stops her), and kept in that piece by its bounds alone.
+  1.1 m wide straight before the box she may go on to 0.42 m, over the gutter too. She is moved there as on a ladder (nothing of the game's stops her), and kept in that piece by its bounds alone.
 
 Tried on the PC: pushing on, and to either side, she stays in that piece; the finger's press is heard, the ramp lowers with its sound and alarm, and she walks
 through; with a hand tracked the pad's A does nothing there, and the closed fence still stops her.

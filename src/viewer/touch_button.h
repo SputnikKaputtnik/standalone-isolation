@@ -25,7 +25,7 @@ public:
     // Once a frame, for one that is near. there: it can be pressed; at, out: the middle of its front and the way that faces; radius: its size.
     void frame(float dt, bool there, const V& at, const V& out, float radius, const V& eye, const Hand (&hands)[2]) {
         using namespace gt3r::render;
-        clicked_ = refused_ = -1;
+        clicked_ = refused_ = idle_ = -1;
         rest_ = std::max(rest_ - dt, 0.0f), flash_ = std::max(flash_ - dt / 0.5f, 0.0f);
         float in = 0, nearest = 1e9f;
         bool pointed = false;
@@ -56,7 +56,7 @@ public:
             push_[h] = front_[h] ? push : push_[h] < 0.0005f ? 0.0f : push_[h] * std::exp(-dt / kFrees);
             points_[h] = std::clamp(points_[h] + (reaches > 0 ? dt : -dt) / 0.12f, 0.0f, 1.0f);
         }
-        if (!down_ && in >= kClick) { if (down_ = true; there) clicked_ = by_, rest_ = kRest; }
+        if (!down_ && in >= kClick) { if (down_ = true; there) clicked_ = by_, rest_ = kRest; else idle_ = by_; }
         else if (down_ && in <= kLet) down_ = false;
         // It follows the finger at once, and comes back by itself.
         in_ = in > in_ ? in : std::max(in, in_ - dt * 0.12f);
@@ -70,13 +70,14 @@ public:
     float in() const { return in_; }                           // metres
     float glow() const { return glow_ + flash_ * flash_ * 1.2f * (rest_ <= 0); }
     int clicked() const { return clicked_; }                   // the hand that has just pressed it; -1: none
+    int idle() const { return idle_; }                         // the hand that has just pressed it, for nothing: it cannot be pressed now
     int refused() const { return refused_; }                   // the hand that has just pointed and pressed its button instead
     float points(int hand) const { return points_[hand]; }     // how far its first finger is stretched out, 0..1
     float back(int hand) const { return push_[hand]; }         // how far a finger is to be held out of it
 
 private:
     bool pressed_[2] = {}, front_[2] = {}, down_ = false;
-    int clicked_ = -1, refused_ = -1, by_ = 1;
+    int clicked_ = -1, refused_ = -1, idle_ = -1, by_ = 1;
     float in_ = 0, glow_ = 0, beat_ = 0, rest_ = 0, flash_ = 0, points_[2] = {}, push_[2] = {};
 };
 

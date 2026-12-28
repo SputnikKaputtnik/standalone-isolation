@@ -12,6 +12,7 @@
 #include "viewer/ladder.h"
 #include "viewer/rung_grip.h"
 #include "viewer/lever.h"
+#include "viewer/pump.h"
 #include "viewer/screen.h"
 #include "viewer/stash.h"
 #include "viewer/swing.h"
@@ -196,10 +197,10 @@ public:
     void wheel_at(int hand) { wheel_ = hand; }
     // The ladder she is at (viewer/ladder.h), if any: a hand on it takes nothing else and is seen there, and it shines blue for one that could. places: its parts.
     void ladder(const Ladder* is, const std::vector<int>* places) { climbs_ = is, ladder_places_ = places; }
-    bool free_for_ladder(int h) const { return things_.held(h) < 0 && things_.near(h) < 0 && card_.holder() != h && !lever_.takes(h) && !door_.takes(h); }
+    bool free_for_ladder(int h) const { return things_.held(h) < 0 && things_.near(h) < 0 && card_.holder() != h && !levers(h) && !door_.takes(h); }
     bool on_ladder(int hand) const { return climbs_ && climbs_->takes(hand); }
     void wheel_gives(int hand) { wants_ = hand, wants_for_ = 1.5f; }
-    bool holds_other(int hand) const { const int t = things_.held(hand); return (t >= 0 && t != flare_) || card_.holder() == hand || lever_.takes(hand) || door_.takes(hand) || on_ladder(hand); }
+    bool holds_other(int hand) const { const int t = things_.held(hand); return (t >= 0 && t != flare_) || card_.holder() == hand || levers(hand) || door_.takes(hand) || on_ladder(hand); }
     // The hand that has a flare which could be lit (-1: none).
     int unlit_flare() const { return unlit_; }
     bool lit_flare() const { return carries_.is && carries_.lit; }
@@ -221,8 +222,8 @@ public:
     // What goes into her pockets and is not pointed at (Look::calls).
     float calls(float dt) { call_.frame(dt); return call_.now(); }
     // And what has to be found (Look::cue).
-    float cue() const { return std::max(cue_.now(), rungs_.now()); }
-    bool busy(int hand) const { return things_.held(hand) >= 0 || things_.near(hand) >= 0 || card_.holder() == hand || lever_.takes(hand) || door_.takes(hand) || on_ladder(hand) || (card_.state() == CardReader::Ready && (near_[hand] || to_card_[hand])); }
+    float cue() const { return std::max({cue_.now(), rungs_.now(), pump_cue_.now(), pump_.flashes()}); }
+    bool busy(int hand) const { return things_.held(hand) >= 0 || things_.near(hand) >= 0 || card_.holder() == hand || levers(hand) || door_.takes(hand) || on_ladder(hand) || (card_.state() == CardReader::Ready && (near_[hand] || to_card_[hand])); }
 
     struct Hand { bool is = false; Stand at; float trigger = 0, grip = 0; gr::Vec3 from, along; bool press = false; }; // OpenXR's grip, in the game's world; its aim: from where, and which way
     struct Buzz { int hand = -1; float strength = 0, seconds = 0; const char* sound = nullptr; }; // sound: one of the game's own, by its event; it may come without a hand
@@ -297,6 +298,7 @@ public:
         if (lights_ >= 0) buzz = {std::exchange(lights_, -1), 0.7f, 0.12f};
         if (const int touched = screen(level, dt, hand, eye, free && comfort.hands, comfort.hand_size); touched && buzz.hand < 0) buzz = {touched - 1, 0.5f, 0.025f};
         if (const Buzz b = lever(level, dt, hand, eye, free); b.hand >= 0 && buzz.hand < 0) buzz = b; else buzz.sound = b.sound;
+        if (const Buzz b = pump(level, dt, hand, eye, free); b.hand >= 0 && buzz.hand < 0) buzz = b; else if (b.sound) buzz.sound = b.sound;
         if (const Buzz b = button(level, dt, hand, eye, free, comfort.hand_size); b.hand >= 0 && buzz.hand < 0) buzz = b;
         { // the ladder: blue about the rung that a hand could take, or that would be looked for
             const bool shows = climbs_ && ladder_places_ && free && !climbs_->on() && climbs_->shape().is();
@@ -326,6 +328,13 @@ public:
                 const gr::Vec3 side = shape_.side * (gr::dot(to.thumb, shape_.side) < 0 ? -1.0f : 1.0f), ahead = to.ahead - side * gr::dot(to.ahead, side);
                 to.at = lever_.held_at(), to.thumb = side, to.ahead = gr::length(ahead) > 0.2f ? gr::normalize(ahead) : shape_.out * -1.0f;
             }
+            const bool pumps = pump_.holder() == h;
+            on_pump_[h] = std::clamp(on_pump_[h] + (pumps ? dt : -dt) / RungGrip::kEases, 0.0f, 1.0f);
+            if (pumps) pump_at_[h] = stand_of(pump_.pose(h, comfort.hand_size));
+            if (const float x = on_pump_[h]; x > 0) {
+                const Stand is = stand_of(to).toward(pump_at_[h], x * x * (3 - 2 * x));
+                to.at = is.at, to.ahead = is.y * -1.0f, to.thumb = is.z * -1.0f;
+            }
             const bool swings = door_.holder() == h;
             if (swings) { // round its edge, upright
                 const gr::Vec3 up = gr::Vec3{0, 1, 0} * (to.thumb.y < 0 ? -1.0f : 1.0f), ahead = to.ahead - up * gr::dot(to.ahead, up);
@@ -346,7 +355,7 @@ public:
                 const Stand is = stand_of(to).toward(rung_at_[h], climbs || share < 1 ? share : 1.0f);
                 to.at = is.at, to.ahead = is.y * -1.0f, to.thumb = is.z * -1.0f;
             }
-            const float grip = has || pulls || swings || climbs ? 1.0f : hand[h].grip, point = has || pulls || swings || climbs ? 1.0f : std::max(hand[h].trigger, hand[h].trigger > 0.05f ? grip : 0.0f);
+            const float grip = has || pulls || pumps || swings || climbs ? 1.0f : hand[h].grip, point = has || pulls || pumps || swings || climbs ? 1.0f : std::max(hand[h].trigger, hand[h].trigger > 0.05f ? grip : 0.0f);
             float wants[5] = {has ? 1.0f : 0.15f + 0.65f * std::max(grip, 0.5f * hand[h].trigger), 0.12f + 0.88f * point, 0.18f + 0.82f * grip, 0.22f + 0.78f * grip, 0.26f + 0.74f * grip};
             if (const float p = has ? 0 : std::max(screen_.points(h), button_.points(h)); p > 0) { // the first finger stretched out, the others closed
                 constexpr float kPointing[5] = {0.7f, 0.0f, 0.85f, 0.9f, 0.9f};
@@ -358,6 +367,9 @@ public:
                 const Grip* const g = things_.grip(h);
                 for (int f = 0; f < 5; f++) for (int k = 0; k < 3; k++) to.bent[f][k] += ((g ? g->bent[f][k] : closed * (f ? 1.0f : 0.8f)) - to.bent[f][k]) * quick;
                 to.across += ((g ? g->across : 0) - to.across) * quick;
+            } else if (pumps) {
+                for (int f = 0; f < 5; f++) for (int k = 0; k < 3; k++) to.bent[f][k] += (pump_.hold(h).bent[f][k] - to.bent[f][k]) * quick;
+                to.across += (pump_.hold(h).across - to.across) * quick;
             } else if (climbs) {
                 const RungGrip::Way& w = RungGrip::kWays[rung_hold_[h].way];
                 for (int f = 0; f < 5; f++) for (int k = 0; k < 3; k++) to.bent[f][k] += (w.bent[f][k] - to.bent[f][k]) * quick;
@@ -368,7 +380,7 @@ public:
             }
             // A free hand by a ladder stops at its bars.
             gr::Vec3 by{};
-            if (climbs_ && to.is && comfort.ladder_solid && !has && !pulls && !swings && on_rung_[h] <= 0 && things_.held(h) < 0 && climbs_->shape().is() && level.hand_rig().ready() && gr::length(gr::Vec3{to.at.x - climbs_->shape().foot.x, 0, to.at.z - climbs_->shape().foot.z}) < 0.6f)
+            if (climbs_ && to.is && comfort.ladder_solid && !has && !pulls && !pumps && !swings && on_rung_[h] <= 0 && things_.held(h) < 0 && climbs_->shape().is() && level.hand_rig().ready() && gr::length(gr::Vec3{to.at.x - climbs_->shape().foot.x, 0, to.at.z - climbs_->shape().foot.z}) < 0.6f)
                 RungGrip::balls(level.hand_rig(), h, to, balls_), by = RungGrip::kept_out(climbs_->shape(), balls_, kept_out_[h]);
             kept_out_[h] = kept_out_[h] + (by - kept_out_[h]) * (1 - std::exp(-dt / 0.025f));
             if (gr::length(kept_out_[h]) > 0.0005f) to.at = to.at + kept_out_[h];
@@ -425,7 +437,7 @@ public:
     bool skips() const { return skips_; }                         // its opening goes by, unseen;
     bool skips_film() const { return skips_ && film_shown_; }      // and a film of it is on, which the game ends when A is held
     void try_card() { acts_ = 0; }
-    void try_lever() { pulls_ = true; } // --orders "lever": the one she is at is pulled; again, and the door it let go is thrown open
+    void try_lever(int hand = 1) { pulls_ = true, try_hand_ = hand; } // --orders "lever": the one she is at is pulled; again, and the door it let go is thrown open
     void try_suit() { suited_ = true; } // as if she came in one
 
 private:
@@ -546,6 +558,62 @@ private:
         const float strength = by_door ? door_.strength() : lever_.strength();
         return {by_door ? door_.ticks() : lever_.ticks(), strength, strength > 0.9f ? 0.09f : 0.035f, sound};
     }
+    // The generator nearest to her. The game counts the strokes (tools/recomp/runtime/terminal.c), and what it has counted is what lamps it has lit: so nothing here has to be remembered,
+    // whether she walks off or a save is loaded.
+    Buzz pump(LevelRenderer& level, float dt, const Hand (&hand)[2], const gr::Vec3& eye, bool free) {
+        level.lamps.clear(), level.dark.clear();
+        const LevelRenderer::Generator* best = nullptr;
+        float nearest = 3;
+        for (const auto& g : level.generators()) if (const float away = gr::length(g.hinge - eye); away < nearest && level.place_shown(g.bar)) nearest = away, best = &g;
+        if (const int bar = best ? best->bar : -1; bar != std::exchange(pumped_bar_, bar)) pump_.clear(), called_ = true, counts_ = 0, told_ = -1;
+        starter_ = best ? best->button : -1, charged_ = false;
+        counts_ = std::max(counts_ - dt, 0.0f);
+        if (!best) { pump_cue_.frame(dt, false, 1e9f), try_pump_ = -1; return {}; }
+        pumped_ = {best->hinge, best->along, best->down, best->out, kPumpEnd};
+        int lit = 0;
+        while (lit < 3 && level.place_lit(best->lamps[size_t(lit)])) lit++;
+        if (lit != std::exchange(told_, lit) && lit) std::printf("moment: %d of the generator's lamps\n", lit), counts_ = std::min(counts_, 0.3f);
+        const bool offered = presses_ && gr::length(icon_ - best->hinge) < 0.3f, there = free && (offered || counts_ > 0);
+        charged_ = lit == 3;
+        Pump::Hand hands[2];
+        for (int h = 0; h < 2; h++) hands[h] = {hand[h].is, things_.held(h) < 0 && things_.near(h) < 0 && card_.holder() != h, hand[h].at.at, hand[h].from, hand[h].along, gr::cross(hand[h].at.y, hand[h].at.z) * (h ? 1.0f : -1.0f), hand[h].grip};
+        if (try_pump_ >= 0) { // --orders "lever": a hand does a stroke, and lets go
+            const float t = try_pump_ += dt, a = std::clamp((t - 0.5f) / 1.1f, 0.0f, 1.0f) * (kPumpEnd + 0.4f);
+            hands[try_hand_] = {true, true, best->hinge + (best->along * std::cos(a) + best->down * std::sin(a)) * Pump::kHeld, best->hinge + best->out, best->out * -1.0f, best->out * -1.0f, t > 0.2f && t < 2.3f ? 1.0f : 0.0f};
+            if (t > 2.5f) try_pump_ = -1;
+        } else if (std::exchange(pulls_, false)) try_pump_ = 0;
+        const bool done = pump_.frame(dt, there, charged_, pumped_, hands);
+        if (done) touched_++, touched_at_ = best->hinge, kept_ = counts_ = 1.5f, std::printf("moment: a stroke of the generator's lever\n");
+        const bool shines = there && !charged_ && pump_.holder() < 0;
+        float away = 1e9f;
+        for (int h = 0; h < 2; h++) if (hands[h].is) away = std::min(away, pump_.takes(h) ? 0.0f : gr::length(pump_.grip() - hands[h].at));
+        pump_cue_.frame(dt, shines, away);
+        // The green lamp calls from across the room, until a hand has the lever; then the next of the three tells how far a stroke is, and blinks between them.
+        if (pump_.holder() >= 0) called_ = false;
+        if (!called_) level.lamps.push_back({best->pilot, 0.0f}), level.dark.push_back(best->pilot_at);
+        if (there && lit < 3) {
+            if (pump_.holder() < 0) blinks_ = std::fmod(blinks_ + dt, 1.1f); else blinks_ = 0.5f;
+            const float beat = std::clamp(std::min(blinks_ / 0.05f, (0.45f - blinks_) / 0.05f), 0.0f, 1.0f);
+            level.lamps.push_back({best->lamps[size_t(lit)], counts_ > 0.3f ? 1.0f : pump_.holder() < 0 ? 0.6f * beat : pump_.share() * 0.8f});
+        }
+        const bool cued = pump_cue_.now() > 0 || pump_.flashes() > 0;
+        if (cued) level.cue_at[3] = 0;
+        if (pump_.moved() || cued) {
+            LevelRenderer::Elsewhere e;
+            const float* const r = level.place_rows(best->bar);
+            const float c = std::cos(pump_.angle()), s = std::sin(pump_.angle());
+            for (int k = 0; k < 4; k++) {
+                const gr::Vec3 v = gr::Vec3{r[k], r[4 + k], r[8 + k]} - (k == 3 ? best->hinge : gr::Vec3{});
+                const float x = gr::dot(v, best->along), y = gr::dot(v, best->down), z = gr::dot(v, best->out);
+                const gr::Vec3 to = best->along * (x * c - y * s) + best->down * (x * s + y * c) + best->out * z + (k == 3 ? best->hinge : gr::Vec3{});
+                e.rows[k] = to.x, e.rows[4 + k] = to.y, e.rows[8 + k] = to.z;
+            }
+            e.place = best->bar, e.cued = cued;
+            level.elsewhere.push_back(e);
+        }
+        const char* const sound = pump_.strains() ? "play_lever_rotate_hand" : pump_.taken() ? "Play_ANIM_Lever_OneHand_Foley_HandGrab" : nullptr;
+        return {pump_.ticks(), pump_.strength(), done ? 0.09f : 0.03f, sound};
+    }
     // The button nearest to her: the game says which can be pressed, by its icon; the level has it.
     Buzz button(LevelRenderer& level, float dt, const Hand (&hand)[2], const gr::Vec3& eye, bool free, float size) {
         LevelRenderer::Button* best = nullptr;
@@ -557,7 +625,8 @@ private:
             const float aside = std::hypot(d.x, d.z);
             if (const float away = aside < 0.3f && d.y > 0 && d.y < 1.8f ? aside : gr::length(d); away < nearest && level.place_shown(b.place)) nearest = away, best = &b;
         }
-        const bool there = best && free && presses_;
+        const int which = best ? int(best - level.buttons().data()) : -1;
+        const bool starts = which >= 0 && which == starter_, there = best && free && presses_ && (!starts || charged_); // (a generator's: once its lever has been pumped)
         TouchButton::Hand hands[2];
         for (int h = 0; h < 2; h++) {
             HandPose as;
@@ -569,16 +638,17 @@ private:
         if (nearest = 0.3f; !best) for (auto& b : level.buttons()) for (const auto& h : hands)
             if (const float away = gr::length(b.at - h.tip); h.is && away < nearest && level.place_shown(b.place)) nearest = away, best = &b;
         if (!best) { button_.clear(), at_button_ = -1; return {}; }
-        if (const int which = int(best - level.buttons().data()); which != std::exchange(at_button_, which)) button_.clear();
+        if (const int now = int(best - level.buttons().data()); now != std::exchange(at_button_, now)) button_.clear();
         faces_ = best->out;
         button_.frame(dt, there, best->at, best->out, best->radius, eye, hands);
         best->in = button_.in(), best->glow = button_.glow();
         if (button_.clicked() >= 0) { touched_++, touched_at_ = icon_, kept_ = 1.5f; std::printf("moment: a button pressed\n"); return {button_.clicked(), 1.0f, 0.045f}; }
         if (button_.refused() >= 0) return {button_.refused(), 0.2f, 0.02f};
+        if (button_.idle() >= 0 && starts && presses_) { pump_.flash(), std::printf("moment: too early for that button\n"); return {button_.idle(), 0.4f, 0.025f, "play_button_push_01"}; }
         return {};
     }
     void begin() {
-        pickups_.clear(), picked_.fill(0), near_her_ = {}, at_belt_[0] = at_belt_[1] = false, lesson_.clear(), lesson_hand_ = -1, lever_.clear(), door_.clear(), pulled_ = 0, changes_ = skips_ = fades_ = false, off_ = 0, button_.clear(), presses_ = false;
+        pickups_.clear(), picked_.fill(0), near_her_ = {}, at_belt_[0] = at_belt_[1] = false, lesson_.clear(), lesson_hand_ = -1, lever_.clear(), door_.clear(), pump_.clear(), called_ = true, counts_ = 0, pulled_ = 0, changes_ = skips_ = fades_ = false, off_ = 0, button_.clear(), presses_ = false;
         veil_.begin(), given_ = false, gives_ = 0;
         blink_.reset(), lid_.reset(), used_.clear(), first_ = {};
         falls_ = fell_ = landed_ = false, sounds_.clear();
@@ -607,7 +677,7 @@ private:
         }
         fit(level, eye, hand, size, shown);
         Things::Hand holds[2];
-        for (int h = 0; h < 2; h++) holds[h] = {hand[h].is, free && wheel_ != h && !on_ladder(h) && !near_[h] && card_.holder() != h && !lever_.takes(h) && !door_.takes(h), hand[h].at, hand[h].grip, hand[h].from, hand[h].along, to_card_[h]};
+        for (int h = 0; h < 2; h++) holds[h] = {hand[h].is, free && wheel_ != h && !on_ladder(h) && !near_[h] && card_.holder() != h && !levers(h) && !door_.takes(h), hand[h].at, hand[h].grip, hand[h].from, hand[h].along, to_card_[h]};
         if (free) give(level, shown, holds, dt);
         const int had[2] = {things_.held(0), things_.held(1)};
         int took = things_.frame(dt, holds, eye, [&](const gr::Vec3& at, float radius, std::vector<Things::Triangle>& out) { level.solid_near(at, radius, out); });
@@ -781,7 +851,7 @@ private:
             swaps_ = -1;
         }
         int h = -1;
-        for (const int one : {swap_hand_, wants_, 1, 0}) if (h < 0 && one >= 0 && holds[one].is && things_.held(one) < 0 && card_.holder() != one && !lever_.takes(one) && !door_.takes(one)) h = one;
+        for (const int one : {swap_hand_, wants_, 1, 0}) if (h < 0 && one >= 0 && holds[one].is && things_.held(one) < 0 && card_.holder() != one && !levers(one) && !door_.takes(one)) h = one;
         if (h < 0 || (!things_.all[size_t(shown)].grips[h] && waits_ < 1)) return;
         things_.give(shown, h, holds[h], {0, 1, 0}), things_.all[size_t(shown)].kept = swap_hand_ < 0 && holds[h].grip < Things::kGrip; // (without a grip it stays, until there has been one)
         things_.all[size_t(shown)].shown = true; // (for the other hand to take it out of this one)
@@ -1099,6 +1169,17 @@ private:
     bool calls_ = true;
     bool suited_ = false;
     Lever::Shape shape_;
+    // A generator's lever; its cue; which it is of, by its bar, and its button; all its strokes are done; its green lamp calls; seconds more in which the game may count a stroke; the lamps it had lit
+    static constexpr float kPumpEnd = 0.96f; // radians
+    bool levers(int hand) const { return lever_.takes(hand) || pump_.takes(hand); }
+    Pump pump_;
+    Pump::Shape pumped_;
+    float on_pump_[2] = {}; // how far a hand is on its bar, 0..1; and where, there
+    Stand pump_at_[2];
+    Cue pump_cue_;
+    int try_hand_ = 1, pumped_bar_ = -1, starter_ = -1, told_ = -1;
+    bool charged_ = false, called_ = true;
+    float counts_ = 0, blinks_ = 0, try_pump_ = -1;
     int lets_ = -1; // the door that it lets go
     std::vector<int> lever_places_;
     bool pulls_ = false;     // try_lever

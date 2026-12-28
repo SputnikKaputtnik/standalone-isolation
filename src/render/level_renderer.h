@@ -176,6 +176,13 @@ public:
     // The levers that a hand pulls (viewer/lever.h): what moves of each, and the middle of its hinge; side: along the bar; out: towards who pulls it.
     struct Pull { std::vector<int> places; gr::Vec3 hinge, side, up, out; std::vector<int> doors; std::vector<float> middles = {}; }; // doors: which of doors() it lets go; middles: how far along `side` each of places is
     const std::vector<Pull>& levers() const { return levers_; }
+    // The generators in walls (viewer/pump.h): the bar of its lever, from the hinge along it, down as it goes, out to who pulls it; its three lamps, in turn; the green one, that calls.
+    struct Generator { int bar; gr::Vec3 hinge, along, down, out; std::vector<int> lamps; int pilot = -1; gr::Vec3 pilot_at; int button = -1; };
+    const std::vector<Generator>& generators() const { return generators_; }
+    bool place_lit(int place) const { const Emits& e = places_[size_t(place)].emits; return e.flags & Emits::Known && !(e.flags & Emits::Off) && e.strength > 0.02f; }
+    // Lamps that shine otherwise than the game has them now: how bright, of all they can (0: they are out). And where none does, nor a light or fog of its own.
+    std::vector<std::pair<int, float>> lamps;
+    std::vector<gr::Vec3> dark;
     // The ladders that can be climbed: a point of the plane of their rungs, the way out of it to who climbs, along the rungs; how high in the world each rung is, upwards, and the floor at the top.
     struct Rungs { gr::Vec3 at, out, side; std::vector<float> up; float top; std::vector<int> places; };
     const std::vector<Rungs>& ladders() const { return ladders_; }
@@ -381,6 +388,9 @@ private:
     void find_loose(const Level& level);
     int as_loose(const std::vector<int>& places, const std::string& name);
     void find_levers(const Level& level);
+    void find_generators(const Level& level);
+    std::vector<Generator> generators_;
+    bool darkened(const gr::Vec3& at) const { return std::any_of(dark.begin(), dark.end(), [&](const gr::Vec3& d) { return gr::length(at - d) < 0.04f; }); }
     void find_ladders(const Level& level);
     enum class Mark { Landing, Stash };
     void make_mark_pipeline(Mark mark, int over, SDL_GPUTextureFormat color, SDL_GPUTextureFormat second, int views); // landing.cpp

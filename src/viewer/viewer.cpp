@@ -919,7 +919,7 @@ int run_headset(Options& o) {
             else if (line.starts_with("chart ")) chart = std::stoi(line.substr(6)); // (stripes in place of the picture, by which tools/lens_area.py finds what the lenses show; -1: none)
             else if (line == "card") moments.try_card();
             else if (line == "documents") moments.try_documents();
-            else if (line == "lever") moments.try_lever();
+            else if (line == "lever" || line == "lever left") moments.try_lever(line == "lever"); // (left: of a generator, by that hand)
             else if (line.starts_with("wheel ")) try_wheel = TryWheel(line.substr(6));
             else if (line.starts_with("poke")) try_poke = 0, poke_to = line.size() > 5 ? std::stof(line.substr(5)) / 1000 : -0.012f; // "poke [MILLIMETRES]": the nearest button for a finger, pressed by one; or it stops so far before it
             else if (line.starts_with("raise ")) { // "raise ACROSS UP AHEAD [SECONDS]": both hands held so far from the head, palms to the eyes

@@ -63,7 +63,8 @@ SDL_GPUTextureFormat block_format(const Texture& t) {
 struct ButtonShape { const char* model; gr::Vec3 at, out; float radius, deep; size_t least = 12; float cut = 0; bool whole = false; };
 const ButtonShape kButtons[] = {{"CUBICLE_SHOWER\\CUBICLE_SHOWER_DISPLAY", {-0.5914f, 1.26565f, 0.0027f}, {1, 0, 0}, 0.0419f, 0.0135f},
                                 {"PUSHBUTTON_A\\PUSHBUTTON_A_DISPLAY", {0, 0.0125f, 0}, {0, 1, 0}, 0.0172f, 0.013f, 100},
-                                {"HABITATION\\BOOMBOX\\BOOMBOX_DISPLAY", {0.0027f, 0.3595f, -0.028f}, {0, 1, 0}, 0.026f, 0.0125f, 1, 0.048f, true}}; // (a radio's: a key on its top, with a sign on it)
+                                {"HABITATION\\BOOMBOX\\BOOMBOX_DISPLAY", {0.0027f, 0.3595f, -0.028f}, {0, 1, 0}, 0.026f, 0.0125f, 1, 0.048f, true},   // (a radio's: a key on its top, with a sign on it)
+                                {"WALL_GENERATOR\\WALL_GENERATOR_DISPLAY", {0, 0, 0}, {0, 1, 0}, 0.024f, 0.03f, 1, 0.045f, true}}; // (what starts a generator)
 
 // A surface's tints and where its pictures start, from its placement's constants.
 template <typename I> void set_constants(I& instance, const uint8_t* from) {
@@ -698,7 +699,7 @@ LevelRenderer::LevelRenderer(gr::GpuContext& gpu, const std::filesystem::path& f
                   textures_.size(), double(vertices.size()) / 1e6, double(indices.size()) / 3e6);
     summary_ = text + summary_ + "; " + std::to_string(occluders_.size()) + " occluder triangles, " + std::to_string(groups_.size()) + " models with LODs; " + std::to_string(blocks_) + " of " + std::to_string(textures_.size()) + " textures in blocks" + (bounce_ ? "; " + bounce_->summary() : "");
     find_card_slots(level);
-    find_loose(level); find_levers(level), find_ladders(level);
+    find_loose(level); find_levers(level), find_generators(level), find_ladders(level);
     if (!live) return;
     for (size_t i = 0; i < mats.materials.size(); i++) material_at_.try_emplace(key(uint32_t(mats.materials[i].shader), mats.materials[i].at.data()), int(i));
     summary_ += ", " + std::to_string(skinned.size()) + " skinned parts of " + std::to_string(skins.size() / 1000) + "k vertices";
@@ -795,6 +796,33 @@ bool LevelRenderer::box_of(const std::vector<int>& places, gr::Vec3& low, gr::Ve
         }
     }
     return high.x > low.x;
+}
+
+// The generators in walls: the bar is a mesh of its own, made at its hinge; what else belongs to it is the nearest of each kind, by its size.
+void LevelRenderer::find_generators(const Level& level) {
+    struct Piece { int place; gr::Vec3 at; };
+    std::vector<Piece> lamps, pilots;
+    for (size_t i = 0; i < level.placements.size(); i++) {
+        const Placement& p = level.placements[i];
+        if (p.count <= 0 || level.renderables[size_t(p.first)].model < 0 || places_[i].parts.empty()) continue;
+        const std::string& model = level.submeshes[size_t(level.renderables[size_t(p.first)].model)].model;
+        const bool lever = model.find("LEVER_2\\LEVER_2_DISPLAY") != std::string::npos;
+        gr::Vec3 low, high;
+        if ((!lever && model.find("WALL_GENERATOR\\WALL_GENERATOR_DISPLAY") == std::string::npos) || !box_of({int(i)}, low, high)) continue;
+        const float* r = places_[i].rows;
+        const auto near = [](float a, float b) { return std::abs(a - b) < 0.002f; };
+        const gr::Vec3 at{r[3], r[7], r[11]};
+        if (lever && near(low.x, -0.135f) && near(high.x, 0.011f)) generators_.push_back({int(i), at, gr::normalize({r[0], r[4], r[8]}) * -1.0f, gr::normalize({r[1], r[5], r[9]}) * -1.0f, gr::normalize({r[2], r[6], r[10]}) * -1.0f, {}});
+        else if (!lever && near(high.x, 0.009f) && near(high.y, 0.012f)) lamps.push_back({int(i), at});
+        else if (!lever && near(high.x, 0.006f) && near(high.y, 0.017f)) pilots.push_back({int(i), at});
+    }
+    for (Generator& g : generators_) {
+        std::stable_sort(lamps.begin(), lamps.end(), [&](const Piece& a, const Piece& b) { return gr::length(a.at - g.hinge) < gr::length(b.at - g.hinge); });
+        for (const Piece& l : lamps) if (gr::length(l.at - g.hinge) < 0.4f) g.lamps.push_back(l.place);
+        for (const Piece& l : pilots) if (gr::length(l.at - g.hinge) < 0.4f) g.pilot = l.place, g.pilot_at = l.at;
+        for (size_t k = 0; k < buttons_.size(); k++) if (gr::length(buttons_[k].at - g.hinge) < 0.4f) g.button = int(k);
+    }
+    std::erase_if(generators_, [](const Generator& g) { return g.lamps.size() != 3 || g.pilot < 0 || g.button < 0; }); // (the same lever opens doors, too)
 }
 
 // The lockers for a space suit: a bar on two arms, which go through their own middle, its hinge. It is of two halves, side by side, one for the suit on either side: each is a lever of its own.
@@ -1777,6 +1805,7 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
         lit_.clear(), great_ = -1;
         for (const auto& [id, light] : live_lights_) {
             lit_.push_back(light);
+            if (const auto& p = light.light.position; !dark.empty() && darkened({p[0], p[1], p[2]})) lit_.back().light.visibility = 0;
             if (along.empty()) continue;
             Light& l = lit_.back().light;
             float rows[12];
@@ -1883,6 +1912,11 @@ void LevelRenderer::prepare(SDL_GPUCommandBuffer* cmd, const Views& views) {
         out[at] = p.instance;
         if (!effects.probes && out[at].lightmap[0] == 0) out[at].lightmap[2] = -1;
         at++;
+        for (const auto& [place, much] : lamps) if (place == p.place) {
+            Emits e = places_[size_t(place)].emits;
+            e.flags = much > 0 ? e.flags & ~Uint32(Emits::Off) : e.flags | Emits::Off, e.strength = std::max(e.strength, 1.0f) * much;
+            out[at - 1].emits = packed(e);
+        }
         if (live_ && places_[size_t(p.place)].lit) out[at - 1].room = room_of(p.instance.room) + kGlows;
         if (p.button >= 0) {
             const Button& b = buttons_[size_t(p.button)];

@@ -144,6 +144,7 @@ void LevelRenderer::gather_haze(const Views& views, const std::function<bool(con
         if ((with || known) && !(effects.flare & Effects::FlareGlow)) return;
         if (with && great_ == Move::All && with->held && fogs_.contains(h.renderable) && n[12] >= 0.02f) glows_.push_back({h, gr::Vec3{r[3], r[7], r[11]} - great_at_});
         const gr::Vec3 at{r[3], r[7], r[11]};
+        if (!dark.empty() && darkened(at)) return;
         const float away = gr::length(at - middle);
         if (const auto fog = fogs_.find(h.renderable); fog != fogs_.end()) { // its colour, how strong, how opaque, dense, -, how softly it meets things, where it fades: twice, its size
             if (!effects.fog || !(n[4] > 0) || !(n[5] > 0) || !(n[12] > 0)) return;
