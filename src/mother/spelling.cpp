@@ -19,7 +19,7 @@ bool small(char c) { return c >= 'a' && c <= 'z'; }
 bool brief(const std::string& w) {
     static const auto all = [] {
         std::istringstream in("ad ads aged ah ai aid ali ann ant art ate aye bag bat bay bet bin bind bit borg bow bug cab cam car cart cast chip cm crop dan dare dies dj doom "
-                              "dose dr drew ear eyed fake fan far fare fat fear fell foe fog fold fond ford fore fort ft fuel funk gay gear gig gold ha hay herd hers hi hood horn "
+                              "dose dr drew ear eyed fake fan far fare fat fear fell foe fog fold fond ford fore fort ft fuel funk gay gday gear gig gold ha hay herd hers hi hood horn "
                               "hour hp hq hr ii ion iv jade jake jane jars jon jr kgb kong lane lb lime luke lust mace marc mare mere mg mm mob mode mon mono moon mp mr ms neat nest "
                               "net nod noon nor oh owen ox pc pike pm rake rate rid rook rot sat seed sees shed shy sir sr sue sued tale tame tar tear thus tile tour tram uh um user "
                               "uss van vile vs wax wed whip whoa won worm yell yo");

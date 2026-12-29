@@ -45,7 +45,7 @@ public:
     void spells(const std::map<std::string, int>& known) { spelling_.knows(known); } // the words of the language: from now on she sees through mistyped ones
     // Answers a question, in small letters. `picks` has the model choose from what is near.
     std::string answer(const std::string& question, const Picks& picks);
-    void forget() { topic_ = -1, count_ = 0, secret_.clear(), last_ = {-1, -1}, latest_ = -1; } // someone else sits there
+    void forget() { topic_ = -1, count_ = 0, secret_.clear(), last_ = {-1, -1}, latest_ = -1, place_.clear(); } // someone else sits there
     bool falters() const { return falters_; } // the last answer was about something that must not be told
     static std::string now(); // the time as she says it
 
@@ -53,9 +53,13 @@ private:
     struct Person { bool she; std::vector<std::string> names; }; // (the first of the names is the one she is asked with)
     std::vector<int> people(const std::string& text) const; // who is in it, in their order there
     std::string named(const std::string& question, size_t name = 0) const; // "how old is she": "how old is verlaine"
+    bool unheard(const std::string& question) const; // "who is" someone whose name none of the cards has
+    static std::string place(const std::string& text); // the one that it names last
+    std::string there(const std::string& question) const; // "who runs it there": "who runs it at sevastopol"
     std::vector<Person> people_;
     std::array<int, 2> last_{-1, -1}; // the man and the woman who were spoken of last
     int latest_ = -1; // whom the last answer was about, if it was about someone
+    std::string place_; // and where, if it named a place
     std::vector<std::vector<std::string>> topics_;
     std::vector<Fact> facts_;
     std::map<std::string, double> rare_;

@@ -33,6 +33,9 @@ const Set kSmall = split("a an the is are was were be been do does did of to in 
                          "would should has have had tell show give me about please any some much many your you i my we us our he she him her his they them their mother know not no so may enough before ship "
                          "ships vessel"); // words that say nothing of what is asked
 const Set kOf = split("he she him her his it its they them their"); // of whom was spoken before
+// Where "there" may be; and what goes before it where it means no place, and where it is a way to go.
+const char* const kPlaces[] = {"sevastopol", "nostromo", "anesidora", "prometheus", "covenant", "saint clair", "st clair", "lv-426", "lv-223", "kg348", "earth", "luna"};
+const Set kNoPlace = split("is are was were in out over hi hey hello mother"), kGoes = split("get go going fly flying travel back");
 // "How old?", "married?": nothing but this, and it is asked of whom or what was spoken of last.
 const Set kShort = split("and how what when where is the a any"), kSizes = split("old age big long large");
 const std::map<std::string, std::string> kTraits = {{"old", "how old is "}, {"age", "how old is "}, {"birthday", "when is the birthday of "}, {"born", "when was born "}, {"birthplace", "birthplace of "},
@@ -49,7 +52,7 @@ const Set kFills = split("a an the is are was were be been am do does did has ha
 const std::map<std::string, std::string> kLike = {{"torrens", "ship"}, {"vessel", "ship"}, {"mom", "mother"}, {"mum", "mother"}, {"everybody", "everyone"}, {"anybody", "anyone"}, {"somebody", "someone"},
     {"onboard", "aboard"}, {"happened", "happen"}, {"synthetics", "synthetic"}, {"photo", "picture"}};
 const std::map<std::string, const char*> kGreets = {
-    {"hey", "Interface ready. State your inquiry."}, {"hello", "Interface ready. State your inquiry."}, {"hi", "Interface ready. State your inquiry."}, {"good day", "Interface ready. State your inquiry."}, {"good afternoon", "Interface ready. State your inquiry."},
+    {"hey", "Interface ready. State your inquiry."}, {"hello", "Interface ready. State your inquiry."}, {"hi", "Interface ready. State your inquiry."}, {"good day", "Interface ready. State your inquiry."}, {"gday", "Interface ready. State your inquiry."}, {"g'day", "Interface ready. State your inquiry."}, {"good afternoon", "Interface ready. State your inquiry."},
     {"greetings", "Interface ready. State your inquiry."}, {"good morning", "Interface ready. State your inquiry."},
     {"good evening", "Interface ready. State your inquiry."}, {"goodbye", "Interface standing by."}, {"bye", "Interface standing by."}, {"good night", "Interface standing by."}, {"thanks", "Acknowledged."},
     {"thank you", "Acknowledged."}};
@@ -238,12 +241,29 @@ std::string Cards::named(const std::string& question, size_t name) const {
     return joined(w);
 }
 
+std::string Cards::place(const std::string& text) {
+    const std::string s = " " + joined(words(lower(text))) + " ";
+    size_t last = 0;
+    std::string is;
+    for (const std::string name : kPlaces) for (const char* end : {" ", "'s "}) if (const size_t at = s.rfind(" " + name + end); at != s.npos && (is.empty() || at > last)) last = at, is = name;
+    return is;
+}
+
+std::string Cards::there(const std::string& question) const {
+    std::vector<std::string> w = words(question);
+    if (place_.empty() || w.size() < 3 || w.back() != "there" || kNoPlace.contains(w[w.size() - 2])) return question;
+    w.back() = (kGoes.contains(w[w.size() - 2]) ? "to " : "at ") + place_;
+    return joined(w);
+}
+
 const Cards::Fact* Cards::straight(const std::string& question) const {
     const std::vector<std::string> w = words(question);
     if (topic_ >= 0 && std::any_of(w.begin(), w.end(), [](const std::string& x) { return kOf.contains(x); })) { // of whom was spoken before
-        std::vector<std::string> named = w;
-        for (std::string& x : named) if (kOf.contains(x)) x = topics_[size_t(topic_)][0];
-        if (const auto at = asked_.find(gist(joined(named))); at != asked_.end()) return &facts_[at->second];
+        for (const std::string& of : {topics_[size_t(topic_)][0], place_}) if (!of.empty()) { // (a topic may be about more than one ship)
+            std::vector<std::string> named = w;
+            for (std::string& x : named) if (kOf.contains(x)) x = of;
+            if (const auto at = asked_.find(gist(joined(named))); at != asked_.end()) return &facts_[at->second];
+        }
     }
     if (const auto at = asked_.find(gist(question)); at != asked_.end()) return &facts_[at->second];
     const std::string q = std::regex_replace(joined(w), std::regex("^(?:(?:please|mother|can you|could you|will you|would you|now) )+"), "");
@@ -272,6 +292,16 @@ void Cards::learns(const Meaning& meaning) {
         const auto rare = weight_.find(alike(w));
         l.all.emplace_back(is->second, rare == weight_.end() ? 3.0f : rare->second);
     }
+}
+
+bool Cards::unheard(const std::string& question) const {
+    if (texts_.size() != facts_.size() || !matches(question, "^who(?:'s| is| was)\\b")) return false;
+    std::vector<std::string> names = bare(question);
+    std::erase(names, "who");
+    return !names.empty() && std::none_of(names.begin(), names.end(), [this](const std::string& name) {
+        const std::string w = alike(name);
+        return weight_.contains(w) || (w.size() >= 5 && std::any_of(weight_.begin(), weight_.end(), [&](const auto& x) { return x.first.size() >= 4 && slip(w, x.first); })); // (or mistyped)
+    });
 }
 
 std::vector<Cards::Found> Cards::near(const std::string& question, size_t most) const {
@@ -405,9 +435,10 @@ std::string Cards::answer(const std::string& asks, const Picks& picks) {
         falters_ = !t.empty();
         return t.empty() ? "Specify the subject of the inquiry." : "No further enhancement. " + t;
     }
-    const std::string question = named(typed);
+    const std::string question = there(named(typed));
     const Fact* only = straight(question);
-    for (size_t i = 1; !only && i < 4 && question != q; i++) only = straight(named(typed, i));
+    for (size_t i = 1; !only && i < 4 && question != q; i++) only = straight(there(named(typed, i)));
+    if (!only && unheard(question)) return kNothing[2]; // (the model would take the next best)
     const std::vector<Found> may = only ? std::vector<Found>{} : near(question);
     const std::optional<Pick> pick = may.empty() ? std::nullopt : picks(question, may);
     std::vector<const Fact*> f;
@@ -423,6 +454,8 @@ std::string Cards::answer(const std::string& asks, const Picks& picks) {
         else if (std::count_if(told.begin(), told.end(), is) == 1) last_[she] = *std::find_if(told.begin(), told.end(), is);
     }
     latest_ = !asked.empty() ? asked.back() : told.size() == 1 ? told[0] : -1;
+    const std::string where = f[0]->secret ? std::string() : place(f[0]->text);
+    place_ = where.empty() ? place(question) : where;
     falters_ = f[0]->secret;
     if (f[0]->secret) return std::exchange(secret_, f[0]->text) == f[0]->text ? "Access denied. " + f[0]->text : "Unable to clarify.";
     // Yes or no only where it was asked for, and never against the sentence.

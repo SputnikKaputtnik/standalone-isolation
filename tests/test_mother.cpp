@@ -156,6 +156,20 @@ TEST(mother_knows_who_he_and_she_are) {
     CHECK(!says("how did he die", "Connor is 34 years old."));
 }
 
+TEST(mother_knows_where_there_is) {
+    std::istringstream in("== STATION | sevastopol, nostromo\n? how old is sevastopol\nS Sevastopol station opened in 2105.\n? who leads sevastopol\nS Seegson owns it.\n? who leads the crew / who leads\nS The captain is Diane Verlaine.\n"
+                          "? where did it go\nS The Nostromo never came to Sevastopol station, nor back to Earth.\n? how do we get to earth\nS In ten months.\n? how many people are there\nS There are five persons aboard.\n");
+    Cards cards;
+    CHECK(cards.read(in));
+    const auto says = [&](const char* question, const char* answer) { return cards.answer(question, [](const auto&, const auto&) { return std::nullopt; }) == answer; };
+    CHECK(says("how old is sevastopol", "Sevastopol station opened in 2105.") && says("who leads there?", "Seegson owns it.")); // (where the last answer was about)
+    CHECK(says("who leads the crew", "The captain is Diane Verlaine.") && says("who leads there", "The captain is Diane Verlaine.")); // (and nowhere else)
+    CHECK(says("where did it go", "The Nostromo never came to Sevastopol station, nor back to Earth.") && says("how do we get there", "In ten months.")); // the last place in it
+    CHECK(says("how old is sevastopol", "Sevastopol station opened in 2105.") && says("how many people are there", "There are five persons aboard.")); // no place
+    CHECK(says("where did it go", "The Nostromo never came to Sevastopol station, nor back to Earth.") && says("how do we get to it", "In ten months.")); // "it" is that place, too
+    cards.forget();
+    CHECK(!says("who leads there", "Seegson owns it."));
+}
 TEST(mother_lets_the_model_choose) {
     Cards cards;
     std::istringstream in("== TORRENS | torrens ship\n? how long is the torrens\n~ what size is this vessel\nS The Torrens is about 300 meters long.\nS The Torrens is nineteen years old.\nS No accident of the Torrens is on record.\n"
@@ -179,6 +193,7 @@ TEST(mother_lets_the_model_choose) {
     CHECK(says("had the ship an accident before", "No accident", Pick::kYes) == "No accident of the Torrens is on record.");
     CHECK(says("do we have some doctor in our crew", "There is no", Pick::kNo) == "Negative. There is no doctor aboard.");
     CHECK(!cards.falters());
+    CHECK(says("who is kyle reese", "The Torrens is about", Pick::kOpen) == "No record found." && says("who's kyle reese?", "The Torrens is about", Pick::kOpen) == "No record found."); // no one she has heard of
     CHECK(says("how high is that payment", "The payment", Pick::kOpen).starts_with("Unable to clarify"));
     CHECK(cards.falters() && says("how high is that payment", "The payment", Pick::kOpen).starts_with("Access denied") && cards.falters()); // (she takes her time over it)
     CHECK(says("clarify", "", Pick::kOpen).starts_with("No further enhancement") && cards.falters());
@@ -202,7 +217,7 @@ TEST(mother_sees_through_mistyped_words) {
     CHECK(s.better("hwo old si the torens") == "how old is the torrens"); // the wrong order, one too few
     CHECK(s.better("who is the captaim") == "who is the captain" && s.better("who is the vaptain") == "who is the captain"); // the key beside it
     CHECK(s.better("when do we arrrive") == "when do we arrive" && s.better("is she alibe") == "is she alive");
-    CHECK(s.better("hi") == "hi" && s.better("where is the gold") == "where is the gold" && s.better("i've won") == "i've won" && s.better("won't we") == "won't we"); // short, and right as it is
+    CHECK(s.better("hi") == "hi" && s.better("gday") == "gday" && s.better("g'day") == "g'day" && s.better("where is the gold") == "where is the gold" && s.better("i've won") == "i've won" && s.better("won't we") == "won't we"); // short, and right as it is
     CHECK(s.better("whois the captain") == "who is the captain" && s.better("who is the cap tain") == "who is the captain"); // spaces
     CHECK(s.better("who is the painting") == "who is the painting" && s.better("who is xyzzy 937") == "who is xyzzy 937"); // what is a word, and what is like none
 }
